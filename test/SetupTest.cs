@@ -37,7 +37,7 @@ static class SetupTest {
     foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 4; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
     // Startseite: Profi geht gleich zum Design und von dort zurueck zur Auswahl
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 0 }); Shot(f, "start");
-    Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Profi: direkt zum Design");
+    Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Profi: direkt zum Design"); Shot(f, "profi");
     // Gefuehrter Test mit echter Aufnahme, Maske, Kopieren und Verlauf
     f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "test-0"); Ok(Get<int>(f, "page") == 1, "Gefuehrter Test offen");
     Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1, "Enter ueberspringt den Test nicht aus Versehen");
@@ -57,7 +57,7 @@ static class SetupTest {
     if (Get<Bitmap>(o, "tbBmp") == null) o.GetType().GetMethod("RenderToolbar", Any).Invoke(o, null); Bitmap bar = Get<Bitmap>(o, "tbBmp"); Ok(bar != null, "Knopfleiste gezeichnet"); if (bar != null) bar.Save(Path.Combine(dir, "leiste.png"));
     o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4 && mask() == null && Get<Toast>(f, "hint") == null && Clipboard.ContainsImage(), "Kopieren erkannt, Bild liegt in der Zwischenablage"); Shot(f, "test-4");
     typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(at() == 5, "Verlauf erkannt"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
-    foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 1; p < 4; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
+    foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 1; p < 4; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
     f.Pick(Theme.All[0]); f.GetType().GetField("part", Any).SetValue(f, 0);
     for (int p = 1; p < 4; p++) { Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == p, "Rundgang Teil " + p); }
     f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "part") == 2, "Rundgang: zurueck"); Key(f, Keys.Enter);

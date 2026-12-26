@@ -7187,7 +7187,7 @@ sealed class SetupForm : Form
     void PaintFoot(Graphics g)
     {
         float bh = f * 2.5f, by = h - bh - f * 1.5f, x = pad;
-        for (int i = 0; i < 4; i++, x += f * 1.4f) Ui.Dot(g, i == page ? Ui.Accent : Ui.Hover(60), x, by + bh / 2 - f * 0.3f, f * 0.6f);
+        x = PaintDots(g, x + f * 0.6f, by + bh / 2);
         if (busy != null) { Ui.Str(g, busy, font, Ui.Sub, x + f, by, bh); return; }
         if (page == 0) return;
         bool skip = page == 1 && part == 0 && At < 5;
@@ -7196,6 +7196,29 @@ sealed class SetupForm : Form
         if (error != null) Btn(g, L.SetupLater, "later", x - f * 0.8f, by, bh, false, Close);
         else x = Btn(g, L.SetupBack, "back", x - f * 0.8f, by, bh, false, Back);
         if (page == 1 && part > 0) Btn(g, L.TourSkip, "skip", x - f * 0.8f, by, bh, false, delegate { Go(2); });
+    }
+
+    // Fortschritt: grosse Punkte fuer die Seiten, kleine dazwischen fuer den Rundgang.
+    // Erledigt = voll, aktuell = voll mit Ring darum, offen = hohl; auch ohne Farbe zu unterscheiden. Liefert die rechte Kante.
+    float PaintDots(Graphics g, float x, float cy)
+    {
+        bool tour = page == 0 || guided;                             // Profis haben keinen Rundgang
+        int now = page < 2 ? page + (page == 1 ? part : 0) : page + 3;
+        float line = Math.Max(1.5f, f / 9f), last = 0;
+        for (int i = 0; i < 7; i++)
+        {
+            bool small = i > 1 && i < 5;
+            if (!tour && i > 0 && i < 5) continue;
+            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small ? 1.7f : i == 5 && tour ? 1.9f : 2.5f), r = d / 2;
+            float from = x + last;
+            x += gap;
+            Color c = i <= now ? Ui.Accent : Ui.Sub;
+            if (i > 0) using (Pen p = new Pen(i <= now ? Ui.Accent : Color.FromArgb(110, Ui.Sub), line)) g.DrawLine(p, from + f * 0.15f, cy, x - r - f * (i == now ? 0.45f : 0.15f), cy);
+            if (i <= now) Ui.Dot(g, c, x - r, cy - r, d); else Ui.Ring(g, c, line, x - r + line / 2, cy - r + line / 2, d - line);
+            if (i == now) Ui.Ring(g, Ui.Text, line, x - r - f * 0.28f, cy - r - f * 0.28f, d + f * 0.56f);
+            last = r + (i == now ? f * 0.3f : 0);
+        }
+        return x + f;
     }
 
     // Knopf, rechtsbuendig an right; liefert seine linke Kante
