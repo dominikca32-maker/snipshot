@@ -1,3 +1,6 @@
 *.exe
 snipshot.ini
 theme.ini
+Addons/*.dll
+Addons/*.ini
+Addons/*/

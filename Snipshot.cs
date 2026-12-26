@@ -11,6 +11,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -256,17 +257,28 @@ static class Hot
     }
 
     // Schreibweise in der ini-Datei: Ctrl+Shift+S, F9, PrintScreen
-    public static string Store()
+    public static string Store() { return Store(Vk, Mods); }
+
+    public static string Store(int vk, int mods)
     {
-        string k = Vk == Prt ? "PrintScreen" : (Vk >= 0x30 && Vk <= 0x39 ? ((char)Vk).ToString() : ((Keys)Vk).ToString());
-        return ((Mods & Ctrl) != 0 ? "Ctrl+" : "") + ((Mods & Alt) != 0 ? "Alt+" : "") + ((Mods & Shift) != 0 ? "Shift+" : "")
-            + ((Mods & Win) != 0 ? "Win+" : "") + k;
+        string k = vk == Prt ? "PrintScreen" : (vk >= 0x30 && vk <= 0x39 ? ((char)vk).ToString() : ((Keys)vk).ToString());
+        return ((mods & Ctrl) != 0 ? "Ctrl+" : "") + ((mods & Alt) != 0 ? "Alt+" : "") + ((mods & Shift) != 0 ? "Shift+" : "")
+            + ((mods & Win) != 0 ? "Win+" : "") + k;
     }
 
     // Unlesbares oder Unbrauchbares laesst die bisherige Taste stehen
     public static void Parse(string v)
     {
-        int mods = 0, vk = 0;
+        int vk, mods;
+        if (!Read(v, out vk, out mods)) return;
+        Vk = vk;
+        Mods = mods;
+    }
+
+    public static bool Read(string v, out int vk, out int mods)
+    {
+        mods = 0;
+        vk = 0;
         foreach (string part in v.Split('+'))
         {
             string p = part.Trim().ToLowerInvariant();
@@ -277,12 +289,10 @@ static class Hot
             else if (p.Length == 1 && p[0] >= '0' && p[0] <= '9') vk = p[0];
             else if (p.Length > 0 && !char.IsDigit(p[0]) && p[0] != '-')
             {
-                try { vk = (int)(Keys)Enum.Parse(typeof(Keys), p, true); } catch { return; }
+                try { vk = (int)(Keys)Enum.Parse(typeof(Keys), p, true); } catch { return false; }
             }
         }
-        if (Check(vk, mods) != 0) return;
-        Vk = vk;
-        Mods = mods;
+        return Check(vk, mods) == 0;
     }
 
     static string KeyName(int vk)
@@ -303,7 +313,7 @@ static class Hot
 
     public static string Name { get { return NameOf(Vk, Mods); } }
 
-    static string NameOf(int vk, int mods)
+    public static string NameOf(int vk, int mods)
     {
         return ((mods & Ctrl) != 0 ? L.KeyCtrl + "+" : "") + ((mods & Alt) != 0 ? "Alt+" : "") + ((mods & Shift) != 0 ? L.KeyShift + "+" : "")
             + ((mods & Win) != 0 ? "Win+" : "") + KeyName(vk);
@@ -368,7 +378,7 @@ static class L
         Green, Blue, White, Black, Undo, Redo, Copy, Save, AllItems, Category, NoCategory, NewCategory, Rename, DissolveItem, AddText, SaveTo, SavedTo, Select, EmptyTab, DropHere, KeepIn, TextFiles, Find, NotFound, ReadTip, AddClip, CloseAfter, ClipOther, Pinned, ReadText, OcrBusy, NoText, NoOcr, MakeGif, Pin, Share, ShareNone, Close, Browse, Mark, HoldSwitch, Tool, Desktop, Taskbar,
         Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
-        OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel;
+        OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn;
     static string
         ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, Image1, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
         CopyFailedFmt, SaveFailedFmt, CaptureFailed0, CaptureFailedFmt, ErrorFmt, HookFailedFmt, DateFmt,
@@ -530,6 +540,7 @@ static class L
         KeyNowFmt       = S("Jetzt: {0}", "Current: {0}", "Actual: {0}");
         KeyNeedsMod     = S("Diese Taste braucht Strg, Alt oder Win dazu", "This key needs Ctrl, Alt or Win with it", "Esta tecla necesita Ctrl, Alt o Win");
         KeyTaken        = S("Diese Kombination ist schon belegt", "This combination is already in use", "Esta combinación ya está en uso");
+        AddonOn         = S("Eingeschaltet", "Turned on", "Activado");
         KeyReset        = S("Zurücksetzen", "Reset", "Restablecer");
         Cancel          = S("Abbrechen", "Cancel", "Cancelar");
     }
@@ -562,8 +573,10 @@ static class L
     public static string GifFailed(string why) { return F(GifFailedFmt, why); }
     public static string OpenFailed(string why) { return F(OpenFailedFmt, why); }
     // Texte mit der eingestellten Taste
-    public static string KeySet { get { return F(KeySetFmt, Hot.Name); } }
-    public static string KeyNow { get { return F(KeyNowFmt, Hot.Name); } }
+    public static string KeySet { get { return KeySetOf(Hot.Name); } }
+    public static string KeySetOf(string key) { return F(KeySetFmt, key); }
+    public static string KeyNow { get { return KeyNowOf(Hot.Name); } }
+    public static string KeyNowOf(string key) { return F(KeyNowFmt, key); }
     public static string HookFailed { get { return F(HookFailedFmt, Hot.Name); } }
     public static string TrayTip { get { return F(TrayTipFmt, Hot.Name); } }
     public static string CaptureNow { get { return F(CaptureNowFmt, Hot.Name); } }
@@ -588,7 +601,6 @@ static class L
     }
 }
 
-// Gemeinsames Aussehen: Farben, runde Paneele, Tastenrahmen.
 // Ein Design: Farben, Rundung und Schrift. Neues Design = ein Eintrag mehr in All.
 public sealed class Theme
 {
@@ -725,6 +737,7 @@ public sealed class Theme
     }
 }
 
+// Gemeinsames Aussehen: Farben, runde Paneele, Tastenrahmen.
 public static class Ui      // oeffentlich: auch Addons zeichnen damit
 {
     // Farben und Form des gewaehlten Designs, gesetzt von Theme.Use
@@ -986,7 +999,7 @@ sealed class DarkColors : ProfessionalColorTable
     public override Color SeparatorLight { get { return Line; } }
 }
 
-sealed class DarkRenderer : ToolStripProfessionalRenderer
+public sealed class DarkRenderer : ToolStripProfessionalRenderer
 {
     public DarkRenderer() : base(new DarkColors()) { RoundedEdges = false; }
 
@@ -6345,7 +6358,7 @@ sealed class PinForm : Form
     }
 }
 // Kleines dunkles Fenster fuer eine Eingabe
-class DarkDialog : Form
+public class DarkDialog : Form
 {
     protected readonly int f, w, bh, bw;
     protected readonly Font font, big;
@@ -6437,19 +6450,20 @@ sealed class NameForm : DarkDialog
     }
 }
 
-// "Taste aendern": die naechste Taste oder Kombination wird zur Aufnahme-Taste. Die Tasten liefert der Hook (App.HookCb).
+// "Taste aendern": die naechste Taste oder Kombination wird genommen. Die Tasten liefert der Hook (App.HookCb).
 sealed class HotkeyForm : DarkDialog
 {
-    public Action Changed;
-    readonly Label now, hint;
+    readonly Func<int, int, string> take;     // uebernimmt die Taste und nennt den Text fuer den Hinweis; null: schon belegt
+    readonly Label hint;
 
-    public HotkeyForm() : base(L.KeyTitle, 12)
+    public HotkeyForm(string title, string now, int resetVk, int resetMods, Func<int, int, string> take) : base(title, 12)
     {
+        this.take = take;
         MakeLabel(L.KeyPress, big, Ui.Text, f * 2, f * 2, w);
-        now = MakeLabel(L.KeyNow, font, Ui.Sub, f * 5, f * 2, w);
+        MakeLabel(now, font, Ui.Sub, f * 5, f * 2, w);
         hint = MakeLabel("", font, Ui.Warn, f * 15 / 2, f * 2, w);
         Button reset = MakeButton(L.KeyReset, w / 2 - bw - f / 2, f * 21 / 2, bw, bh);
-        reset.Click += delegate { Take(Hot.Prt, 0); };
+        reset.Click += delegate { Take(resetVk, resetMods); };
         Button cancel = MakeButton(L.Cancel, w / 2 + f / 2, f * 21 / 2, bw, bh);
         cancel.Click += delegate { Close(); };
         CancelButton = cancel;
@@ -6465,14 +6479,207 @@ sealed class HotkeyForm : DarkDialog
 
     void Take(int vk, int mods)
     {
-        Hot.Vk = vk;
-        Hot.Mods = mods;
-        Cfg.Save();
-        if (Changed != null) Changed();
+        string done = take(vk, mods);
+        if (done == null) { hint.Text = L.KeyTaken; return; }
         Rectangle screen = Screen.FromControl(this).Bounds;
         Close();
-        Toast.Popup(screen, L.KeySet);
+        Toast.Popup(screen, done);
     }
+}
+
+// ---- Addons ----
+// Ein Addon ist eine DLL im Ordner "Addons" neben Snipshot.exe mit einer Klasse, die von Addon erbt.
+// Gebaut wird sie mit /r:Snipshot.exe (siehe build.ps1). Snipshot laedt sie beim Start; ohne den Ordner passiert nichts.
+// Alle Aufrufe kommen auf dem UI-Thread. Farben und Zeichenhilfen stehen in Ui.
+public abstract class Addon
+{
+    public abstract int Api { get; }               // immer: return AddonHost.Version;
+    public abstract string Name { get; }           // Name im Tray-Menue, in der aktuellen Sprache
+    public abstract void Start(AddonHost host);
+    public virtual void Menu(ToolStripItemCollection items) { }      // eigene Eintraege, bei jedem Oeffnen des Menues neu
+    public virtual void LangChanged() { }
+    public virtual void Stop() { }                 // ausgeschaltet oder Snipshot endet: Fenster schliessen, speichern
+}
+
+// Was Snipshot einem Addon anbietet
+public sealed class AddonHost
+{
+    public const int Version = 1;                  // hochzaehlen, wenn sich hier oder in Addon etwas Bestehendes aendert
+
+    internal readonly string File;
+    internal Addon Addon;
+    internal string Error;
+    internal int Vk, Mods, DefVk, DefMods;
+    internal static Control Sync;
+    internal static Action<AddonHost> AskKey;
+    Action pressed;
+    readonly Dictionary<string, string> set = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    internal AddonHost(string dll)
+    {
+        File = dll;
+        try
+        {
+            if (System.IO.File.Exists(IniPath))
+                foreach (string line in System.IO.File.ReadAllLines(IniPath))
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq > 0) set[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
+                }
+        }
+        catch { }
+    }
+
+    string IniPath { get { return Path.ChangeExtension(File, ".ini"); } }
+
+    // Sprache: 0 Deutsch, 1 English, 2 Español
+    public int Lang { get { return L.Lang; } }
+
+    // Eigener Ordner fuer Daten: Addons\<Name der DLL>. Anlegen muss ihn das Addon.
+    public string Folder { get { return Path.Combine(Path.GetDirectoryName(File), Path.GetFileNameWithoutExtension(File)); } }
+
+    // Einstellungen, einzeilig, in Addons\<Name der DLL>.ini
+    public string Get(string key, string def)
+    {
+        string v;
+        return set.TryGetValue(key, out v) ? v : def;
+    }
+
+    public void Set(string key, string value)
+    {
+        set[key] = value;
+        try
+        {
+            List<string> lines = new List<string>();
+            foreach (KeyValuePair<string, string> k in set) lines.Add(k.Key + "=" + k.Value);
+            System.IO.File.WriteAllLines(IniPath, lines.ToArray());
+        }
+        catch { }
+    }
+
+    // Eine Taste fuer das ganze System, Schreibweise "Win+Alt+V". Hat der Nutzer eine andere gewaehlt, gilt die.
+    public void SetKey(string def, Action pressed)
+    {
+        if (!Hot.Read(def, out DefVk, out DefMods)) throw new ArgumentException(def);
+        if (!Hot.Read(Get("Hotkey", def), out Vk, out Mods)) { Vk = DefVk; Mods = DefMods; }
+        this.pressed = pressed;
+    }
+
+    public string KeyName { get { return Vk == 0 ? "" : Hot.NameOf(Vk, Mods); } }
+
+    // Fenster "Taste aendern"
+    public void ChangeKey() { if (Vk != 0) AskKey(this); }
+
+    // Kurzer Hinweis unten auf dem Bildschirm mit dem Mauszeiger; done: gruener Haken, sonst blauer Punkt
+    public void Say(string text, bool done) { Toast.Popup(Screen.FromPoint(Cursor.Position).Bounds, text, done); }
+
+    // Aus einem anderen Thread auf den UI-Thread
+    public void Post(Action what) { try { Sync.BeginInvoke(what); } catch { } }
+
+    // Speicher freigeben, etwa nach dem Schliessen eines Fensters
+    public void Trim() { Post(App.Trim); }
+
+    internal void TakeKey(int vk, int mods)
+    {
+        Vk = vk;
+        Mods = mods;
+        Set("Hotkey", Hot.Store(vk, mods));
+    }
+
+    internal void Press()
+    {
+        if (pressed != null) try { pressed(); } catch (Exception ex) { Say(ex.Message, false); }
+    }
+
+    internal bool On { get { return Get("On", "1") != "0"; } }
+
+    internal void Start()
+    {
+        Error = null;
+        try
+        {
+            foreach (Type t in Assembly.LoadFrom(File).GetTypes())
+                if (!t.IsAbstract && typeof(Addon).IsAssignableFrom(t)) { Addon = (Addon)Activator.CreateInstance(t); break; }
+            if (Addon == null) throw new Exception("no Addon class");
+            if (Addon.Api != Version) throw new Exception("API " + Addon.Api + " <> " + Version);
+            Addon.Start(this);
+        }
+        catch (Exception ex)
+        {
+            Stop();
+            ReflectionTypeLoadException many = ex as ReflectionTypeLoadException;
+            Error = (many != null && many.LoaderExceptions.Length > 0 ? many.LoaderExceptions[0] : ex).Message;
+        }
+    }
+
+    internal void Stop()
+    {
+        Addon a = Addon;
+        Addon = null;
+        Vk = 0;
+        pressed = null;
+        if (a != null) try { a.Stop(); } catch { }
+    }
+
+    internal ToolStripMenuItem MakeMenu()
+    {
+        ToolStripMenuItem top = new ToolStripMenuItem(Path.GetFileNameWithoutExtension(File)), on = new ToolStripMenuItem(L.AddonOn);
+        on.Checked = Addon != null;
+        on.Click += delegate
+        {
+            bool was = Addon != null;
+            Set("On", was ? "0" : "1");
+            if (was) Stop(); else Start();
+            if (Error != null) MessageBox.Show(Path.GetFileName(File) + "\n" + Error, "Snipshot");
+        };
+        top.DropDownItems.Add(on);
+        if (Addon != null)
+            try
+            {
+                top.Text = Addon.Name;
+                top.DropDownItems.Add(new ToolStripSeparator());
+                Addon.Menu(top.DropDownItems);
+            }
+            catch (Exception ex) { Error = ex.Message; }
+        if (Error != null) top.DropDownItems.Add(new ToolStripMenuItem(Error.Split('\n')[0]) { Enabled = false });
+        return top;
+    }
+}
+
+static class Addons
+{
+    static readonly List<AddonHost> all = new List<AddonHost>();
+
+    public static void Load(Control sync, Action<AddonHost> askKey)
+    {
+        AddonHost.Sync = sync;
+        AddonHost.AskKey = askKey;
+        string[] files;
+        try { files = Directory.GetFiles(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Addons"), "*.dll"); }
+        catch { return; }                          // kein Ordner, keine Addons
+        Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+        foreach (string f in files)
+        {
+            AddonHost h = new AddonHost(f);
+            all.Add(h);
+            if (h.On) h.Start();
+        }
+    }
+
+    public static AddonHost Find(int vk)
+    {
+        foreach (AddonHost h in all) if (h.Vk == vk && vk != 0 && h.Mods == Hot.ModsDown()) return h;
+        return null;
+    }
+
+    public static bool UsesKey(int vk, int mods, AddonHost except)
+    {
+        return all.Exists(delegate(AddonHost h) { return h != except && h.Vk == vk && h.Mods == mods; });
+    }
+
+    public static void AddMenus(ToolStripItemCollection to) { foreach (AddonHost h in all) to.Add(h.MakeMenu()); }
+    public static void LangChanged() { foreach (AddonHost h in all) if (h.Addon != null) try { h.Addon.LangChanged(); } catch { } }
+    public static void StopAll() { foreach (AddonHost h in all) h.Stop(); }
 }
 
 sealed class App : ApplicationContext
@@ -6530,6 +6737,7 @@ sealed class App : ApplicationContext
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Renderer = new DarkRenderer();
         tray.ContextMenuStrip.Opening += delegate { BuildMenu(); };
+        Addons.Load(sync, ChangeAddonKey);
         BuildMenu();
         if (hook == IntPtr.Zero)
             tray.ShowBalloonTip(4000, "Snipshot", L.HookFailed, ToolTipIcon.Warning);
@@ -6607,6 +6815,7 @@ sealed class App : ApplicationContext
         ptr.Checked = Cfg.Cursor;
         ptr.Click += delegate { Cfg.Cursor = !Cfg.Cursor; Cfg.Save(); };
         m.Items.Add(ptr);
+        Addons.AddMenus(m.Items);
         ToolStripMenuItem keep = new ToolStripMenuItem(L.KeepIn);
         AddKeep(keep, L.ImageFiles, Cfg.KeepImages, delegate { Cfg.KeepImages = !Cfg.KeepImages; });
         AddKeep(keep, "GIFs", Cfg.KeepGifs, delegate { Cfg.KeepGifs = !Cfg.KeepGifs; });
@@ -6671,6 +6880,7 @@ sealed class App : ApplicationContext
         if (hotDlg != null) hotDlg.Close();
         if (overlay != null) overlay.ThemeChanged();
         if (history != null) history.ThemeChanged();
+        Addons.LangChanged();                      // offene Fenster der Addons neu zeichnen
     }
 
     // Sprache wechseln: gilt sofort. Das Menue entsteht bei jedem Oeffnen neu (BuildMenu), der Tooltip hier;
@@ -6689,6 +6899,7 @@ sealed class App : ApplicationContext
         if (o != null) o.LangChanged();
         HistoryForm hf = history;
         if (hf != null) hf.LangChanged();
+        Addons.LangChanged();
     }
 
     void SetTip()
@@ -6701,12 +6912,37 @@ sealed class App : ApplicationContext
     void ChangeKey()
     {
         if (hotDlg != null) { hotDlg.Activate(); return; }
-        hotDlg = new HotkeyForm();
-        hotDlg.Changed = delegate { SetTip(); if (history != null) history.Invalidate(); };
+        ShowKeyDialog(new HotkeyForm(L.KeyTitle, L.KeyNow, Hot.Prt, 0, delegate(int vk, int mods)
+        {
+            if (Addons.UsesKey(vk, mods, null)) return null;
+            Hot.Vk = vk;
+            Hot.Mods = mods;
+            Cfg.Save();
+            SetTip();
+            if (history != null) history.Invalidate();
+            return L.KeySet;
+        }));
+    }
+
+    void ShowKeyDialog(HotkeyForm dlg)
+    {
+        hotDlg = dlg;
         hotDlg.FormClosed += delegate { hotDlg = null; };
         hotDlg.Show();
         hotDlg.Activate();
         Native.SetForegroundWindow(hotDlg.Handle);
+    }
+
+    // Taste eines Addons
+    void ChangeAddonKey(AddonHost a)
+    {
+        if (hotDlg != null) { hotDlg.Activate(); return; }
+        ShowKeyDialog(new HotkeyForm(L.KeyTitle, L.KeyNowOf(a.KeyName), a.DefVk, a.DefMods, delegate(int vk, int mods)
+        {
+            if ((vk == Hot.Vk && (mods == Hot.Mods || (Hot.HistoryKey && mods == (Hot.Mods | Hot.Ctrl)))) || Addons.UsesKey(vk, mods, a)) return null;
+            a.TakeKey(vk, mods);
+            return L.KeySetOf(a.KeyName);
+        }));
     }
 
     // ---- Vorhandenes Bild oeffnen ----
@@ -6825,6 +7061,17 @@ sealed class App : ApplicationContext
                 {
                     eatVk = vk;
                     sync.BeginInvoke((MethodInvoker)delegate { CalmMods(m); if (snap) OnSnap(); else ShowHistory(); });
+                    return (IntPtr)1;
+                }
+            }
+            else if (down && overlay == null && !recording)
+            {
+                AddonHost a = Addons.Find(vk);
+                if (a != null)
+                {
+                    int m = Hot.ModsDown();
+                    eatVk = vk;
+                    sync.BeginInvoke((MethodInvoker)delegate { CalmMods(m); a.Press(); });
                     return (IntPtr)1;
                 }
             }
@@ -7014,6 +7261,7 @@ sealed class App : ApplicationContext
         if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
         SystemEvents.UserPreferenceChanged -= PcChanged;
         SetPeeking(false);
+        Addons.StopAll();
         History.WaitPending(5000);     // angefangene PNGs noch fertig schreiben
         tray.Visible = false;
         tray.Dispose();
