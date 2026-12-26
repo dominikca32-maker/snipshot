@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 214 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 222 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 

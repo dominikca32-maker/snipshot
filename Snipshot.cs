@@ -383,8 +383,9 @@ static class L
         Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
-        SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourSub, TourDone, TourEsc, TourSkip, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
+        SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourSub, TourDone, TourEsc, TourSkip, TourMore, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
         SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere;
+    public static string[] TourOut, TourHist, TourHead;      // Rundgang: Name, Erklaerung; Kopf: Titel, Zeile darunter
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
         ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, Image1, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
@@ -561,6 +562,30 @@ static class L
         TourSub         = S("Mach einfach, was in der hervorgehobenen Zeile steht.", "Just do what the highlighted line says.", "Haz lo que dice la línea resaltada.");
         TourDone        = S("Geschafft! Einstellungen: Rechtsklick auf das Symbol neben der Uhr (oder unter dem Pfeil).", "Done! Settings: right-click the icon next to the clock (or under the arrow).", "¡Listo! Ajustes: clic derecho en el icono junto al reloj (o bajo la flecha).");
         TourEsc         = S("Kopiert! Esc schließt die Aufnahme.", "Copied! Esc closes the capture.", "¡Copiado! Esc cierra la captura.");
+        TourMore        = S("Klick aufs Mausrad merkt sich mehrere Bilder. Leertaste halten versteckt alles, damit du das Fenster wechseln kannst.", "Click the mouse wheel to mark several frames. Hold Space to hide everything and switch windows.", "Clic en la rueda marca varias imágenes. Mantén Espacio para ocultar todo y cambiar de ventana.");
+        TourHead        = new string[] {
+            S("Auswählen und markieren", "Select and mark up", "Seleccionar y marcar"),
+            S("Diese Knöpfe erscheinen nach der Aufnahme.", "These buttons appear after the capture.", "Estos botones aparecen tras la captura."),
+            S("Und wohin damit?", "And where does it go?", "¿Y a dónde va?"),
+            S("Der zweite Teil der Knopfleiste.", "The second part of the toolbar.", "La segunda parte de la barra."),
+            S("Im Verlauf", "In the history", "En el historial"),
+            S("Hier geht mehr als nur Nachschauen.", "It can do more than show old captures.", "Sirve para algo más que mirar.") };
+        TourOut         = new string[] {
+            S("Text kopieren", "Copy text", "Copiar texto"), S("Liest den Text aus dem Bild.", "Reads the text in the image.", "Lee el texto de la imagen."),
+            "GIF", S("Macht aus der Aufnahme ein GIF.", "Turns the recording into a GIF.", "Convierte la grabación en un GIF."),
+            S("Anheften", "Pin", "Fijar"), S("Der Ausschnitt bleibt über allen Fenstern stehen.", "Keeps the image on top of all windows.", "Deja la imagen sobre todas las ventanas."),
+            S("Speichern", "Save", "Guardar"), S("Legt ein PNG in deinen Bilderordner.", "Puts a PNG into your pictures folder.", "Guarda un PNG en tu carpeta de imágenes."),
+            S("Hinzufügen", "Add", "Añadir"), S("Sammelt in der Zwischenablage, statt sie zu ersetzen.", "Collects in the clipboard instead of replacing it.", "Reúne en el portapapeles en vez de reemplazarlo."),
+            S("Teilen", "Share", "Compartir"), S("Öffnet das Teilen-Fenster von Windows.", "Opens the Windows share window.", "Abre la ventana Compartir de Windows."),
+            S("Kopieren", "Copy", "Copiar"), S("Kopiert das Bild. Ein Doppelklick auf die Auswahl geht auch.", "Copies the image. A double-click on the selection works too.", "Copia la imagen. También con doble clic en la selección."),
+            S("Danach schließen", "Close afterwards", "Cerrar después"), S("Ohne Haken bleibt die Aufnahme offen.", "Without the tick the capture stays open.", "Sin marcar, la captura sigue abierta.") };
+        TourHist        = new string[] {
+            S("Mehrere wählen", "Select several", "Elegir varias"), S("Oder einen Rahmen um die Bilder ziehen.", "Or drag a frame around the images.", "O arrastra un marco sobre las imágenes."),
+            S("Kategorien", "Categories", "Categorías"), S("Bilder darin bleiben, auch über die letzten 100 hinaus.", "Images in them stay, even beyond the last 100.", "Sus imágenes se conservan, incluso más allá de las 100."),
+            S("Suchen", "Search", "Buscar"), S("Findet erkannte Texte wieder.", "Finds recognized text again.", "Encuentra textos reconocidos."),
+            S("Bearbeiten", "Edit", "Editar"), S("Öffnet das Bild noch einmal mit allen Werkzeugen.", "Opens the image again with all tools.", "Abre la imagen de nuevo con todas las herramientas."),
+            "GIF", S("Macht aus mehreren Bildern ein GIF.", "Turns several images into a GIF.", "Convierte varias imágenes en un GIF."),
+            S("Löschen", "Delete", "Eliminar"), S("Landet im Papierkorb.", "Goes to the recycle bin.", "Va a la papelera de reciclaje.") };
         TourSkip        = S("Überspringen", "Skip", "Omitir");
         Tour            = new string[] {
             S("Aufnehmen", "Capture", "Capturar"),
@@ -3543,6 +3568,19 @@ sealed class Overlay : Form
             using (Pen p = Ui.RoundPen(c, pw)) g.DrawLines(p, new PointF[] { new PointF(ax - u * 0.35f, ay - u * 0.2f), new PointF(ax, ay + u * 0.2f), new PointF(ax + u * 0.35f, ay - u * 0.2f) });
             return;
         }
+        if (i == BAfter)
+        {
+            Ui.CheckBox(g, Cfg.CloseAfter, c, pw, new RectangleF(r.X + (2 * f - s) / 2f, r.Y + (r.Height - s) / 2f, s, s));
+            if (r.Width > 2 * f) Ui.Str(g, L.CloseAfter, fontCap, c, r.X + 2 * f - 1, r.Y, r.Height);
+            return;
+        }
+        LineIcon(g, i, r, c, pw, fontCap);
+    }
+
+    // Alles ausser Farbe und Haken; auch fuer den Rundgang der Einrichtung
+    public static void LineIcon(Graphics g, int i, RectangleF r, Color c, float pw, Font fontCap)
+    {
+        float s = Math.Min(r.Width, r.Height) * 0.5f;
         float x = r.X + (r.Width - s) / 2f, y = r.Y + (r.Height - s) / 2f, cx = x + s / 2, cy = y + s / 2;
         using (Pen p = Ui.RoundPen(c, pw))
         using (SolidBrush br = new SolidBrush(c))
@@ -3568,11 +3606,6 @@ sealed class Overlay : Form
                 }
             else if (i == 9) Ui.StrC(g, "1", fontCap, c, new RectangleF(x - s * 0.12f, y - s * 0.12f, s * 1.24f, s * 1.24f));
             else if (i == BGif) Ui.IconGif(g, c, x, y, s);
-            else if (i == BAfter)
-            {
-                Ui.CheckBox(g, Cfg.CloseAfter, c, pw, new RectangleF(r.X + (2 * f - s) / 2f, y, s, s));
-                if (r.Width > 2 * f) Ui.Str(g, L.CloseAfter, fontCap, c, r.X + 2 * f - 1, r.Y, r.Height);
-            }
             else if (i == BUndo || i == BRedo)
             {
                 GraphicsState st = g.Save();
@@ -3679,9 +3712,14 @@ sealed class Overlay : Form
     // Texte der Werkzeugleiste in der aktuellen Sprache
     void InitTexts()
     {
-        string ctrl = L.KeyCtrl;
         BtnName = L.ButtonNames();
-        BtnKeys = new string[][] {
+        BtnKeys = AllKeys();
+    }
+
+    public static string[][] AllKeys()
+    {
+        string ctrl = L.KeyCtrl;
+        return new string[][] {
             new string[] { "R" }, new string[] { "F" }, new string[] { "V" },
             new string[] { "5" }, new string[] { "4" }, new string[] { "3" }, new string[] { "2" }, new string[] { "6" }, new string[] { "9" }, new string[] { "8" }, new string[] { "7" }, new string[] { "0" },
             null, new string[] { ctrl, "Z" }, new string[] { ctrl, "Y" },
@@ -5179,7 +5217,7 @@ sealed class HistoryForm : Form
 
     // Aktionen der Leiste unten, zugleich ihre Reihenfolge: ordnen, dann wie in der Maske, Kopieren am Ende
     const int AEdit = 0, ACat = 1, ADelete = 2, AText = 3, AGif = 4, APin = 5, ASave = 6, AAdd = 7, AShare = 8, ACopy = 9, ActCount = 10;
-    static readonly string[] Icons = new string[] {
+    public static readonly string[] Icons = new string[] {
         "L 0 100 6 72 74 4 96 26 28 94 0 100",
         "L 0 14 36 14 47 28 100 28 100 90 0 90 0 14",
         "L 6 20 94 20|L 34 20 34 4 66 4 66 20|L 17 20 23 102 77 102 83 20|L 41 40 41 82|L 59 40 59 82",
@@ -6912,6 +6950,7 @@ sealed class SetupForm : Form
     Font font, strong, big, small;
     int page;                                      // 0 Auswahl, 1 gefuehrter Test, 2 Design, 3 Extras
     bool guided;
+    int part;                                      // im Test: 0 selbst ausprobieren, 1 bis 3 Rundgang durch die Knoepfe
     readonly bool[] did = new bool[5];
     readonly System.Windows.Forms.Timer ball = new System.Windows.Forms.Timer();
     Toast hint;
@@ -6983,9 +7022,10 @@ sealed class SetupForm : Form
         spots.Clear();
         string[] title = { L.SetupHello, L.TourTitle, L.SetupLook, L.SetupExtras },
             sub = { L.SetupHelloSub, At == 5 ? L.TourDone : At > 0 && At < 4 && Tour.Mask == null ? L.TourAgain : L.TourSub, L.SetupLookSub, L.SetupExtrasSub };
+        if (page == 1 && part > 0) { title[1] = L.TourHead[2 * part - 2]; sub[1] = L.TourHead[2 * part - 1]; }
         Ui.Str(g, title[page], big, Ui.Text, pad, f * 1.6f, f * 3);
         Ui.Str(g, sub[page], font, Ui.Sub, pad, f * 4.4f, f * 2);
-        if (page == 0) PaintStart(g); else if (page == 1) PaintTour(g); else if (page == 2) PaintLooks(g); else PaintExtras(g);
+        if (page == 0) PaintStart(g); else if (page == 1 && part == 0) PaintTour(g); else if (page == 1) PaintRound(g); else if (page == 2) PaintLooks(g); else PaintExtras(g);
         PaintFoot(g);
     }
 
@@ -7036,10 +7076,43 @@ sealed class SetupForm : Form
         Ui.Dot(g, Ui.Mark, x - d / 2, cy - d / 2, d);
     }
 
+    // Rundgang: Symbol, Name und Taste, bei 2 und 3 auch wozu
+    void PaintRound(Graphics g)
+    {
+        string[][] keys = Overlay.AllKeys();
+        string[] text = part == 1 ? L.ButtonNames() : part == 2 ? L.TourOut : L.TourHist;
+        string[] hist = { L.KeyCtrl + "+" + L.CapClick, null, L.KeyCtrl + "+F", null, "G", L.KeyDel };
+        int cols = part == 1 ? 3 : 2, n = part == 1 ? 15 : text.Length / 2;
+        float gap = f * (part == 1 ? 0.6f : 0.5f), cw = (w - 2 * pad - (cols - 1) * gap) / cols, ch = f * (part == 1 ? 3.3f : 5.5f), pw = Math.Max(1.5f, f / 8f), kh = f * 1.7f, box = f * 2.4f;
+        for (int i = 0; i < n; i++)
+        {
+            RectangleF r = new RectangleF(pad + i % cols * (cw + gap), f * 7.2f + i / cols * (ch + gap), cw, ch), at = new RectangleF(r.X + f * 0.5f, r.Y + f * 0.45f, box, box);
+            RectangleF ic = RectangleF.Inflate(at, -box / 4, -box / 4);
+            int b = part == 1 ? i : 15 + i;
+            Ui.FillRound(g, Ui.Card, r, f * 0.5f);
+            if (part == 3)
+            {
+                if (i == 0) { Ui.Dot(g, Ui.Accent, ic.X, ic.Y, ic.Width); Ui.Tick(g, Ui.OnAccent, pw, ic); }
+                else if (i == 2) using (Pen p = Ui.RoundPen(Ui.Text, pw)) { g.DrawEllipse(p, ic.X, ic.Y, ic.Width * 0.7f, ic.Width * 0.7f); g.DrawLine(p, ic.X + ic.Width * 0.62f, ic.Y + ic.Width * 0.62f, ic.Right, ic.Bottom); }
+                else if (i == 4) Ui.IconGif(g, Ui.Text, ic.X, ic.Y, ic.Width);
+                if (i == 1 || i == 3 || i == 4 || i == 5) Ui.Icon(g, HistoryForm.Icons[i == 1 ? 1 : i == 3 ? 0 : i == 4 ? 4 : 2], Ui.Text, pw, ic.X, ic.Y, ic.Width);
+            }
+            else if (b == 12) Ui.Dot(g, Color.FromArgb(255, 50, 50), ic.X, ic.Y, ic.Width);
+            else if (b == 22) Ui.CheckBox(g, true, Ui.Text, pw, ic);
+            else Overlay.LineIcon(g, b, at, Ui.Text, pw, small);
+            string key = part == 3 ? hist[i] : keys[b] == null ? null : string.Join("+", keys[b]);
+            float tx = at.Right + f * 0.4f;
+            Ui.Str(g, part == 1 ? text[i] : text[2 * i], part > 1 ? strong : Ui.TextW(g, text[i], font) > f * 8.5f ? small : font, Ui.Text, tx, at.Y, box);
+            if (key != null) { float kw = Ui.CapW(g, small, key, kh); Ui.Cap(g, small, key, new RectangleF(r.Right - f * 0.6f - kw, at.Y + (box - kh) / 2, kw, kh)); }
+            if (part > 1) Wrap(g, text[2 * i + 1], small, Ui.Sub, new RectangleF(tx, at.Bottom - f * 0.2f, r.Right - f * 0.4f - tx, ch - box - f * 0.4f));
+        }
+        if (part == 1) Wrap(g, L.TourMore, font, Ui.Sub, new RectangleF(pad, f * 27.4f, w - 2 * pad, f * 3.6f));
+    }
+
     // Meldung von Maske oder Verlauf. Wer kopiert hat, ist mit allem davor fertig.
     void Done(int what)
     {
-        if (page != 1) return;
+        if (page != 1 || part > 0) return;
         for (int i = 0; i < 5; i++) if (i == what || what == Tour.Copy && i < what) did[i] = true;
         ShowHint(what == Tour.Refresh || what == Tour.Snap);
         Invalidate();
@@ -7049,7 +7122,7 @@ sealed class SetupForm : Form
     void ShowHint(bool fresh)
     {
         int at = At;
-        string t = gone || page != 1 || Tour.Mask == null || at == 0 ? null : at > 3 ? L.TourEsc : KeyOf(at) + ": " + L.Tour[2 * at + 1];
+        string t = gone || page != 1 || part > 0 || Tour.Mask == null || at == 0 ? null : at > 3 ? L.TourEsc : KeyOf(at) + ": " + L.Tour[2 * at + 1];
         if (t == hintText && !fresh) return;
         hintText = t;
         if (hint != null) { hint.Close(); hint.Dispose(); hint = null; }
@@ -7060,6 +7133,7 @@ sealed class SetupForm : Form
     {
         guided = tour;
         Array.Clear(did, 0, did.Length);
+        part = 0;
         Go(tour ? 1 : 2);
     }
 
@@ -7125,11 +7199,12 @@ sealed class SetupForm : Form
         for (int i = 0; i < 4; i++, x += f * 1.4f) Ui.Dot(g, i == page ? Ui.Accent : Ui.Hover(60), x, by + bh / 2 - f * 0.3f, f * 0.6f);
         if (busy != null) { Ui.Str(g, busy, font, Ui.Sub, x + f, by, bh); return; }
         if (page == 0) return;
-        bool skip = page == 1 && At < 5;
+        bool skip = page == 1 && part == 0 && At < 5;
         string next = skip ? L.TourSkip : page < 3 ? L.SetupNext : error != null ? L.SetupRetry : Missing() ? L.SetupLoad : L.SetupDone;
         x = Btn(g, next, "next", w - pad, by, bh, !skip, Next);
         if (error != null) Btn(g, L.SetupLater, "later", x - f * 0.8f, by, bh, false, Close);
-        else if (page > 0) Btn(g, L.SetupBack, "back", x - f * 0.8f, by, bh, false, delegate { Go(page == 2 && !guided ? 0 : page - 1); });
+        else x = Btn(g, L.SetupBack, "back", x - f * 0.8f, by, bh, false, Back);
+        if (page == 1 && part > 0) Btn(g, L.TourSkip, "skip", x - f * 0.8f, by, bh, false, delegate { Go(2); });
     }
 
     // Knopf, rechtsbuendig an right; liefert seine linke Kante
@@ -7190,7 +7265,7 @@ sealed class SetupForm : Form
     {
         int at = spots.FindIndex(delegate(Spot s) { return s.Id == focus; }), n = spots.Count;
         if (k == Keys.Escape) Close();
-        else if (k == Keys.Enter && at < 0) { if (busy == null && (page != 1 || At == 5)) Next(); }
+        else if (k == Keys.Enter && at < 0) { if (busy == null && (page != 1 || part > 0 || At == 5)) Next(); }
         else if ((k == Keys.Enter || k == Keys.Space) && at >= 0) spots[at].Do();
         else if (n > 0 && (k == Keys.Tab || k == Keys.Down || k == Keys.Right)) focus = spots[(at + 1) % n].Id;
         else if (n > 0 && (k == (Keys.Tab | Keys.Shift) || k == Keys.Up || k == Keys.Left)) focus = spots[at < 0 ? n - 1 : (at + n - 1) % n].Id;
@@ -7199,11 +7274,17 @@ sealed class SetupForm : Form
         return true;
     }
 
+    void Back()
+    {
+        if (page == 1 && part > 0) { part--; Go(1); }
+        else Go(page == 2 && !guided ? 0 : page - 1);
+    }
+
     void Go(int to)
     {
         page = to;
         focus = hot = error = null;
-        ball.Enabled = page == 1;
+        ball.Enabled = page == 1 && part == 0;
         ShowHint(false);
         Invalidate();
     }
@@ -7217,6 +7298,7 @@ sealed class SetupForm : Form
     void Next()
     {
         if (page == 0) { Way(true); return; }
+        if (page == 1 && part < 3 && At == 5) { part++; Go(1); return; }        // wer den Test ueberspringt, ueberspringt auch den Rundgang
         if (page < 3) { Go(page + 1); return; }
         error = null;
         List<Pack> load = new List<Pack>();
