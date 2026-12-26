@@ -37,8 +37,8 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 175 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
-Eine einzige C#-Datei, die sich mit dem in Windows enthaltenen Compiler bauen lässt.
+Eine kleine exe (etwa 209 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
 ## Download
@@ -69,6 +69,7 @@ Seconds=3
 Fps=10
 Language=auto
 Theme=dark
+Setup=1
 Cursor=0
 CloseAfter=1
 KeepImages=1
@@ -81,6 +82,15 @@ SaveDir=C:\Users\you\Pictures\Snipshot
 Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\History`. Die Kategorien stehen dort in `Categories.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
 
 Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du das nicht willst, nimm im Tray-Menü unter **Im Verlauf speichern** den Haken bei **Texte** weg.
+
+## Einrichtung und Extras
+
+Beim ersten Start erklärt ein Fenster die wichtigsten Handgriffe. Dort wählst du auch das Design und, wenn du willst, Extras. Im Tray-Menü öffnet **Einrichtung** es wieder.
+
+- **Zwischenablage-Verlauf** (38 KB): `Alt` + `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen.
+- **Für Discord verkleinern** (61 KB): Rechtsklick auf ein Video oder Bild macht eine Kopie, die ins Gratis-Limit von 20 MB passt.
+
+Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst greift es nie auf das Internet zu. Die Extras liegen im Ordner `Addons` neben der exe.
 
 ## Tasten
 

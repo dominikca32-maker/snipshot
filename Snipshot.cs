@@ -11,6 +11,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -158,6 +159,7 @@ static class Cfg
     public static int Color = 0;   // Index in der Farbpalette
     public static string Language = "auto";   // auto, de, en, es
     public static string Theme = "dark";      // siehe Theme.All
+    public static bool Setup = false;         // Einrichtung schon gezeigt
     public static bool Cursor = false;        // Mauszeiger mit aufnehmen
     public static bool CloseAfter = true;     // Maske nach Kopieren, Speichern usw. schliessen
     public static bool KeepImages = true, KeepGifs = true, KeepTexts = true;      // was in den Verlauf kommt
@@ -183,6 +185,7 @@ static class Cfg
                 else if (k == "color" && int.TryParse(v, out n)) Color = Math.Max(0, Math.Min(5, n));
                 else if (k == "language") Language = L.Code(v);
                 else if (k == "theme") Theme = v;
+                else if (k == "setup") Setup = v == "1";
                 else if (k == "cursor") Cursor = v == "1";
                 else if (k == "closeafter") CloseAfter = v != "0";
                 else if (k == "keepimages") KeepImages = v != "0";
@@ -206,6 +209,7 @@ static class Cfg
                 "Color=" + Color,
                 "Language=" + Language,
                 "Theme=" + Theme,
+                "Setup=" + (Setup ? 1 : 0),
                 "Cursor=" + (Cursor ? 1 : 0),
                 "CloseAfter=" + (CloseAfter ? 1 : 0),
                 "KeepImages=" + (KeepImages ? 1 : 0),
@@ -378,7 +382,10 @@ static class L
         Green, Blue, White, Black, Undo, Redo, Copy, Save, AllItems, Category, NoCategory, NewCategory, Rename, DissolveItem, AddText, SaveTo, SavedTo, Select, EmptyTab, DropHere, KeepIn, TextFiles, Find, NotFound, ReadTip, AddClip, CloseAfter, ClipOther, Pinned, ReadText, OcrBusy, NoText, NoOcr, MakeGif, Pin, Share, ShareNone, Close, Browse, Mark, HoldSwitch, Tool, Desktop, Taskbar,
         Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
-        OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn;
+        OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
+        SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere;
+    public static string[] SetupHelp;      // je Zeile: Titel, Erklaerung
     static string
         ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, Image1, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
         CopyFailedFmt, SaveFailedFmt, CaptureFailed0, CaptureFailedFmt, ErrorFmt, HookFailedFmt, DateFmt,
@@ -541,6 +548,35 @@ static class L
         KeyNeedsMod     = S("Diese Taste braucht Strg, Alt oder Win dazu", "This key needs Ctrl, Alt or Win with it", "Esta tecla necesita Ctrl, Alt o Win");
         KeyTaken        = S("Diese Kombination ist schon belegt", "This combination is already in use", "Esta combinación ya está en uso");
         AddonOn         = S("Eingeschaltet", "Turned on", "Activado");
+        // Einrichtung
+        SetupMenu       = S("Einrichtung …", "Setup …", "Configuración inicial …");
+        SetupTitle      = S("Snipshot einrichten", "Set up Snipshot", "Configurar Snipshot");
+        SetupHello      = S("Willkommen bei Snipshot", "Welcome to Snipshot", "Te damos la bienvenida a Snipshot");
+        SetupHelloSub   = S("Die fünf Handgriffe, die du brauchst:", "The five things you need to know:", "Las cinco cosas que necesitas saber:");
+        SetupHelp       = new string[] {
+            S("Aufnehmen", "Capture", "Capturar"),
+            S("Snipshot nimmt kurz auf. Danach suchst du mit dem Mausrad den richtigen Moment.", "Snipshot records for a moment. Then scroll to find the right frame.", "Snipshot graba un momento. Después busca la imagen justa con la rueda del ratón."),
+            S("Bereich wählen", "Select an area", "Elegir un área"),
+            S("Danach kannst du markieren, beschriften und Namen verpixeln.", "Then mark it up, add text or pixelate names.", "Después puedes marcar, escribir o pixelar nombres."),
+            S("Kopieren", "Copy", "Copiar"),
+            S("G macht stattdessen ein GIF, T kopiert den Text aus dem Bild.", "G makes a GIF instead, T copies the text in the image.", "G crea un GIF, T copia el texto de la imagen."),
+            S("Verlauf öffnen", "Open the history", "Abrir el historial"),
+            S("Deine letzten 100 Screenshots. Geht auch mit einem Klick auf das Snipshot-Symbol neben der Uhr.", "Your last 100 screenshots. A click on the Snipshot icon next to the clock works too.", "Tus últimas 100 capturas. También con un clic en el icono de Snipshot junto al reloj."),
+            S("Einstellungen", "Settings", "Ajustes"),
+            S("Rechtsklick auf das Symbol neben der Uhr. Ist es nicht zu sehen, steckt es unter dem Pfeil.", "Right-click the icon next to the clock. If you can't see it, it is under the arrow.", "Clic derecho en el icono junto al reloj. Si no lo ves, está bajo la flecha.") };
+        SetupLook       = S("Wie soll es aussehen?", "Pick a look", "Elige un diseño");
+        SetupLookSub    = S("Ein Klick wechselt sofort. Später geht das im Tray-Menü unter „Design“.", "A click switches right away. Later you find this in the tray menu under “Design”.", "Un clic lo cambia al momento. Después está en el menú de la bandeja, en «Diseño».");
+        SetupExtras     = S("Möchtest du Extras?", "Want any extras?", "¿Quieres extras?");
+        SetupExtrasSub  = S("Nur was du anhakst, wird von GitHub geladen.", "Only what you tick is downloaded from GitHub.", "Solo se descarga de GitHub lo que marques.");
+        SetupNext       = S("Weiter", "Next", "Siguiente");
+        SetupBack       = S("Zurück", "Back", "Atrás");
+        SetupDone       = S("Fertig", "Done", "Listo");
+        SetupLoad       = S("Laden und fertig", "Download and finish", "Descargar y terminar");
+        SetupRetry      = S("Nochmal versuchen", "Try again", "Reintentar");
+        SetupLater      = S("Später", "Later", "Más tarde");
+        SetupStillRuns  = S("Snipshot läuft trotzdem. Später geht es im Tray-Menü unter „Einrichtung“.", "Snipshot works anyway. You can do this later in the tray menu under “Setup”.", "Snipshot funciona igualmente. Puedes hacerlo después en el menú de la bandeja, en «Configuración inicial».");
+        SetupNoNet      = S("Laden hat nicht geklappt, vielleicht fehlt die Internetverbindung.", "The download failed, maybe there is no internet connection.", "La descarga falló, quizá no hay conexión a internet.") + " " + SetupStillRuns;
+        PackHere        = S("Schon da", "Installed", "Instalado");
         KeyReset        = S("Zurücksetzen", "Reset", "Restablecer");
         Cancel          = S("Abbrechen", "Cancel", "Cancelar");
     }
@@ -570,6 +606,22 @@ static class L
     public static string TextCopied(int n) { return n == 1 ? TextCopied1 : F(TextCopiedFmt, n); }
     public static string OcrFailed(string why) { return F(OcrFailedFmt, why); }
     public static string GifCopied(double mb) { return F(GifCopiedFmt, mb.ToString("0.0", Num)); }
+    public static string BadSum(string file) { return S("Die geladene Datei ist nicht die erwartete: ", "The downloaded file is not the expected one: ", "El archivo descargado no es el esperado: ") + file + "."; }
+    public static string PackLoading(string id) { return S("Wird geladen: ", "Downloading: ", "Descargando: ") + PackName(id) + " …"; }
+    public static string PackName(string id)
+    {
+        return id == "Clipboard" ? S("Zwischenablage-Verlauf", "Clipboard history", "Historial del portapapeles")
+            : id == "Shrink" ? S("Für Discord verkleinern", "Shrink for Discord", "Reducir para Discord") : id;
+    }
+    public static string PackText(string id)
+    {
+        return id == "Clipboard" ? Hot.NameOf(0x56, Hot.Alt | Hot.Win) + S(" zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Liegt verschlüsselt auf deinem PC.",
+                " shows what you copied recently, with search and your own snippets. Stored encrypted on your PC.",
+                " muestra lo último que copiaste, con búsqueda y fragmentos propios. Se guarda cifrado en tu PC.")
+            : id == "Shrink" ? S("Rechtsklick auf ein Video oder Bild, dann „Weitere Optionen anzeigen“: macht eine Kopie, die ins Gratis-Limit von 20 MB passt.",
+                "Right-click a video or image, then “Show more options”: makes a copy that fits the free 20 MB limit.",
+                "Clic derecho en un vídeo o imagen y «Mostrar más opciones»: crea una copia que cabe en el límite gratuito de 20 MB.") : "";
+    }
     public static string GifFailed(string why) { return F(GifFailedFmt, why); }
     public static string OpenFailed(string why) { return F(OpenFailedFmt, why); }
     // Texte mit der eingestellten Taste
@@ -6498,6 +6550,7 @@ public abstract class Addon
     public abstract void Start(AddonHost host);
     public virtual void Menu(ToolStripItemCollection items) { }      // eigene Eintraege, bei jedem Oeffnen des Menues neu
     public virtual void LangChanged() { }
+    public virtual void Installed() { }            // einmal, direkt nach dem Nachladen
     public virtual void Stop() { }                 // ausgeschaltet oder Snipshot endet: Fenster schliessen, speichern
 }
 
@@ -6621,15 +6674,20 @@ public sealed class AddonHost
         if (a != null) try { a.Stop(); } catch { }
     }
 
+    internal void Turn(bool on)
+    {
+        if (on == (Addon != null)) return;
+        Set("On", on ? "1" : "0");
+        if (on) Start(); else Stop();
+    }
+
     internal ToolStripMenuItem MakeMenu()
     {
         ToolStripMenuItem top = new ToolStripMenuItem(Path.GetFileNameWithoutExtension(File)), on = new ToolStripMenuItem(L.AddonOn);
         on.Checked = Addon != null;
         on.Click += delegate
         {
-            bool was = Addon != null;
-            Set("On", was ? "0" : "1");
-            if (was) Stop(); else Start();
+            Turn(Addon == null);
             if (Error != null) MessageBox.Show(Path.GetFileName(File) + "\n" + Error, "Snipshot");
         };
         top.DropDownItems.Add(on);
@@ -6666,6 +6724,21 @@ static class Addons
         }
     }
 
+    static AddonHost Of(string dll) { return all.Find(delegate(AddonHost h) { return string.Equals(h.File, dll, StringComparison.OrdinalIgnoreCase); }); }
+    public static bool IsOn(string dll) { AddonHost h = Of(dll); return h != null && h.On; }
+    public static void Turn(string dll, bool on) { AddonHost h = Of(dll); if (h != null) h.Turn(on); }
+    public static void Post(Action what) { try { AddonHost.Sync.BeginInvoke(what); } catch { } }
+
+    // Gerade nachgeladen: sofort starten. Liefert den Fehler oder null.
+    public static string Installed(string dll)
+    {
+        AddonHost h = Of(dll);
+        if (h == null) all.Add(h = new AddonHost(dll));
+        h.Turn(true);
+        if (h.Addon != null) try { h.Addon.Installed(); } catch (Exception ex) { return ex.Message; }
+        return h.Error;
+    }
+
     public static AddonHost Find(int vk)
     {
         foreach (AddonHost h in all) if (h.Vk == vk && vk != 0 && h.Mods == Hot.ModsDown()) return h;
@@ -6682,8 +6755,413 @@ static class Addons
     public static void StopAll() { foreach (AddonHost h in all) h.Stop(); }
 }
 
+// ---- Nachladen ----
+// Extras liegen als einzelne Dateien im GitHub-Release von Snipshot und kommen nur, wenn man sie auswaehlt.
+// Geladen wird nur ueber HTTPS von GitHub, und nur, was genau die Pruefsumme aus Packs.cs hat, landet auf der Platte.
+sealed class Pack
+{
+    public string Id;
+    public string[] Files = {};                         // "Datei Groesse SHA-256", die DLL zuletzt
+    public string Dll { get { return Path.Combine(Packs.Folder, Id + ".dll"); } }
+    public bool Here { get { return File.Exists(Dll); } }
+
+    public int Bytes
+    {
+        get
+        {
+            int n = 0;
+            foreach (string f in Files) n += int.Parse(f.Split(' ')[1]);
+            return n;
+        }
+    }
+}
+
+static partial class Packs
+{
+    public static string Folder { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Addons"); } }
+#if TEST
+    public static Func<string, byte[]> Source;     // Tests: Dateien ohne Internet
+#endif
+
+    // Laedt und prueft alles, bevor die erste Datei geschrieben wird. Laeuft in einem eigenen Thread.
+    public static void Get(Pack p, Func<bool> stop)
+    {
+        byte[][] data = new byte[p.Files.Length][];
+        for (int i = 0; i < data.Length; i++)
+        {
+            string[] f = p.Files[i].Split(' ');
+            data[i] = Fetch(f[0].Substring(f[0].IndexOf('/') + 1), int.Parse(f[1]), stop);
+            if (!Good(data[i], int.Parse(f[1]), f[2])) throw new InvalidDataException(L.BadSum(f[0]));
+        }
+        if (stop()) throw new OperationCanceledException();
+        for (int i = 0; i < data.Length; i++)
+        {
+            string to = Path.Combine(Folder, p.Files[i].Split(' ')[0].Replace('/', '\\')), part = to + ".part";
+            Directory.CreateDirectory(Path.GetDirectoryName(to));
+            File.WriteAllBytes(part, data[i]);
+            File.Delete(to);
+            File.Move(part, to);
+        }
+    }
+
+    public static bool Good(byte[] b, int size, string sum)
+    {
+        if (b.Length != size) return false;
+        using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create())
+            return string.Equals(BitConverter.ToString(h.ComputeHash(b)).Replace("-", ""), sum, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static byte[] Fetch(string name, int size, Func<bool> stop)
+    {
+#if TEST
+        if (Source != null) return Source(name);
+#endif
+#if LOCALPACKS
+        // Probefassung: die Dateien liegen neben der exe statt auf GitHub
+        return File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Release", name));
+#else
+        return Download("https://github.com/dominikca32-maker/snipshot/releases/download/" + Tag + "/" + name, size, stop);
+#endif
+    }
+
+    // Auch jede Weiterleitung muss HTTPS sein und bei GitHub bleiben. Liest hoechstens ein Byte mehr als erwartet.
+    public static byte[] Download(string url, int size, Func<bool> stop)
+    {
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;      // TLS 1.2
+        for (int hop = 0; hop < 6; hop++)
+        {
+            Uri u = new Uri(url);
+            if (u.Scheme != "https" || !(u.Host == "github.com" || u.Host.EndsWith(".githubusercontent.com"))) throw new WebException(u.Host);
+            HttpWebRequest q = (HttpWebRequest)WebRequest.Create(u);
+            q.AllowAutoRedirect = false;
+            q.UserAgent = "Snipshot";
+            q.Timeout = q.ReadWriteTimeout = 15000;
+            using (HttpWebResponse a = (HttpWebResponse)q.GetResponse())
+            {
+                if ((int)a.StatusCode >= 300)
+                {
+                    url = new Uri(u, a.Headers["Location"]).AbsoluteUri;
+                    continue;
+                }
+                using (Stream s = a.GetResponseStream())
+                {
+                    byte[] b = new byte[size + 1];
+                    int n = 0, r;
+                    while (n < b.Length && (r = s.Read(b, n, b.Length - n)) > 0)
+                    {
+                        n += r;
+                        if (stop()) throw new OperationCanceledException();
+                    }
+                    Array.Resize(ref b, n);
+                    return b;
+                }
+            }
+        }
+        throw new WebException("redirect");
+    }
+}
+
+// ---- Einrichtung ----
+// Beim ersten Start und im Tray-Menue: kurze Erklaerung, Design, Extras.
+// Alles ist gezeichnet; Paint sammelt dabei die anklickbaren Flaechen (Spot).
+sealed class SetupForm : Form
+{
+    sealed class Spot { public RectangleF R; public string Id; public Action Do; }
+
+    public Action<Theme> Pick;                     // Design gewaehlt
+    readonly List<Spot> spots = new List<Spot>();
+    readonly bool[] want = new bool[Packs.All.Length];
+    readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
+    readonly int f, w, h, pad;
+    Font font, strong, big, small;
+    int page;
+    string hot, focus, busy, error;
+    volatile bool gone;
+
+    public SetupForm()
+    {
+        Rectangle wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+        f = Math.Max(13, Math.Min(wa.Width, wa.Height) / 80);
+        pad = f * 5 / 2;
+        w = f * 50;
+        h = f * 36;
+        AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        StartPosition = FormStartPosition.Manual;
+        MaximizeBox = false;
+        ShowIcon = false;
+        KeyPreview = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        ClientSize = new Size(w, h);
+        Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
+        for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll);
+        Dress();
+    }
+
+    // Farben, Schriften und Titel; auch nach einem Wechsel von Design oder Sprache
+    public void Dress()
+    {
+        Font[] old = { font, strong, big, small };
+        font = Ui.Regular(f);
+        strong = Ui.Strong(f * 1.1f);
+        big = Ui.Strong(f * 1.8f);
+        small = Ui.Regular(f * 0.88f);
+        foreach (Font o in old) if (o != null) o.Dispose();
+        BackColor = Ui.Panel;
+        Text = L.SetupTitle;
+        if (IsHandleCreated) Ui.DarkTitle(Handle);
+        Invalidate();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Ui.DarkTitle(Handle);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        gone = true;
+        base.OnFormClosed(e);
+        foreach (Font o in new Font[] { font, strong, big, small }) o.Dispose();
+        wrap.Dispose();
+    }
+
+    // ---- Zeichnen ----
+    protected override void OnPaint(PaintEventArgs pe)
+    {
+        Graphics g = pe.Graphics;
+        g.Clear(Ui.Panel);
+        Ui.Soft(g);
+        spots.Clear();
+        string[] title = { L.SetupHello, L.SetupLook, L.SetupExtras }, sub = { L.SetupHelloSub, L.SetupLookSub, L.SetupExtrasSub };
+        Ui.Str(g, title[page], big, Ui.Text, pad, f * 1.6f, f * 3);
+        Ui.Str(g, sub[page], font, Ui.Sub, pad, f * 4.4f, f * 2);
+        if (page == 0) PaintHelp(g); else if (page == 1) PaintLooks(g); else PaintExtras(g);
+        PaintFoot(g);
+    }
+
+    void PaintHelp(Graphics g)
+    {
+        string[] keys = { Hot.Name, L.CapDrag, L.KeyCtrl + "+C", Hot.HistoryKey ? L.KeyCtrl + "+" + Hot.Name : L.CapClick, L.CapRightClick };
+        float y = f * 7.2f, rh = f * 4.9f, ch = f * 2, tx = pad + f * 11;
+        for (int i = 0; i < keys.Length; i++, y += rh)
+        {
+            Ui.Cap(g, font, keys[i], new RectangleF(pad, y + f * 0.6f, Ui.CapW(g, font, keys[i], ch), ch));
+            Ui.Str(g, L.SetupHelp[2 * i], strong, Ui.Text, tx, y, f * 1.7f);
+            Wrap(g, L.SetupHelp[2 * i + 1], font, Ui.Sub, new RectangleF(tx, y + f * 1.7f, w - pad - tx, f * 2.8f));
+        }
+    }
+
+    void PaintLooks(Graphics g)
+    {
+        const int cols = 3;
+        float gap = f, cw = (w - 2 * pad - (cols - 1) * gap) / cols, ch = f * 10.6f;
+        for (int i = 0; i < Theme.All.Length; i++)
+        {
+            Theme t = Theme.All[i];
+            RectangleF r = new RectangleF(pad + i % cols * (cw + gap), f * 7.4f + i / cols * (ch + gap), cw, ch);
+            Card(g, r, "look" + i, Theme.Now == t, delegate { Pick(t); });
+            Sample(g, t, new RectangleF(r.X + f * 0.7f, r.Y + f * 0.7f, cw - f * 1.4f, ch - f * 3.2f));
+            Ui.Str(g, t.Name, font, Ui.Text, r.X + f, r.Bottom - f * 2.3f, f * 2);
+        }
+    }
+
+    // Kleines Fenster in den Farben des Designs
+    void Sample(Graphics g, Theme t, RectangleF r)
+    {
+        if (t.FollowsPc) t.FromWindows();
+        Color[] c = Array.ConvertAll(t.Colors.Split(' '), delegate(string x) { return ColorTranslator.FromHtml("#" + x); });
+        float rad = f * 0.5f * t.Shape, x0 = r.X + f * 0.8f;
+        Fill(g, c[0], r, rad);
+        using (GraphicsPath p = Ui.Round(r, rad)) using (Pen e = new Pen(c[14], 1)) g.DrawPath(e, p);
+        using (Font a = new Font(t.FaceStrong, f * 1.5f, GraphicsUnit.Pixel)) Ui.Str(g, "Aa", a, c[4], x0, r.Y + f * 0.5f, f * 2);
+        Fill(g, c[1], new RectangleF(x0, r.Y + f * 2.9f, r.Width - f * 1.6f, f * 1.3f), rad * 0.6f);
+        Fill(g, c[5], new RectangleF(x0 + f * 0.5f, r.Y + f * 3.4f, r.Width * 0.4f, f * 0.3f), 0);
+        RectangleF b = new RectangleF(r.Right - f * 4.6f, r.Bottom - f * 2.1f, f * 3.8f, f * 1.4f);
+        Fill(g, c[6], b, rad * 0.6f);
+        Fill(g, c[7], new RectangleF(b.X + f, b.Y + f * 0.55f, b.Width - 2 * f, f * 0.3f), 0);
+        Ui.Dot(g, c[10], x0, b.Y + f * 0.3f, f * 0.8f);
+        Ui.Dot(g, c[9], x0 + f * 1.2f, b.Y + f * 0.3f, f * 0.8f);
+    }
+
+    static void Fill(Graphics g, Color c, RectangleF r, float rad)
+    {
+        using (GraphicsPath p = Ui.Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p);
+    }
+
+    void PaintExtras(Graphics g)
+    {
+        float y = f * 7.4f, ch = f * 8.4f;
+        for (int i = 0; i < Packs.All.Length; i++, y += ch + f)
+        {
+            int at = i;
+            Pack p = Packs.All[i];
+            RectangleF r = new RectangleF(pad, y, w - 2 * pad, ch);
+            Card(g, r, "pack" + i, want[i], delegate { if (busy == null) { want[at] = !want[at]; error = null; } });
+            Ui.CheckBox(g, want[i], Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(r.X + f * 1.2f, r.Y + f * 1.2f, f * 1.5f, f * 1.5f));
+            float tx = r.X + f * 4;
+            Ui.Str(g, L.PackName(p.Id), strong, Ui.Text, tx, r.Y + f * 0.9f, f * 2);
+            string size = p.Here ? L.PackHere : p.Bytes / 1024 + " KB";
+            Ui.Str(g, size, small, p.Here ? Ui.Text : Ui.Sub, r.Right - f * 1.2f - Ui.TextW(g, size, small), r.Y + f * 0.9f, f * 2);
+            Wrap(g, L.PackText(p.Id), font, Ui.Sub, new RectangleF(tx, r.Y + f * 3.1f, r.Right - f * 1.2f - tx, ch - f * 3.3f));
+        }
+        if (error != null) Wrap(g, error, font, Ui.Warn, new RectangleF(pad, y, w - 2 * pad, h - f * 4.4f - y));
+    }
+
+    void PaintFoot(Graphics g)
+    {
+        float bh = f * 2.5f, by = h - bh - f * 1.5f, x = pad;
+        for (int i = 0; i < 3; i++, x += f * 1.4f) Ui.Dot(g, i == page ? Ui.Accent : Ui.Hover(60), x, by + bh / 2 - f * 0.3f, f * 0.6f);
+        if (busy != null) { Ui.Str(g, busy, font, Ui.Sub, x + f, by, bh); return; }
+        string next = page < 2 ? L.SetupNext : error != null ? L.SetupRetry : Missing() ? L.SetupLoad : L.SetupDone;
+        x = Btn(g, next, "next", w - pad, by, bh, true, Next);
+        if (error != null) Btn(g, L.SetupLater, "later", x - f * 0.8f, by, bh, false, Close);
+        else if (page > 0) Btn(g, L.SetupBack, "back", x - f * 0.8f, by, bh, false, delegate { Go(page - 1); });
+    }
+
+    // Knopf, rechtsbuendig an right; liefert seine linke Kante
+    float Btn(Graphics g, string text, string id, float right, float y, float bh, bool main, Action what)
+    {
+        float bw = Math.Max(f * 8, Ui.TextW(g, text, font) + f * 3);
+        RectangleF r = new RectangleF(right - bw, y, bw, bh);
+        Ui.FillRound(g, main ? Ui.Accent : Ui.Card, r, f * 0.5f);
+        if (hot == id) Ui.FillRound(g, Ui.Hover(28), r, f * 0.5f);
+        if (!main) Ui.EdgeRound(g, Ui.Border, 1, r, f * 0.5f);
+        Ui.StrC(g, text, font, main ? Ui.OnAccent : Ui.Text, r);
+        Add(g, r, id, what);
+        return r.X;
+    }
+
+    void Card(Graphics g, RectangleF r, string id, bool on, Action what)
+    {
+        Ui.FillRound(g, hot == id ? Ui.CardHot : Ui.Card, r, f * 0.6f);
+        Ui.EdgeRound(g, on ? Ui.Accent : Ui.Edge(26), on ? 2 : 1, r, f * 0.6f);
+        Add(g, r, id, what);
+    }
+
+    void Add(Graphics g, RectangleF r, string id, Action what)
+    {
+        spots.Add(new Spot { R = r, Id = id, Do = what });
+        if (focus == id) Ui.EdgeRound(g, Ui.Text, 1.5f, RectangleF.Inflate(r, f * 0.25f, f * 0.25f), f * 0.7f);
+    }
+
+    void Wrap(Graphics g, string s, Font ft, Color c, RectangleF r)
+    {
+        using (SolidBrush b = new SolidBrush(c)) g.DrawString(s, ft, b, r, wrap);
+    }
+
+    // ---- Bedienen ----
+    Spot At(Point p) { return spots.Find(delegate(Spot s) { return s.R.Contains(p); }); }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        Spot s = At(e.Location);
+        string id = s == null ? null : s.Id;
+        if (id == hot) return;
+        hot = id;
+        Cursor = s == null ? Cursors.Default : Cursors.Hand;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e) { hot = null; Invalidate(); }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        Spot s = e.Button == MouseButtons.Left ? At(e.Location) : null;
+        focus = null;
+        if (s != null) s.Do();
+        if (!gone) Invalidate();
+    }
+
+    protected override bool ProcessCmdKey(ref Message m, Keys k)
+    {
+        int at = spots.FindIndex(delegate(Spot s) { return s.Id == focus; }), n = spots.Count;
+        if (k == Keys.Escape) Close();
+        else if (k == Keys.Enter && at < 0) { if (busy == null) Next(); }
+        else if ((k == Keys.Enter || k == Keys.Space) && at >= 0) spots[at].Do();
+        else if (n > 0 && (k == Keys.Tab || k == Keys.Down || k == Keys.Right)) focus = spots[(at + 1) % n].Id;
+        else if (n > 0 && (k == (Keys.Tab | Keys.Shift) || k == Keys.Up || k == Keys.Left)) focus = spots[at < 0 ? n - 1 : (at + n - 1) % n].Id;
+        else return base.ProcessCmdKey(ref m, k);
+        if (!gone) Invalidate();
+        return true;
+    }
+
+    void Go(int to)
+    {
+        page = to;
+        focus = hot = error = null;
+        Invalidate();
+    }
+
+    bool Missing()
+    {
+        for (int i = 0; i < want.Length; i++) if (want[i] && !Packs.All[i].Here) return true;
+        return false;
+    }
+
+    void Next()
+    {
+        if (page < 2) { Go(page + 1); return; }
+        error = null;
+        List<Pack> load = new List<Pack>();
+        for (int i = 0; i < want.Length; i++)
+        {
+            Pack p = Packs.All[i];
+            if (p.Here) Addons.Turn(p.Dll, want[i]);
+            else if (want[i]) load.Add(p);
+        }
+        GetNext(load);
+    }
+
+    // Eins nach dem anderen; was fertig ist, laeuft sofort. Das Fenster bleibt bedienbar.
+    void GetNext(List<Pack> todo)
+    {
+        if (todo.Count == 0) { Close(); return; }
+        Pack p = todo[0];
+        busy = L.PackLoading(p.Id);
+        focus = null;
+        Invalidate();
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string why = null;
+            try { Packs.Get(p, delegate { return gone; }); }
+            catch (WebException) { why = L.SetupNoNet; }
+            catch (Exception ex) { why = ex.Message + " " + L.SetupStillRuns; }
+            Action done = delegate
+            {
+                if (why == null) why = Addons.Installed(p.Dll);       // laeuft auch, wenn das Fenster gerade zugeht
+                if (gone) return;
+                busy = null;
+                if (why != null) { error = why; Invalidate(); return; }
+                todo.RemoveAt(0);
+                GetNext(todo);
+            };
+            Addons.Post(done);
+        });
+    }
+}
+
 sealed class App : ApplicationContext
 {
+    SetupForm setup;
+
+    void ShowSetup()
+    {
+        if (setup != null) { setup.Activate(); return; }
+        setup = new SetupForm();
+        setup.Pick = SetTheme;
+        setup.FormClosed += delegate
+        {
+            setup = null;
+            if (!Cfg.Setup) { Cfg.Setup = true; Cfg.Save(); }
+            sync.BeginInvoke((MethodInvoker)Trim);
+        };
+        setup.Show();
+        setup.Activate();
+        Native.SetForegroundWindow(setup.Handle);
+    }
+
     HistoryForm history;
 
     void ShowHistory()
@@ -6741,6 +7219,7 @@ sealed class App : ApplicationContext
         BuildMenu();
         if (hook == IntPtr.Zero)
             tray.ShowBalloonTip(4000, "Snipshot", L.HookFailed, ToolTipIcon.Warning);
+        if (!Cfg.Setup) sync.BeginInvoke((MethodInvoker)ShowSetup);       // nur beim ersten Start
     }
 
     static Icon MakeIcon()
@@ -6854,6 +7333,7 @@ sealed class App : ApplicationContext
         {
             try { Directory.CreateDirectory(Cfg.SaveDir); Process.Start(Cfg.SaveDir); } catch { }
         });
+        m.Items.Add(L.SetupMenu, null, delegate { ShowSetup(); });
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(L.Exit, null, delegate { ExitThread(); });
     }
@@ -6880,6 +7360,7 @@ sealed class App : ApplicationContext
         if (hotDlg != null) hotDlg.Close();
         if (overlay != null) overlay.ThemeChanged();
         if (history != null) history.ThemeChanged();
+        if (setup != null) setup.Dress();
         Addons.LangChanged();                      // offene Fenster der Addons neu zeichnen
     }
 
@@ -6899,6 +7380,7 @@ sealed class App : ApplicationContext
         if (o != null) o.LangChanged();
         HistoryForm hf = history;
         if (hf != null) hf.LangChanged();
+        if (setup != null) setup.Dress();
         Addons.LangChanged();
     }
 

@@ -4,3 +4,6 @@ theme.ini
 Addons/*.dll
 Addons/*.ini
 Addons/*/
+Release/
+test/lauf/
+Probe/

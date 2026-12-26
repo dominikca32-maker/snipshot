@@ -44,6 +44,9 @@ public sealed class ShrinkAddon : Addon
         items.Add(new ToolStripMenuItem(P("Eintrag im Rechtsklick-Menü", "Entry in the right-click menu", "Entrada en el menú contextual"), null, delegate { Run(on ? "/menu-off" : "/menu-on"); }) { Checked = on });
     }
 
+    // Wer das Extra waehlt, will den Rechtsklick; abschalten geht im Tray-Menue
+    public override void Installed() { Run("/menu-on"); }
+
     // Der Text im Rechtsklick-Menue folgt der Sprache
     public override void LangChanged() { if (InMenu) Run("/menu-on"); }
 

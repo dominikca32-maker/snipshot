@@ -37,8 +37,8 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 175 KB). No installer, no dependencies, about 30 MB of memory while idle.
-A single C# file that builds with the compiler already included in Windows.
+One small exe (about 209 KB). No installer, no dependencies, about 30 MB of memory while idle.
+A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
 ## Download
@@ -69,6 +69,7 @@ Seconds=3
 Fps=10
 Language=auto
 Theme=dark
+Setup=1
 Cursor=0
 CloseAfter=1
 KeepImages=1
@@ -81,6 +82,15 @@ SaveDir=C:\Users\you\Pictures\Snipshot
 Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\History`. Categories are listed in `Categories.txt` in that folder; the pictures themselves are never moved. Deleted captures go to the recycle bin.
 
 Text you read from the screen is stored there as plain, unencrypted text files. To stop that, untick **Texts** under **Keep in history** in the tray menu.
+
+## Setup and extras
+
+On the first start a window explains the basics. There you also pick a design and, if you like, extras. **Setup** in the tray menu opens it again.
+
+- **Clipboard history** (38 KB): `Alt` + `Win` + `V` shows what you copied recently, with search and your own snippets.
+- **Shrink for Discord** (61 KB): right-click a video or image to make a copy that fits the free 20 MB limit.
+
+Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It never uses the internet otherwise. Extras live in the `Addons` folder next to the exe.
 
 ## Keys
 
