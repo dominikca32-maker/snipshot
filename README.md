@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/icon-snipshot.png" width="96" alt="">
+
 # Snipshot
 
 **English** · [Deutsch](README.de.md) · [Español](README.es.md)
@@ -5,6 +9,12 @@
 **A lightweight, better screenshot tool for Windows.**
 
 Press Print Screen, scroll to the exact moment, copy. No countdown.
+
+### [⬇ Download for Windows](https://github.com/dominikca32-maker/snipshot/releases/latest/download/Snipshot.exe)
+
+One exe, about 284 KB, nothing to install. Windows 10 (2004 or later) or Windows 11.
+
+</div>
 
 ![Selecting a region and annotating it](docs/annotate.png)
 
@@ -21,6 +31,20 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 - **Scroll to the exact frame.** The mouse wheel steps through what was recorded.
 - **Several screenshots with one scroll and a click.** Click the wheel on every frame you want to keep, then paste them all at once.
 - **Collect across windows and tabs.** Hold Space, switch the window or tab, release. Whatever changes on the screen meanwhile is added to the timeline, as often as you like.
+
+## The first start, in 40 seconds
+
+![The setup: look, keys, guided test, extras and closing page](docs/setup.gif)
+
+Pick a look, check the keys and try everything once in a guided test. Or click **I'm a pro, I don't need reading** and skip it.
+
+## All the details
+
+Click a line to open it.
+
+<details>
+<summary><b>All features</b></summary>
+
 - **Region, window or full screen**, like the Windows Snipping Tool.
 - **Mark it up.** Pen, arrow, ellipse, highlighter, text, numbered steps, and pixelate or blur to hide names.
 - **Copy as GIF.** The frames are already recorded; one key turns them into a small GIF for chats.
@@ -35,63 +59,10 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ![History window](docs/history.png)
 
-## About
+</details>
 
-One small exe (about 284 KB). No installer, no dependencies, about 30 MB of memory while idle.
-A small C# project that builds with the compiler already included in Windows.
-Interface in English, German and Spanish.
-
-## Download
-
-Get `Snipshot.exe` from the [latest release](../../releases/latest) and run it.
-Windows 10 (2004 or later) or Windows 11.
-
-The exe is not signed, so Windows SmartScreen may ask for confirmation on the first start.
-
-## Settings
-
-Right click the tray icon and open **Settings**. Every change applies right away.
-
-- **Capture**: capture duration (one image, or 1, 2, 3, 5 or 10 seconds), images per second (5, 10, 15 or 20), include mouse pointer (off by default) and the capture key (any key or combination instead of Print Screen)
-- **Appearance**: theme (Dark, Daylight, Terminal, Neon or Windows, which follows light/dark mode and accent colour of the PC) and language (automatic, English, German or Spanish)
-- **Extras**: download, switch on or off and adjust the clipboard history and the shrinker
-- **General**: start with Windows, what is kept in the history (images, GIFs, texts), the pictures folder and the setup
-- **Help and updates**: guide, problem report, feature request, and **Check for updates**
-
-Settings are stored in `snipshot.ini` next to the exe, so the tool stays portable:
-
-```ini
-Seconds=3
-Fps=10
-Language=auto
-Theme=dark
-Setup=1
-Cursor=0
-Updates=0
-CloseAfter=1
-KeepImages=1
-KeepGifs=1
-KeepTexts=1
-Hotkey=PrintScreen
-SaveDir=C:\Users\you\Pictures\Snipshot
-```
-
-Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\History`. Categories are listed in `Categories.txt` in that folder; the pictures themselves are never moved. Deleted captures go to the recycle bin.
-
-Text you read from the screen is stored there as plain, unencrypted text files. To stop that, untick **Texts** under **Keep in history** in the settings.
-
-## Setup and extras
-
-On the first start you pick a design and check the keys. A guided test then lets you try the most important ones, or you skip it. Then come the extras: the clipboard history is recommended and already ticked, and is only downloaded when you click **Download and continue**. On the closing page **Start with Windows** is ticked too, **Check for updates on start** is not. Untick what you don't want. You can open the setup again in the settings, under **General**.
-
-- **Clipboard history** (38 KB): `Win` + `V` shows what you copied recently, with search and your own snippets. It replaces the Windows history while Snipshot is running; you can pick another key in the setup or the settings.
-- **Shrink for Discord** (85 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image.
-
-Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It otherwise only goes online when you check for updates: then it asks GitHub for the number of the latest version and shows a button to the download page. Checking on every start is off until you switch it on. Nothing is replaced by itself. Extras live in the `Addons` folder next to the exe. If a newer Snipshot comes with newer extras, it tells you once and only replaces them when you click **Update**.
-
-**Help and ideas**, in the tray menu and the settings, opens this guide, a problem report or a feature request on GitHub. Each extra has its own in the settings. Your browser opens the page; reporting needs a GitHub account.
-
-## Keys
+<details>
+<summary><b>All keys</b></summary>
 
 | Key | Action |
 | --- | --- |
@@ -119,7 +90,109 @@ In the history, `T`, `G`, `P`, `S`, `Ctrl` + `C`, `Ctrl` + `S` and `Del` work on
 
 `Alt` + `Print Screen` and `Win` + `Print Screen` are left to Windows.
 
-## Build
+</details>
+
+<details>
+<summary><b>Setup</b></summary>
+
+On the first start you pick a design and check the keys. A guided test then lets you try the most important ones, or you skip it. Then come the extras: the clipboard history is recommended and already ticked, and is only downloaded when you click **Download and continue**. On the closing page **Start with Windows** is ticked too, **Check for updates on start** is not. Untick what you don't want. You can open the setup again in the settings, under **General**.
+
+</details>
+
+<details>
+<summary><b>Settings</b></summary>
+
+![Settings](docs/settings.png)
+
+Right click the tray icon and open **Settings**. Every change applies right away.
+
+- **Capture**: capture duration (one image, or 1, 2, 3, 5 or 10 seconds), images per second (5, 10, 15 or 20), include mouse pointer (off by default) and the capture key (any key or combination instead of Print Screen)
+- **Appearance**: theme (Dark, Daylight, Terminal, Neon or Windows, which follows light/dark mode and accent colour of the PC) and language (automatic, English, German or Spanish)
+- **Extras**: download, switch on or off and adjust the clipboard history and the shrinker
+- **General**: start with Windows, what is kept in the history (images, GIFs, texts), the pictures folder and the setup
+- **Help and updates**: guide, problem report, feature request, and **Check for updates**
+
+</details>
+
+<details>
+<summary><b>Designs</b></summary>
+
+![Designs](docs/themes.png)
+
+Dark, Daylight, Terminal, Neon and Windows. The last one follows light or dark mode and the accent colour of your PC, and switches along with them. You pick the design in the setup or under **Appearance** in the settings; it applies right away, in the extras too.
+
+</details>
+
+<details>
+<summary><b>Extras: clipboard history and Shrink for Discord</b></summary>
+
+Both are optional and only downloaded when you tick them. Snipshot works without them.
+
+- **Clipboard history** (38 KB): `Win` + `V` shows what you copied recently, with search and your own snippets. It replaces the Windows history while Snipshot is running; you can pick another key in the setup or the settings. [More about it](https://github.com/dominikca32-maker/snipshot-clipboard)
+- **Shrink for Discord** (85 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image. [More about it](https://github.com/dominikca32-maker/snipshot-shrink)
+
+</details>
+
+<details>
+<summary><b>Privacy and internet</b></summary>
+
+- **Your captures stay on your PC.** Snipshot has no account, no ads and no statistics, and uploads nothing. If you share a capture, the app you pick sends it.
+- **It goes online in two cases only:** when you download or update an extra, and when it checks for updates. Both go to GitHub over HTTPS, which sees your IP address, as with any website. Snipshot adds only its name.
+- **Extras are checked.** Snipshot only accepts files whose checksum (SHA-256) is built into the exe.
+- **OneDrive:** if Windows backs up your Pictures folder to OneDrive, saved captures and the whole history, including recognized texts, end up in your cloud too. To avoid that, close Snipshot and set `SaveDir` in `snipshot.ini` to another folder.
+- **Recognized texts** are stored as plain, unencrypted text files. To stop that, untick **Texts** under **Keep in history** in the settings.
+- **The clipboard history** (extra) is encrypted with your Windows account and leaves out what password managers mark as confidential. Your own snippets are a readable text file, so don't put passwords there.
+- **Hiding something?** Use pixelate rather than blur for passwords and other sensitive text, or cover it with a solid shape in another program.
+
+</details>
+
+<details>
+<summary><b>Updates</b></summary>
+
+In the settings, under **Help and updates**, **Check for updates** asks GitHub for the number of the latest version. If there is a newer one, a button takes you to the download page.
+
+**Check for updates on start** is off until you switch it on. Snipshot then tells you once per new version.
+
+Nothing is replaced by itself. To update, close Snipshot in the tray and replace the old exe; settings, extras and history stay. If a newer Snipshot comes with newer extras, it tells you once and only replaces them when you click **Update**.
+
+</details>
+
+<details>
+<summary><b>Where your files are</b></summary>
+
+Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\History`. Categories are listed in `Categories.txt` in that folder; the pictures themselves are never moved. Deleted captures go to the recycle bin.
+
+Settings are stored in `snipshot.ini` next to the exe, so the tool stays portable:
+
+```ini
+Seconds=3
+Fps=10
+Language=auto
+Theme=dark
+Setup=1
+Cursor=0
+Updates=0
+CloseAfter=1
+KeepImages=1
+KeepGifs=1
+KeepTexts=1
+Hotkey=PrintScreen
+SaveDir=C:\Users\you\Pictures\Snipshot
+```
+
+</details>
+
+<details>
+<summary><b>Help and ideas</b></summary>
+
+**Help and ideas**, in the tray menu and the settings, opens this guide, a problem report or a feature request on GitHub. Each extra has its own in the settings. Your browser opens the page; reporting needs a GitHub account.
+
+</details>
+
+<details>
+<summary><b>Build it yourself</b></summary>
+
+A small C# project that builds with the compiler already included in Windows.
 
 No Visual Studio needed. In PowerShell, inside the repository folder:
 
@@ -128,6 +201,15 @@ No Visual Studio needed. In PowerShell, inside the repository folder:
 ```
 
 It uses the C# compiler that ships with Windows and writes `Snipshot.exe` next to the source.
+
+</details>
+
+## Download
+
+The exe is not signed, so Windows SmartScreen may ask for confirmation on the first start. All versions are on the [releases page](../../releases).
+
+One small exe (about 284 KB). No installer, no dependencies, about 30 MB of memory while idle.
+Interface in English, German and Spanish.
 
 ## License
 

@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/icon-snipshot.png" width="96" alt="">
+
 # Snipshot
 
 [English](README.md) · **Deutsch** · [Español](README.es.md)
@@ -5,6 +9,12 @@
 **Ein leichtes, besseres Screenshot-Tool für Windows.**
 
 Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
+
+### [⬇ Für Windows herunterladen](https://github.com/dominikca32-maker/snipshot/releases/latest/download/Snipshot.exe)
+
+Eine exe, etwa 284 KB, keine Installation. Windows 10 (ab Version 2004) oder Windows 11.
+
+</div>
 
 ![Einen Bereich auswählen und markieren](docs/annotate.png)
 
@@ -21,6 +31,20 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 - **Zum genauen Bild scrollen.** Mit dem Mausrad blätterst du durch die Aufnahme.
 - **Mehrere Screenshots aus einer Aufnahme.** Klicke bei jedem Bild, das du behalten willst, auf das Mausrad und füge dann alle auf einmal ein.
 - **Über Fenster und Tabs hinweg sammeln.** Leertaste halten, Fenster oder Tab wechseln, loslassen. Was sich dabei auf dem Bildschirm ändert, kommt in die Leiste, so oft du willst.
+
+## Der erste Start in 40 Sekunden
+
+![Die Einrichtung: Design, Tasten, geführter Test, Extras und Schlussseite](docs/setup.de.gif)
+
+Design wählen, Tasten ansehen und im geführten Test alles einmal ausprobieren. Oder du klickst auf **I'm a pro, I don't need reading** und überspringst ihn.
+
+## Alle Details
+
+Klick auf eine Zeile, um sie aufzuklappen.
+
+<details>
+<summary><b>Alle Funktionen</b></summary>
+
 - **Bereich, Fenster oder Vollbild**, wie im Snipping Tool von Windows.
 - **Markieren.** Stift, Pfeil, Ellipse, Textmarker, Text, nummerierte Schritte sowie Verpixeln oder Weichzeichnen, um Namen zu verbergen.
 - **Als GIF kopieren.** Die Bilder sind schon aufgenommen; eine Taste macht daraus ein kleines GIF für Chats.
@@ -35,63 +59,10 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ![Verlauf-Fenster](docs/history.png)
 
-## Über Snipshot
+</details>
 
-Eine kleine exe (etwa 284 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
-Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
-Oberfläche auf Deutsch, Englisch und Spanisch.
-
-## Download
-
-Lade `Snipshot.exe` aus dem [neuesten Release](../../releases/latest) herunter und starte sie.
-Windows 10 (ab Version 2004) oder Windows 11.
-
-Die exe ist nicht signiert, deshalb fragt Windows SmartScreen beim ersten Start eventuell nach.
-
-## Einstellungen
-
-Rechtsklick auf das Tray-Symbol, dann **Einstellungen**. Jede Änderung gilt sofort.
-
-- **Aufnahme**: Aufnahmedauer (ein Bild oder 1, 2, 3, 5 oder 10 Sekunden), Bilder pro Sekunde (5, 10, 15 oder 20), Mauszeiger mit aufnehmen (zuerst aus) und die Aufnahmetaste (jede Taste oder Kombination statt der Druck-Taste)
-- **Aussehen**: Design (Dunkel, Tageslicht, Terminal, Neon oder Windows, das Hell/Dunkel und Akzentfarbe des PCs übernimmt) und Sprache (automatisch, Deutsch, Englisch oder Spanisch)
-- **Extras**: Zwischenablage-Verlauf und Verkleinerer laden, ein- oder ausschalten und einstellen
-- **Allgemein**: Mit Windows starten, was im Verlauf gespeichert wird (Bilder, GIFs, Texte), der Bilderordner und die Einrichtung
-- **Hilfe und Update**: Anleitung, Fehler melden, Funktion wünschen und **Nach Updates suchen**
-
-Die Einstellungen stehen in `snipshot.ini` neben der exe, das Tool bleibt also portabel:
-
-```ini
-Seconds=3
-Fps=10
-Language=auto
-Theme=dark
-Setup=1
-Cursor=0
-Updates=0
-CloseAfter=1
-KeepImages=1
-KeepGifs=1
-KeepTexts=1
-Hotkey=PrintScreen
-SaveDir=C:\Users\you\Pictures\Snipshot
-```
-
-Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\History`. Die Kategorien stehen dort in `Categories.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
-
-Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du das nicht willst, nimm in den Einstellungen unter **Im Verlauf speichern** den Haken bei **Texte** weg.
-
-## Einrichtung und Extras
-
-Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Dann kommen die Extras: Der Zwischenablage-Verlauf ist empfohlen und schon angehakt, geladen wird er erst mit **Laden und weiter**. Auf der letzten Seite ist auch **Mit Windows starten** angehakt, **Beim Start nach Updates suchen** nicht. Nimm den Haken weg, wo du etwas nicht willst. In den Einstellungen kannst du die Einrichtung unter **Allgemein** wieder öffnen.
-
-- **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung oder den Einstellungen.
-- **Für Discord verkleinern** (85 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
-
-Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst geht es nur ins Internet, wenn du nach Updates suchst: Dann fragt es GitHub nach der Nummer der neuesten Version und zeigt einen Knopf zur Downloadseite. Die Suche bei jedem Start ist aus, bis du sie einschaltest. Von selbst ersetzt wird nichts. Die Extras liegen im Ordner `Addons` neben der exe. Bringt ein neueres Snipshot neuere Extras mit, sagt es dir das einmal und ersetzt sie nur, wenn du auf **Aktualisieren** klickst.
-
-**Hilfe und Ideen** im Tray-Menü und in den Einstellungen öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub. Jedes Extra hat dafür seinen eigenen Knopf in den Einstellungen. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
-
-## Tasten
+<details>
+<summary><b>Alle Tasten</b></summary>
 
 | Taste | Aktion |
 | --- | --- |
@@ -119,7 +90,109 @@ Im Verlauf gelten `T`, `G`, `P`, `S`, `Strg` + `C`, `Strg` + `S` und `Entf` für
 
 `Alt` + `Druck` und `Win` + `Druck` bleiben Windows überlassen.
 
-## Selbst bauen
+</details>
+
+<details>
+<summary><b>Einrichtung</b></summary>
+
+Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Dann kommen die Extras: Der Zwischenablage-Verlauf ist empfohlen und schon angehakt, geladen wird er erst mit **Laden und weiter**. Auf der letzten Seite ist auch **Mit Windows starten** angehakt, **Beim Start nach Updates suchen** nicht. Nimm den Haken weg, wo du etwas nicht willst. In den Einstellungen kannst du die Einrichtung unter **Allgemein** wieder öffnen.
+
+</details>
+
+<details>
+<summary><b>Einstellungen</b></summary>
+
+![Einstellungen](docs/settings.de.png)
+
+Rechtsklick auf das Tray-Symbol, dann **Einstellungen**. Jede Änderung gilt sofort.
+
+- **Aufnahme**: Aufnahmedauer (ein Bild oder 1, 2, 3, 5 oder 10 Sekunden), Bilder pro Sekunde (5, 10, 15 oder 20), Mauszeiger mit aufnehmen (zuerst aus) und die Aufnahmetaste (jede Taste oder Kombination statt der Druck-Taste)
+- **Aussehen**: Design (Dunkel, Tageslicht, Terminal, Neon oder Windows, das Hell/Dunkel und Akzentfarbe des PCs übernimmt) und Sprache (automatisch, Deutsch, Englisch oder Spanisch)
+- **Extras**: Zwischenablage-Verlauf und Verkleinerer laden, ein- oder ausschalten und einstellen
+- **Allgemein**: Mit Windows starten, was im Verlauf gespeichert wird (Bilder, GIFs, Texte), der Bilderordner und die Einrichtung
+- **Hilfe und Update**: Anleitung, Fehler melden, Funktion wünschen und **Nach Updates suchen**
+
+</details>
+
+<details>
+<summary><b>Designs</b></summary>
+
+![Designs](docs/themes.de.png)
+
+Dunkel, Tageslicht, Terminal, Neon und Windows. Das letzte übernimmt Hell oder Dunkel und die Akzentfarbe deines PCs und wechselt mit. Du wählst das Design in der Einrichtung oder in den Einstellungen unter **Aussehen**; es gilt sofort, auch in den Extras.
+
+</details>
+
+<details>
+<summary><b>Extras: Zwischenablage-Verlauf und Für Discord verkleinern</b></summary>
+
+Beide sind freiwillig und werden erst geladen, wenn du sie anhakst. Snipshot läuft auch ohne sie.
+
+- **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung oder den Einstellungen. [Mehr dazu](https://github.com/dominikca32-maker/snipshot-clipboard)
+- **Für Discord verkleinern** (85 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild. [Mehr dazu](https://github.com/dominikca32-maker/snipshot-shrink)
+
+</details>
+
+<details>
+<summary><b>Datenschutz und Internet</b></summary>
+
+- **Deine Aufnahmen bleiben auf deinem PC.** Snipshot hat kein Konto, keine Werbung und keine Statistik und lädt nichts hoch. Wenn du eine Aufnahme teilst, verschickt sie die App, die du auswählst.
+- **Ins Internet geht es nur in zwei Fällen:** wenn du ein Extra lädst oder aktualisierst und wenn es nach Updates sucht. Beides geht über HTTPS an GitHub, das dabei wie jede Website deine IP-Adresse sieht. Snipshot schickt nur seinen Namen mit.
+- **Extras werden geprüft.** Snipshot nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht.
+- **OneDrive:** Sichert Windows deinen Bilderordner in OneDrive, landen gespeicherte Aufnahmen und der ganze Verlauf samt erkannten Texten auch in deiner Cloud. Wenn du das nicht willst, beende Snipshot und trag bei `SaveDir` in der `snipshot.ini` einen anderen Ordner ein.
+- **Erkannte Texte** liegen als einfache, unverschlüsselte Textdateien da. Wenn du das nicht willst, nimm in den Einstellungen unter **Im Verlauf speichern** den Haken bei **Texte** weg.
+- **Der Zwischenablage-Verlauf** (Extra) ist mit deinem Windows-Konto verschlüsselt und lässt aus, was Passwortmanager als vertraulich kennzeichnen. Eigene Textbausteine liegen als lesbare Textdatei, also bitte keine Passwörter hineinschreiben.
+- **Etwas verbergen?** Nimm für Passwörter und andere heikle Texte Verpixeln statt Weichzeichnen, oder decke sie in einem anderen Programm mit einer vollen Fläche ab.
+
+</details>
+
+<details>
+<summary><b>Updates</b></summary>
+
+In den Einstellungen unter **Hilfe und Update** fragt **Nach Updates suchen** bei GitHub nach der Nummer der neuesten Version. Gibt es eine neuere, führt dich ein Knopf zur Downloadseite.
+
+**Beim Start nach Updates suchen** ist aus, bis du es einschaltest. Dann meldet sich Snipshot einmal pro neuer Version.
+
+Von selbst ersetzt wird nichts. Zum Aktualisieren beendest du Snipshot im Tray und ersetzt die alte exe; Einstellungen, Extras und Verlauf bleiben. Bringt ein neueres Snipshot neuere Extras mit, sagt es dir das einmal und ersetzt sie nur, wenn du auf **Aktualisieren** klickst.
+
+</details>
+
+<details>
+<summary><b>Wo deine Dateien liegen</b></summary>
+
+Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\History`. Die Kategorien stehen dort in `Categories.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
+
+Die Einstellungen stehen in `snipshot.ini` neben der exe, das Tool bleibt also portabel:
+
+```ini
+Seconds=3
+Fps=10
+Language=auto
+Theme=dark
+Setup=1
+Cursor=0
+Updates=0
+CloseAfter=1
+KeepImages=1
+KeepGifs=1
+KeepTexts=1
+Hotkey=PrintScreen
+SaveDir=C:\Users\you\Pictures\Snipshot
+```
+
+</details>
+
+<details>
+<summary><b>Hilfe und Ideen</b></summary>
+
+**Hilfe und Ideen** im Tray-Menü und in den Einstellungen öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub. Jedes Extra hat dafür seinen eigenen Knopf in den Einstellungen. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
+
+</details>
+
+<details>
+<summary><b>Selbst bauen</b></summary>
+
+Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 
 Visual Studio ist nicht nötig. In PowerShell, im Ordner des Repositorys:
 
@@ -128,6 +201,15 @@ Visual Studio ist nicht nötig. In PowerShell, im Ordner des Repositorys:
 ```
 
 Das Skript nutzt den in Windows enthaltenen C#-Compiler und legt `Snipshot.exe` neben den Quellcode.
+
+</details>
+
+## Download
+
+Die exe ist nicht signiert, deshalb fragt Windows SmartScreen beim ersten Start eventuell nach. Alle Versionen findest du auf der [Release-Seite](../../releases).
+
+Eine kleine exe (etwa 284 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Oberfläche auf Deutsch, Englisch und Spanisch.
 
 ## Lizenz
 
