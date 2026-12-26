@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 209 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 214 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -85,7 +85,7 @@ Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du 
 
 ## Einrichtung und Extras
 
-Beim ersten Start erklärt ein Fenster die wichtigsten Handgriffe. Dort wählst du auch das Design und, wenn du willst, Extras. Im Tray-Menü öffnet **Einrichtung** es wieder.
+Beim ersten Start probierst du in einem geführten Test die wichtigsten Tasten selbst aus, oder du überspringst ihn. Danach wählst du das Design und, wenn du willst, Extras. Im Tray-Menü öffnet **Einrichtung** es wieder.
 
 - **Zwischenablage-Verlauf** (38 KB): `Alt` + `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen.
 - **Für Discord verkleinern** (61 KB): Rechtsklick auf ein Video oder Bild macht eine Kopie, die ins Gratis-Limit von 20 MB passt.

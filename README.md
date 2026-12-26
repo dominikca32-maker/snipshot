@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 209 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 214 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -85,7 +85,7 @@ Text you read from the screen is stored there as plain, unencrypted text files. 
 
 ## Setup and extras
 
-On the first start a window explains the basics. There you also pick a design and, if you like, extras. **Setup** in the tray menu opens it again.
+On the first start a guided test lets you try the most important keys, or you skip it. Then you pick a design and, if you like, extras. **Setup** in the tray menu opens it again.
 
 - **Clipboard history** (38 KB): `Alt` + `Win` + `V` shows what you copied recently, with search and your own snippets.
 - **Shrink for Discord** (61 KB): right-click a video or image to make a copy that fits the free 20 MB limit.

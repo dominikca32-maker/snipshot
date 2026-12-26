@@ -6,4 +6,4 @@ Addons/*.ini
 Addons/*/
 Release/
 test/lauf/
-Probe/
+Probe*/

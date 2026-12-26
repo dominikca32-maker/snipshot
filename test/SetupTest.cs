@@ -34,12 +34,36 @@ static class SetupTest {
 
     App app = new App(); Ok(Until(delegate { return Form(app) != null; }, 3000), "Erster Start zeigt die Einrichtung");
     SetupForm f = Form(app); Pump(200);
-    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 3; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
-    f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 1 }); Pump(50);
+    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 4; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
+    // Startseite: Profi geht gleich zum Design und von dort zurueck zur Auswahl
+    f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 0 }); Shot(f, "start");
+    Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Profi: direkt zum Design");
+    // Gefuehrter Test mit echter Aufnahme, Maske, Kopieren und Verlauf
+    f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "test-0"); Ok(Get<int>(f, "page") == 1, "Gefuehrter Test offen");
+    Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1, "Enter ueberspringt den Test nicht aus Versehen");
+    Cfg.Seconds = 1; Func<int> at = delegate { return (int)f.GetType().GetProperty("At", Any).GetValue(f, null); };
+    MethodInfo show = typeof(App).GetMethod("ShowMask", Any);
+    // Auf der unsichtbaren Flaeche laesst sich der Bildschirm nicht abfotografieren: Aufnahme aus Bildern des Fensters bauen
+    List<string> pics = new List<string>(); for (int i = 0; i < 6; i++) { Shot(f, "bild" + i); Pump(150); pics.Add(Path.Combine(dir, "bild" + i + ".png")); }
+    Action snapNow = delegate { Recording rec = Recording.FromFiles(Cfg.Seconds == 0 ? pics.GetRange(0, 1) : pics); rec.Bounds = new Rectangle(Screen.PrimaryScreen.Bounds.Location, rec.Bounds.Size); show.Invoke(app, new object[] { rec, new WinInfo[0], Rectangle.Empty }); }; Func<Overlay> mask = delegate { return Get<Overlay>(app, "overlay"); };
+    snapNow(); Ok(Until(delegate { return mask() != null && at() == 1; }, 8000), "Aufnahme erkannt"); Pump(200);
+    Ok(Get<Toast>(f, "hint") != null && Get<string>(f, "hintText").Contains("Ring"), "Hinweis ueber der Maske: " + Get<string>(f, "hintText")); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis.png"));
+    mask().HandleKey(Keys.Escape, false, false); Pump(100); Ok(mask() == null && at() == 1 && Get<Toast>(f, "hint") == null, "Esc mitten drin: Schritt bleibt, Hinweis weg"); Shot(f, "test-weiter"); foreach (string lang in new string[] { "es", "de" }) { L.Use(lang); f.Pick(Theme.All[2]); Shot(f, "test-terminal-" + lang); } f.Pick(Theme.All[0]);
+    snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(200); Overlay o = mask();
+    o.GetType().GetMethod("OnMouseWheel", Any).Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, 120) }); Pump(60); if (at() == 1) o.GetType().GetMethod("OnMouseWheel", Any).Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); Ok(at() == 2, "Mausrad erkannt");
+    // Ziehen: die echte Maustaste ist hier nie gedrueckt, darum die Auswahl direkt setzen und das Ende melden
+    o.GetType().GetField("drag", Any).SetValue(o, 1); o.GetType().GetField("dragMoved", Any).SetValue(o, true); o.GetType().GetField("sel", Any).SetValue(o, new Rectangle(100, 100, 300, 200)); o.GetType().GetField("hasSel", Any).SetValue(o, true);
+    o.GetType().GetMethod("FinishDrag", Any).Invoke(o, new object[] { new Point(400, 300), false }); Pump(60); Ok(at() == 3 && Get<string>(f, "hintText").StartsWith("Strg+C"), "Bereich erkannt");
+    o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4 && mask() == null && Get<Toast>(f, "hint") == null && Clipboard.ContainsImage(), "Kopieren erkannt, Bild liegt in der Zwischenablage"); Shot(f, "test-4");
+    typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(at() == 5, "Verlauf erkannt"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
+    Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Fertig: Enter geht zum Design");
+    f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "x"); snapNow(); Until(delegate { return mask() != null; }, 8000); mask().HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4, "Sofort kopiert: Schritte davor gelten als erledigt"); Cfg.Seconds = 0; f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true });
+    snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(100); Ok(at() == 2, "Einzelbild: Mausrad-Schritt entfaellt"); mask().HandleKey(Keys.Escape, false, false); Pump(100); Cfg.Seconds = 3;
+    f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 2 }); Shot(f, "x");
     foreach (Theme t in Theme.All) { f.Pick(t); Ok(Theme.Now == t && Cfg.Theme == t.Id, "Design " + t.Id); Shot(f, "design-" + t.Id); }
     f.Pick(Theme.All[0]); Pump(50);
     Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Space); Ok(Theme.Now == Theme.All[1], "Tastatur: Tab und Leertaste waehlen ein Design"); f.Pick(Theme.All[0]);
-    f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 2 }); Shot(f, "extras-leer");
+    f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-leer");
     Key(f, Keys.Tab); Key(f, Keys.Space); Key(f, Keys.Tab); Key(f, Keys.Space);
     bool[] want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Beide Extras angehakt"); Shot(f, "extras-gewaehlt");
     Func<bool> idle = delegate { return Get<string>(f, "busy") == null; };
@@ -63,7 +87,7 @@ static class SetupTest {
     string args = Path.Combine(Packs.Folder, "Shrink\\args.txt"); Ok(Until(delegate { return File.Exists(args); }, 3000) && File.ReadAllText(args).Trim() == "/menu-on", "Rechtsklick wird eingeschaltet (Attrappe)");
     Ok(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini")).Contains("Setup=1"), "Gemerkt: Einrichtung war da");
     // Erneut oeffnen: Haken stimmen, Abwaehlen schaltet ab
-    app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 2 }); Shot(f, "extras-da");
+    app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-da");
     want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
     all[0].Turn(true); app.GetType().GetMethod("ExitThreadCore", Any).Invoke(app, null);
     // Zweiter Start: kein Fenster, Extras wieder da (all wird dafuer geleert)
