@@ -85,7 +85,7 @@ Text you read from the screen is stored there as plain, unencrypted text files. 
 
 ## Setup and extras
 
-On the first start a guided test lets you try the most important keys, or you skip it. Then you pick a design and, if you like, extras. **Setup** in the tray menu opens it again.
+On the first start you pick a design and check the keys. A guided test then lets you try the most important ones, or you skip it. Extras come last, if you like. **Setup** in the tray menu opens it again.
 
 - **Clipboard history** (38 KB): `Win` + `V` shows what you copied recently, with search and your own snippets. It replaces the Windows history while Snipshot is running; you can pick another key in the setup.
 - **Shrink for Discord** (83 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image.

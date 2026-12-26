@@ -7223,7 +7223,7 @@ sealed class SetupForm : Form
     readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
     readonly int f, w, h, pad;
     Font font, strong, big, small;
-    int page;                                      // 0 Auswahl, 1 gefuehrter Test, 2 Design, 3 Extras
+    int page;                                      // 0 Auswahl, 1 Design, 2 Tasten, 3 gefuehrter Test, 4 Extras
     bool guided;
 #if TEST
     public static int Still = -1;                  // Tests halten die Bewegung an
@@ -7231,7 +7231,6 @@ sealed class SetupForm : Form
 #else
     static int Clock { get { return Environment.TickCount; } }
 #endif
-    bool ask;                                      // Seite 0: Weg gewaehlt, jetzt die Tasten
     int part;                                      // im Test: 0 und 1 selbst ausprobieren, 2 einfuegen, 3 bis 5 Rundgang durch die Knopfleiste
     List<Image> pasted;                            // eingefuegte Bilder (verkleinert), null = noch nicht eingefuegt
     int pastedAll;                                 // wie viele es wirklich sind
@@ -7311,15 +7310,14 @@ sealed class SetupForm : Form
         g.Clear(Ui.Panel);
         Ui.Soft(g);
         spots.Clear();
-        string[] title = { L.SetupHello, L.TourTitle, L.SetupLook, L.SetupExtras },
-            sub = { L.SetupHelloSub, At == 4 ? (part == 0 ? L.TourNext : L.TourDone) : At > 0 && !Copied && Tour.Mask == null ? L.TourAgain : L.TourSub, L.SetupLookSub, L.SetupExtrasSub };
-        if (ask && page == 0) { title[0] = L.KeysTitle; sub[0] = L.KeysSub; }
-        if (page == 1 && part == 1) title[1] = L.TourTitle2;
-        if (page == 1 && part == 2) { title[1] = L.PasteTitle; sub[1] = L.PasteSub; }
-        if (page == 1 && part > 2) { title[1] = L.TourBar[4 * part - 12]; sub[1] = L.TourHover; }
+        string[] title = { L.SetupHello, L.SetupLook, L.KeysTitle, L.TourTitle, L.SetupExtras },
+            sub = { L.SetupHelloSub, L.SetupLookSub, L.KeysSub, At == 4 ? (part == 0 ? L.TourNext : L.TourDone) : At > 0 && !Copied && Tour.Mask == null ? L.TourAgain : L.TourSub, L.SetupExtrasSub };
+        if (page == 3 && part == 1) title[3] = L.TourTitle2;
+        if (page == 3 && part == 2) { title[3] = L.PasteTitle; sub[3] = L.PasteSub; }
+        if (page == 3 && part > 2) { title[3] = L.TourBar[4 * part - 12]; sub[3] = L.TourHover; }
         Ui.Str(g, title[page], big, Ui.Text, pad, f * 1.6f, f * 3);
         Ui.Str(g, sub[page], font, Ui.Sub, pad, f * 4.4f, f * 2);
-        if (page == 0 && ask) PaintAsk(g); else if (page == 0) PaintStart(g); else if (page == 1 && part < 2) PaintTour(g); else if (page == 1 && part == 2) PaintPaste(g); else if (page == 1) PaintRound(g); else if (page == 2) PaintLooks(g); else PaintExtras(g);
+        if (page == 0) PaintStart(g); else if (page == 1) PaintLooks(g); else if (page == 2) PaintAsk(g); else if (page == 4) PaintExtras(g); else if (part < 2) PaintTour(g); else if (part == 2) PaintPaste(g); else PaintRound(g);
         PaintFoot(g);
     }
 
@@ -7665,12 +7663,12 @@ sealed class SetupForm : Form
     // auf der zweiten Seite zaehlt Kopieren erst, wenn etwas gemerkt und einmal das Fenster gewechselt ist.
     void Done(int what)
     {
-        if (page == 1 && part < 3 && what == Tour.Refresh && Tour.Mask == null) Front();
-        if (page != 1 || part > 1) return;
+        if (page == 3 && part < 3 && what == Tour.Refresh && Tour.Mask == null) Front();
+        if (page != 3 || part > 1) return;
         for (int i = 0; i < 4; i++)
             if (part == 0 && what == Tour.Copy || Steps[Base + i] == what && (part == 0 || what != Tour.Copy || did[5] && did[6])) did[Base + i] = true;
         ShowHint(what == Tour.Refresh || what == Tour.Snap);
-        if (part == 1 && At == 4 && Tour.Mask == null) { part = 2; Go(1); }        // kopiert: gleich einfuegen
+        if (part == 1 && At == 4 && Tour.Mask == null) { part = 2; Go(3); }        // kopiert: gleich einfuegen
         Invalidate();
     }
 
@@ -7678,7 +7676,7 @@ sealed class SetupForm : Form
     void ShowHint(bool fresh)
     {
         int at = At;
-        string t = gone || page != 1 || part > 1 || Tour.Mask == null || at == 0 ? null : Copied ? L.TourEsc : KeyOf(Steps[Base + at]) + ": " + L.Tour[2 * (Base + at) + 1];
+        string t = gone || page != 3 || part > 1 || Tour.Mask == null || at == 0 ? null : Copied ? L.TourEsc : KeyOf(Steps[Base + at]) + ": " + L.Tour[2 * (Base + at) + 1];
         Tour.Now = t == null ? Tour.Refresh : at < 4 ? Steps[Base + at] : Tour.Refresh;
         if (Tour.Mask != null) Tour.Mask.PanelChanged();
         if (t == hintText && !fresh) return;
@@ -7690,8 +7688,7 @@ sealed class SetupForm : Form
     void Choose(bool tour)
     {
         guided = tour;
-        ask = true;
-        Go(0);
+        Go(1);
     }
 
     void Way(bool tour)
@@ -7699,7 +7696,7 @@ sealed class SetupForm : Form
         guided = tour;
         Array.Clear(did, 0, did.Length);
         part = 0;
-        Go(tour ? 1 : 2);
+        Go(tour ? 3 : 4);
     }
 
     void PaintLooks(Graphics g)
@@ -7790,27 +7787,27 @@ sealed class SetupForm : Form
         float bh = f * 2.5f, by = h - bh - f * 1.5f, x = pad;
         x = PaintDots(g, x + f * 0.6f, by + bh / 2);
         if (busy != null) { Ui.Str(g, busy, font, Ui.Sub, x + f, by, bh); return; }
-        if (page == 0 && !ask) return;
-        bool skip = page == 1 && (part < 2 ? At < 4 : part == 2 && pasted == null);
-        string next = skip ? L.TourSkip : page < 3 ? L.SetupNext : error != null ? L.SetupRetry : Missing() ? L.SetupLoad : L.SetupDone;
+        if (page == 0) return;
+        bool skip = page == 3 && (part < 2 ? At < 4 : part == 2 && pasted == null);
+        string next = skip ? L.TourSkip : page < 4 ? L.SetupNext : error != null ? L.SetupRetry : Missing() ? L.SetupLoad : L.SetupDone;
         x = Btn(g, next, "next", w - pad, by, bh, !skip, Next);
         if (error != null) Btn(g, L.SetupLater, "later", x - f * 0.8f, by, bh, false, Close);
         else x = Btn(g, L.SetupBack, "back", x - f * 0.8f, by, bh, false, Back);
-        if (page == 1 && part > 2) Btn(g, L.TourSkip, "skip", x - f * 0.8f, by, bh, false, delegate { Go(2); });
+        if (page == 3 && part > 2) Btn(g, L.TourSkip, "skip", x - f * 0.8f, by, bh, false, delegate { Go(4); });
     }
 
     // Fortschritt: grosse Punkte fuer die Seiten, die beiden Uebungen und das Einfuegen, kleine dazwischen fuer den Rundgang.
     // Erledigt = voll, aktuell = voll mit Ring darum, offen = hohl; auch ohne Farbe zu unterscheiden. Liefert die rechte Kante.
     float PaintDots(Graphics g, float x, float cy)
     {
-        bool tour = (page > 0 || ask) && guided;                              // erst zeigen, wenn der gefuehrte Test gewaehlt ist
-        int now = page == 0 ? (ask ? 1 : 0) : page == 1 ? part + 2 : page + 6;
+        bool tour = page > 0 && guided;                              // erst zeigen, wenn der gefuehrte Test gewaehlt ist
+        int now = page < 3 ? page : page == 3 ? part + 3 : 9;
         float line = Math.Max(1.5f, f / 9f), last = 0;
         for (int i = 0; i < 10; i++)
         {
-            bool small = i > 4 && i < 8;
-            if (!tour && i > 1 && i < 8) continue;
-            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small ? 1.7f : i == 8 && tour ? 1.7f : 1.9f), r = d / 2;
+            bool small = i > 5 && i < 9;
+            if (!tour && i > 2 && i < 9) continue;
+            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small ? 1.7f : i == 9 && tour ? 1.7f : 1.9f), r = d / 2;
             float from = x + last;
             x += gap;
             Color c = i <= now ? Ui.Accent : Ui.Sub;
@@ -7880,8 +7877,8 @@ sealed class SetupForm : Form
     {
         int at = spots.FindIndex(delegate(Spot s) { return s.Id == focus; }), n = spots.Count;
         if (k == Keys.Escape) Close();
-        else if (k == (Keys.Control | Keys.V) && page == 1 && part == 2) Paste();
-        else if (k == Keys.Enter && at < 0) { if (busy == null && (page != 1 || (part < 2 ? At == 4 : part > 2 || pasted != null))) Next(); }
+        else if (k == (Keys.Control | Keys.V) && page == 3 && part == 2) Paste();
+        else if (k == Keys.Enter && at < 0) { if (busy == null && (page != 3 || (part < 2 ? At == 4 : part > 2 || pasted != null))) Next(); }
         else if ((k == Keys.Enter || k == Keys.Space) && at >= 0) spots[at].Do();
         else if (n > 0 && (k == Keys.Tab || k == Keys.Down || k == Keys.Right)) focus = spots[(at + 1) % n].Id;
         else if (n > 0 && (k == (Keys.Tab | Keys.Shift) || k == Keys.Up || k == Keys.Left)) focus = spots[at < 0 ? n - 1 : (at + n - 1) % n].Id;
@@ -7892,9 +7889,8 @@ sealed class SetupForm : Form
 
     void Back()
     {
-        if (page == 1 && part > 0) { part--; Go(1); }
-        else if (page == 0) { ask = false; Go(0); }
-        else Go(page == 2 && !guided ? 0 : page - 1);
+        if (page == 3 && part > 0) { part--; Go(3); }
+        else Go(page == 4 && !guided ? 2 : page - 1);
     }
 
     void Go(int to)
@@ -7902,7 +7898,7 @@ sealed class SetupForm : Form
         page = to;
         focus = hot = error = null;
         DropPasted();
-        ball.Enabled = page == 1 && part < 3;
+        ball.Enabled = page == 3 && part < 3;
         ShowHint(false);
         Invalidate();
     }
@@ -7915,9 +7911,10 @@ sealed class SetupForm : Form
 
     void Next()
     {
-        if (page == 0) { if (ask) Way(guided); else Choose(true); return; }
-        if (page == 1 && part < 5 && (part > 0 || At == 4)) { part++; Go(1); return; }        // wer gleich die erste Uebung ueberspringt, ueberspringt alles
-        if (page < 3) { Go(page + 1); return; }
+        if (page == 0) { Choose(true); return; }
+        if (page == 2) { Way(guided); return; }
+        if (page == 3 && part < 5 && (part > 0 || At == 4)) { part++; Go(3); return; }        // wer gleich die erste Uebung ueberspringt, ueberspringt alles
+        if (page < 4) { Go(page + 1); return; }
         error = null;
         List<Pack> load = new List<Pack>();
         for (int i = 0; i < want.Length; i++)

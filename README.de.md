@@ -85,7 +85,7 @@ Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du 
 
 ## Einrichtung und Extras
 
-Beim ersten Start probierst du in einem geführten Test die wichtigsten Tasten selbst aus, oder du überspringst ihn. Danach wählst du das Design und, wenn du willst, Extras. Im Tray-Menü öffnet **Einrichtung** es wieder.
+Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Zum Schluss kommen, wenn du willst, die Extras. Im Tray-Menü öffnet **Einrichtung** es wieder.
 
 - **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung.
 - **Für Discord verkleinern** (83 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
