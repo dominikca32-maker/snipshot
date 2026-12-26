@@ -20,7 +20,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 - **Eine kurze Aufnahme statt eines einzelnen Bildes.** Die Druck-Taste nimmt ein paar Sekunden auf. Nichts springt auf, nichts zählt herunter.
 - **Zum genauen Bild scrollen.** Mit dem Mausrad blätterst du durch die Aufnahme.
 - **Mehrere Screenshots aus einer Aufnahme.** Klicke bei jedem Bild, das du behalten willst, auf das Mausrad und füge dann alle auf einmal ein.
-- **Fenster wechseln, ohne abzubrechen.** Leertaste halten, Fenster wechseln, loslassen.
+- **Über Fenster und Tabs hinweg sammeln.** Leertaste halten, Fenster oder Tab wechseln, loslassen. Was sich dabei auf dem Bildschirm ändert, kommt in die Leiste, so oft du willst.
 - **Bereich, Fenster oder Vollbild**, wie im Snipping Tool von Windows.
 - **Markieren.** Stift, Pfeil, Ellipse, Textmarker, Text, nummerierte Schritte sowie Verpixeln oder Weichzeichnen, um Namen zu verbergen.
 - **Als GIF kopieren.** Die Bilder sind schon aufgenommen; eine Taste macht daraus ein kleines GIF für Chats.
@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 221 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 225 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -105,7 +105,7 @@ Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und 
 | Beim Schreiben von Text | `Enter` schließt ab, `Umschalt` + `Enter` neue Zeile, Mausrad ändert die Größe, `Esc` verwirft |
 | `Strg` + `Z`, `Strg` + `Y` | Zurück, Wiederholen |
 | Klick auf das Mausrad | Dieses Bild merken und weitermachen |
-| `Leertaste` halten | Maske ausblenden, um das Fenster zu wechseln |
+| `Leertaste` halten | Maske ausblenden, um das Fenster zu wechseln; die Aufnahme läuft dabei weiter (5 Bilder pro Sekunde, nur Änderungen, bis die temporäre Datei 2 GB hat). Loslassen hängt immer das aktuelle Bild an |
 | `Strg` + `C`, `Enter`, Doppelklick | Kopieren und schließen |
 | `Strg` + `S` | Als PNG speichern, kopieren und schließen |
 | `T` | Text in der Auswahl (oder auf dem ganzen Bildschirm) erkennen und kopieren |

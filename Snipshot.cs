@@ -408,7 +408,7 @@ static class L
         KeyIns          = S("Einfg", "Ins", "Insert");
         // Maus
         CapWheel        = S("Mausrad",                     "Wheel",                      "Rueda");
-        CapMiddle       = S("Mittlere Maustaste", "Middle mouse button", "Botón central");
+        CapMiddle       = S("Mittlere Maustaste", "Middle button", "Botón central");
         CapWheelClick   = S("Rad-Klick",                   "Middle click",               "Clic central");
         CapDrag         = S("Ziehen",                      "Drag",                       "Arrastrar");
         CapClick        = S("Klick",                       "Click",                      "Clic");
@@ -563,7 +563,7 @@ static class L
         TourTitle2      = S("Mehrere auf einmal", "Several at once", "Varias a la vez");
         TourNext        = S("Geschafft! Jetzt noch mehrere Bilder auf einmal.", "Done! Now several images at once.", "¡Listo! Ahora varias imágenes a la vez.");
         TourSub         = S("Mach einfach, was in der hervorgehobenen Zeile steht.", "Just do what the highlighted line says.", "Haz lo que dice la línea resaltada.");
-        TourDone        = S("Geschafft! Einstellungen: Rechtsklick aufs Symbol neben der Uhr.", "Done! Settings: right-click the icon next to the clock.", "¡Listo! Ajustes: clic derecho en el icono junto al reloj.");
+        TourDone        = S("Geschafft! Verlauf und Einstellungen: Symbol neben der Uhr.", "Done! History and settings: the icon next to the clock.", "¡Listo! Historial y ajustes: el icono junto al reloj.");
         TourEsc         = S("Kopiert! Esc schließt die Aufnahme.", "Copied! Esc closes the capture.", "¡Copiado! Esc cierra la captura.");
         TourHover       = S("Nach der Aufnahme zeigt jeder Knopf Namen und Taste, wenn du die Maus darauf hältst.", "After a capture, rest the mouse on a button to see its name and key.", "Tras capturar, deja el ratón sobre un botón para ver su nombre y tecla.");
         TourBar         = new string[] {
@@ -592,11 +592,11 @@ static class L
             S("Noch mal aufnehmen", "Capture again", "Capturar otra vez"),
             S("Wieder drücken und kurz warten.", "Press again and wait.", "Pulsa de nuevo y espera."),
             S("Bild merken", "Mark an image", "Marcar una imagen"),
-            S("Mausrad drücken, weiterdrehen, noch mal drücken.", "Press the wheel, keep turning, press again.", "Pulsa la rueda, sigue girando y pulsa otra vez."),
+            S("Mausrad drücken. So merkst du beliebig viele.", "Press the wheel. Mark as many as you like.", "Pulsa la rueda. Marca todas las que quieras."),
+            S("Über Tabs hinweg", "Across tabs", "Entre pestañas"),
+            S("Halten, Tab wechseln, loslassen. Alles kommt in die Leiste.", "Hold, switch tabs, release. It all goes on the timeline.", "Mantén, cambia de pestaña y suelta. Todo se añade."),
             S("Alle kopieren", "Copy them all", "Copiar todas"),
-            S("Alle gemerkten Bilder landen zusammen in der Zwischenablage.", "All marked images go to the clipboard together.", "Todas las imágenes marcadas van juntas al portapapeles."),
-            S("Verlauf öffnen", "Open the history", "Abrir el historial"),
-            S("Hier liegen deine letzten 100 Screenshots.", "Your last 100 screenshots are here.", "Aquí están tus últimas 100 capturas.") };
+            S("Alle gemerkten Bilder landen zusammen in der Zwischenablage.", "All marked images go to the clipboard together.", "Todas las imágenes marcadas van juntas al portapapeles.") };
         SetupLook       = S("Wie soll es aussehen?", "Pick a look", "Elige un diseño");
         SetupLookSub    = S("Ein Klick wechselt sofort. Später geht das im Tray-Menü unter „Design“.", "A click switches right away. Later you find this in the tray menu under “Design”.", "Un clic lo cambia al momento. Después está en el menú de la bandeja, en «Diseño».");
         SetupExtras     = S("Möchtest du Extras?", "Want any extras?", "¿Quieres extras?");
@@ -641,7 +641,6 @@ static class L
     public static string GifCopied(double mb) { return F(GifCopiedFmt, mb.ToString("0.0", Num)); }
     public static string BadSum(string file) { return S("Die geladene Datei ist nicht die erwartete: ", "The downloaded file is not the expected one: ", "El archivo descargado no es el esperado: ") + file + "."; }
     public static string TourAgain { get { return S("Hier geht es weiter mit ", "Press ", "Pulsa ") + Hot.Name + S(".", " to continue here.", " para seguir aquí."); } }
-    public static string TourTray { get { return S("Klick auf das Symbol", "Click the tray icon", "Clic en el icono"); } }
     public static string PackLoading(string id) { return S("Wird geladen: ", "Downloading: ", "Descargando: ") + PackName(id) + " …"; }
     public static string PackName(string id)
     {
@@ -1251,10 +1250,15 @@ sealed class Recording : IDisposable
         return rec;
     }
 
-    // Haengt ein frisches Bild des Bildschirms hinten an.
-    public void Append()
+    // Ein frisches Bild des Bildschirms
+#if TEST
+    public static Action<byte[]> Fake;           // auf der unsichtbaren Testflaeche gibt es keinen Bildschirm
+#endif
+    void Grab(byte[] cur)
     {
-        byte[] cur = new byte[FrameBytes];
+#if TEST
+        if (Fake != null) { Fake(cur); return; }
+#endif
         using (Bitmap bmp = new Bitmap(Bounds.Width, Bounds.Height, PixelFormat.Format32bppRgb))
         {
             using (Graphics g = Graphics.FromImage(bmp))
@@ -1264,6 +1268,10 @@ sealed class Recording : IDisposable
             }
             Ui.GetPixels(bmp, cur);
         }
+    }
+
+    void Put(byte[] cur)
+    {
         lock (this)
         {
             fs.Position = (long)Count * FrameBytes;
@@ -1271,6 +1279,61 @@ sealed class Recording : IDisposable
             fs.Flush();
         }
         Times.Add(Times[Count - 1] + 0.2);
+    }
+
+    bool Same(byte[] a, byte[] b) { return Native.memcmp(a, b, (UIntPtr)(uint)FrameBytes) == 0; }
+
+    // Haengt ein frisches Bild des Bildschirms hinten an (nach Roll nur, wenn sich seither etwas geaendert hat).
+    public void Append()
+    {
+        byte[] cur = new byte[FrameBytes], old = rolled;
+        rolled = null;
+        Grab(cur);
+        if (old == null || !Same(cur, old)) Put(cur);
+    }
+
+    // ---- Weiter aufnehmen, solange die Maske per Leertaste versteckt ist ----
+    // Fuenfmal je Sekunde, nur Aenderungen, bis die Temp-Datei 2 GB hat. Im RAM liegen dabei zwei Bilder.
+    const long RollMax = 2L << 30;
+    Thread roller;
+    volatile bool rolling;
+    byte[] rolled;                              // das zuletzt so angehaengte Bild
+
+    // added: vor jedem neuen Bild, im Aufnahme-Thread
+    public void Roll(Action added)
+    {
+        StopRoll();
+        rolled = null;
+        rolling = true;
+        roller = new Thread((ThreadStart)delegate
+        {
+            try
+            {
+                byte[] cur = new byte[FrameBytes], prev = new byte[FrameBytes];
+                Read(Count - 1, prev);
+                Stopwatch sw = Stopwatch.StartNew();
+                for (long due = 250; (Count + 1L) * FrameBytes <= RollMax; due = Math.Max(due + 200, sw.ElapsedMilliseconds + 50))
+                {
+                    while (rolling && sw.ElapsedMilliseconds < due) Thread.Sleep(10);
+                    if (!rolling) return;
+                    Grab(cur);
+                    if (Same(cur, prev)) continue;
+                    added();
+                    Put(cur);
+                    byte[] tmp = prev; prev = cur; cur = tmp;
+                    rolled = prev;
+                }
+            }
+            catch { }                           // Platte voll oder gesperrter Bildschirm: es bleibt, was da ist
+        });
+        roller.IsBackground = true;
+        roller.Start();
+    }
+
+    public void StopRoll()
+    {
+        rolling = false;
+        if (roller != null) { roller.Join(); roller = null; }
     }
 
     public void Read(int i, byte[] buf)
@@ -1293,6 +1356,7 @@ sealed class Recording : IDisposable
 
     public void Dispose()
     {
+        StopRoll();
         if (Interlocked.Decrement(ref users) > 0) return;
         if (fs != null) { fs.Dispose(); fs = null; }
     }
@@ -4328,7 +4392,7 @@ sealed class Overlay : Form
         if (hotTick != -1) { hotTick = -1; PanelChanged(); }
     }
 
-    // ---- Leertaste halten: Maske weg, Fenster wechseln; loslassen: neues Bild ----
+    // ---- Leertaste halten: Maske weg, Fenster wechseln, dabei laeuft die Aufnahme weiter; loslassen: letztes Bild ----
     public void BeginPeek()
     {
         if (IsDisposed || busy || peekHidden || !CanPeek) return;
@@ -4349,6 +4413,15 @@ sealed class Overlay : Form
         Hide();
         peekHidden = true;
         peekTick = Environment.TickCount;
+        rec.Roll(delegate { AddWins(); });
+    }
+
+    // Fensterliste zu einem angehaengten Bild
+    void AddWins()
+    {
+        WinInfo[] w = null;
+        try { w = WinList.Capture(rec.Bounds); } catch { }
+        winLists.Add(w != null ? w : new WinInfo[0]);
     }
 
     // fresh: ein neues Bild des Bildschirms anhaengen (sonst nur die Maske zurueckholen)
@@ -4356,10 +4429,10 @@ sealed class Overlay : Form
     {
         if (IsDisposed || !peekHidden) return;
         peekHidden = false;
+        rec.StopRoll();
+        string failed = null;
         if (fresh)
         {
-            WinInfo[] w = null;
-            try { w = WinList.Capture(rec.Bounds); } catch { }
             // Kurz nach dem Verstecken abwarten, bis der Bildschirm einmal ohne die Maske zusammengesetzt wurde,
             // sonst kann sie noch im neuen Bild stehen (Leertaste nur angetippt, waehrend die Maske beschaeftigt war)
             if (unchecked(Environment.TickCount - peekTick) < 250)
@@ -4367,11 +4440,11 @@ sealed class Overlay : Form
                 try { Native.DwmFlush(); Native.DwmFlush(); } catch { }
             }
             int before = rec.Count;
-            try { rec.Append(); } catch { }
-            if (rec.Count > before) winLists.Add(w != null ? w : new WinInfo[0]);   // Fensterliste gehoert zum neuen Bild
-            LayoutPanel();
-            LoadFrame(rec.Count - 1);
+            try { rec.Append(); } catch (Exception ex) { failed = L.CaptureFailed(ex.Message); }
+            if (rec.Count > before) AddWins();
         }
+        LayoutPanel();
+        if (fresh) LoadFrame(rec.Count - 1);
         SetAlpha(FadeFrom);
         Show();
         Bounds = rec.Bounds;
@@ -4382,6 +4455,8 @@ sealed class Overlay : Form
         CheckClip();                                         // liegt etwas Ergaenzbares drin?
         Update();
         StartFade();
+        if (failed != null) ShowToast(failed, Ui.Mark);
+        else if (fresh) Tour.Tell(Tour.Space);
         Tour.Tell(Tour.Refresh);                             // Hinweis wieder ueber die Maske
     }
 
@@ -6929,7 +7004,7 @@ static partial class Packs
 // Gefuehrter Test: Maske und Verlauf melden, was der Nutzer gerade getan hat
 static class Tour
 {
-    public const int Refresh = -1, Snap = 0, Wheel = 1, Area = 2, Copy = 3, Hist = 4, Mark = 5;
+    public const int Refresh = -1, Snap = 0, Wheel = 1, Area = 2, Copy = 3, Space = 4, Mark = 5;
     public static Overlay Mask;                    // offene Maske
     public static Action<int> Did;
     public static void Tell(int what) { if (Did != null) Did(what); }
@@ -7049,10 +7124,10 @@ sealed class SetupForm : Form
     }
 
     // ---- Gefuehrter Test ----
-    static readonly int[] Steps = { Tour.Snap, Tour.Wheel, Tour.Area, Tour.Copy, Tour.Snap, Tour.Mark, Tour.Copy, Tour.Hist };
+    static readonly int[] Steps = { Tour.Snap, Tour.Wheel, Tour.Area, Tour.Copy, Tour.Snap, Tour.Mark, Tour.Space, Tour.Copy };
     int Base { get { return part == 1 ? 4 : 0; } }
     int At { get { int i = Array.IndexOf(did, false, Base, 4); return i < 0 ? 4 : i - Base; } }       // aktueller Schritt der Seite, 4 = fertig
-    bool Copied { get { return did[part == 1 ? 6 : 3]; } }
+    bool Copied { get { return did[Base + 3]; } }
     RectangleF Lane { get { return new RectangleF(pad, f * 27.2f, w - 2 * pad, f * 3.6f); } }
 
     RectangleF RowOf(int i) { return new RectangleF(pad, f * (7.2f + i * 4.8f), w - 2 * pad, f * 4.4f); }
@@ -7060,7 +7135,7 @@ sealed class SetupForm : Form
     static string KeyOf(int what)
     {
         return what == Tour.Snap ? Hot.Name : what == Tour.Wheel ? L.CapWheel : what == Tour.Area ? L.CapDrag : what == Tour.Copy ? L.KeyCtrl + "+C"
-            : what == Tour.Mark ? L.CapMiddle : Hot.HistoryKey ? L.KeyCtrl + "+" + Hot.Name : L.TourTray;
+            : what == Tour.Mark ? L.CapMiddle : L.KeySpace;
     }
 
     void PaintTour(Graphics g)
@@ -7101,10 +7176,15 @@ sealed class SetupForm : Form
     void PaintKeys(Graphics g, int what, float x, float mid, float t)
     {
         string text = KeyOf(what);
-        if (what == Tour.Wheel || what == Tour.Area || what == Tour.Mark || what == Tour.Hist && !Hot.HistoryKey)
+        if (what == Tour.Wheel || what == Tour.Area || what == Tour.Mark)
         {
             Mouse3(g, x + f * 1.3f, mid, what, t);
             Ui.Str(g, text, small, Ui.Text, x + f * 3.3f, mid - f, f * 2);
+            return;
+        }
+        if (what == Tour.Space)                                                    // breite Taste, die lange unten bleibt
+        {
+            Key3(g, small, text, new RectangleF(x, mid - f * 1.25f, f * 11.5f, f * 2.5f), Push(t, 0.1f));
             return;
         }
         string[] keys = text.Split('+');
@@ -7151,8 +7231,7 @@ sealed class SetupForm : Form
         using (GraphicsPath p = Ui.Round(r, mw / 2))
         {
             using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), hi, lo, 55)) g.FillPath(b, p);
-            bool left = what == Tour.Area || what == Tour.Hist;
-            float held = !left ? 0 : what == Tour.Area ? (t > 0 ? 1 : 0) : Push(t, 0.35f);
+            float held = what == Tour.Area && t > 0 ? 1 : 0;
             if (held > 0)                                                          // linke Taste gedrueckt
             {
                 GraphicsState st = g.Save();
@@ -7230,12 +7309,12 @@ sealed class SetupForm : Form
     }
 
     // Meldung von Maske oder Verlauf. Wer beim ersten Mal gleich kopiert, ist mit allem davor fertig;
-    // auf der zweiten Seite zaehlt Kopieren erst, wenn etwas gemerkt ist.
+    // auf der zweiten Seite zaehlt Kopieren erst, wenn etwas gemerkt und einmal das Fenster gewechselt ist.
     void Done(int what)
     {
         if (page != 1 || part > 1) return;
         for (int i = 0; i < 4; i++)
-            if (part == 0 && what == Tour.Copy || Steps[Base + i] == what && (part == 0 || what != Tour.Copy || did[5])) did[Base + i] = true;
+            if (part == 0 && what == Tour.Copy || Steps[Base + i] == what && (part == 0 || what != Tour.Copy || did[5] && did[6])) did[Base + i] = true;
         ShowHint(what == Tour.Refresh || what == Tour.Snap);
         Invalidate();
     }
@@ -7524,7 +7603,6 @@ sealed class App : ApplicationContext
         history.Show();
         history.Activate();
         Native.SetForegroundWindow(history.Handle);
-        Tour.Tell(Tour.Hist);
     }
 
     readonly NotifyIcon tray = new NotifyIcon();

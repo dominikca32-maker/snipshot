@@ -20,7 +20,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 - **A short recording instead of a single shot.** Print Screen records a few seconds. Nothing pops up, nothing counts down.
 - **Scroll to the exact frame.** The mouse wheel steps through what was recorded.
 - **Several screenshots with one scroll and a click.** Click the wheel on every frame you want to keep, then paste them all at once.
-- **Switch windows without leaving.** Hold Space, change the window, release.
+- **Collect across windows and tabs.** Hold Space, switch the window or tab, release. Whatever changes on the screen meanwhile is added to the timeline, as often as you like.
 - **Region, window or full screen**, like the Windows Snipping Tool.
 - **Mark it up.** Pen, arrow, ellipse, highlighter, text, numbered steps, and pixelate or blur to hide names.
 - **Copy as GIF.** The frames are already recorded; one key turns them into a small GIF for chats.
@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 221 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 225 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -105,7 +105,7 @@ Snipshot only downloads what you tick, over HTTPS from the GitHub release, and o
 | While typing text | `Enter` finishes, `Shift` + `Enter` new line, mouse wheel changes the size, `Esc` discards |
 | `Ctrl` + `Z`, `Ctrl` + `Y` | Undo, redo |
 | Mouse wheel click | Keep this frame and continue |
-| Hold `Space` | Hide the overlay to switch windows |
+| Hold `Space` | Hide the overlay to switch windows; the capture goes on meanwhile (5 images per second, only changes, until the temporary file reaches 2 GB). Releasing always adds the current image |
 | `Ctrl` + `C`, `Enter`, double click | Copy and close |
 | `Ctrl` + `S` | Save as PNG, copy and close |
 | `T` | Read the text in the selection (or the whole screen) and copy it |

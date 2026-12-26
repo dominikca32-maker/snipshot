@@ -60,10 +60,21 @@ static class SetupTest {
     snapNow(); Pump(150); Ok(at() == 1 && Get<string>(f, "hintText").StartsWith("Mittlere Maustaste"), "Zweite Aufnahme: " + Get<string>(f, "hintText")); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis2.png"));
     mask().HandleKey(Keys.C, true, false); Pump(150); Ok(at() == 1 && mask() == null, "Kopieren ohne Merken zaehlt nicht");
     snapNow(); Pump(150); o = mask(); MethodInfo down = o.GetType().GetMethod("OnMouseDown", Any), wheel = o.GetType().GetMethod("OnMouseWheel", Any);
-    down.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.Middle, 1, 200, 200, 0) }); Pump(60); Ok(at() == 2, "Mittlere Maustaste erkannt"); Shot(f, "test2-2");
+    down.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.Middle, 1, 200, 200, 0) }); Pump(60); Ok(at() == 2 && Get<string>(f, "hintText").StartsWith("Leertaste"), "Mittlere Maustaste erkannt: " + Get<string>(f, "hintText")); Shot(f, "test2-2");
+    // Leertaste: die Aufnahme laeuft versteckt weiter. Statt des Bildschirms kommen gezaehlte Farben.
+    Recording rec2 = Get<Recording>(o, "rec"); int n0 = rec2.Count, shade = 0; Recording.Fake = delegate(byte[] p) { for (int i = 0; i < p.Length; i++) p[i] = (byte)shade; };
+    shade = 10; o.BeginPeek(); Ok(!o.Visible, "Leertaste gehalten: Maske weg"); Pump(700); shade = 20; Pump(500); shade = 30; Pump(500); Ok(rec2.Count == n0 + 3, "Drei Aenderungen, drei neue Bilder: " + (rec2.Count - n0));
+    o.EndPeek(true); Pump(80); Ok(o.Visible && rec2.Count == n0 + 3 && Get<int>(o, "idx") == n0 + 2, "Losgelassen ohne Aenderung: kein doppeltes Bild, das letzte wird gezeigt"); Ok(at() == 3 && Get<string>(f, "hintText").StartsWith("Strg+C"), "Leertaste erkannt: " + Get<string>(f, "hintText"));
+    byte[] px = new byte[rec2.FrameBytes]; bool right = true; for (int i = 0; i < 3; i++) { rec2.Read(n0 + i, px); right &= px[0] == 10 * (i + 1) && px[px.Length - 1] == px[0]; } Ok(right, "Bilder in der richtigen Reihenfolge"); Ok(Get<System.Collections.IList>(o, "winLists").Count == 4, "Zu jedem neuen Bild eine Fensterliste");
+    int c0 = rec2.Count; Pump(700); shade = 40; Pump(400); Ok(rec2.Count == c0, "Losgelassen: es wird nichts mehr aufgenommen");
+    for (int i = 0; i < 40; i++) { shade = 50 + i; o.BeginPeek(); o.EndPeek(true); } Ok(rec2.Count == c0 + 40, "40-mal kurz getippt: 40 weitere Bilder, keine Obergrenze"); Shot(o, "leiste-voll");
+    shade = 100; o.BeginPeek(); Pump(500); o.EndPeek(false); Pump(50); Ok(rec2.Count == c0 + 41 && o.Visible, "Sperrbildschirm mittendrin: Maske kommt zurueck");
+    Recording.Fake = delegate { throw new IOException("Platte voll"); }; int c1 = rec2.Count; o.BeginPeek(); Pump(500); o.EndPeek(true); Pump(50); Ok(rec2.Count == c1 && o.Visible && Get<string>(o, "toastText").Contains("Platte voll"), "Aufnahme scheitert: Meldung statt Absturz"); Recording.Fake = null;
     wheel.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); wheel.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); down.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.Middle, 1, 200, 200, 0) }); Pump(60);
-    o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 3 && Clipboard.GetFileDropList().Count == 2, "Beide gemerkten Bilder in der Zwischenablage: " + Clipboard.GetFileDropList().Count);
-    typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(at() == 4, "Verlauf erkannt"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
+    o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4 && Clipboard.GetFileDropList().Count >= 2, "Alle gemerkten Bilder in der Zwischenablage: " + Clipboard.GetFileDropList().Count);
+    // Maske waehrend des Haltens geschlossen: der Aufnahme-Thread endet, die Datei ist weg
+    Recording.Fake = delegate(byte[] p) { p[0]++; }; snapNow(); Pump(100); o = mask(); Recording rec3 = Get<Recording>(o, "rec"); o.BeginPeek(); Pump(500); o.Close(); Pump(100); Ok(Get<Thread>(rec3, "roller") == null && Get<FileStream>(rec3, "fs") == null && mask() == null, "Geschlossen beim Halten: alles aufgeraeumt"); Recording.Fake = null;
+    typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(Get<HistoryForm>(app, "history") != null, "Verlauf geht auf"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
     foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 0; p < 5; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
     // Bewegung: jeden Schritt als den aktuellen zeigen, mehrere Zeitpunkte und Designs
     bool[] saved = (bool[])Get<bool[]>(f, "did").Clone(); bool[] didNow = Get<bool[]>(f, "did");

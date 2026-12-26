@@ -20,7 +20,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 - **Una grabación corta en lugar de una sola imagen.** Impr Pant graba unos segundos. No aparece nada y no hay cuenta atrás.
 - **Desplázate hasta la imagen exacta.** La rueda del ratón recorre lo grabado.
 - **Varias capturas de una sola grabación.** Haz clic con la rueda en cada imagen que quieras conservar y pégalas todas a la vez.
-- **Cambia de ventana sin salir.** Mantén pulsado Espacio, cambia de ventana y suelta.
+- **Reúne imágenes de varias ventanas y pestañas.** Mantén pulsado Espacio, cambia de ventana o pestaña y suelta. Lo que cambie en la pantalla se añade a la línea de tiempo, tantas veces como quieras.
 - **Región, ventana o pantalla completa**, como en la herramienta Recortes de Windows.
 - **Anota.** Lápiz, flecha, elipse, resaltador, texto, pasos numerados y pixelado o desenfoque para ocultar nombres.
 - **Copia como GIF.** Las imágenes ya están grabadas; una tecla las convierte en un GIF pequeño para chats.
@@ -37,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe pequeño (unos 221 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 225 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un pequeño proyecto de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -105,7 +105,7 @@ Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en 
 | Al escribir texto | `Intro` termina, `Mayús` + `Intro` nueva línea, la rueda cambia el tamaño, `Esc` descarta |
 | `Ctrl` + `Z`, `Ctrl` + `Y` | Deshacer, rehacer |
 | Clic con la rueda | Marcar esta imagen y continuar |
-| Mantener `Espacio` | Ocultar la captura para cambiar de ventana |
+| Mantener `Espacio` | Ocultar la captura para cambiar de ventana; la grabación sigue mientras tanto (5 imágenes por segundo, solo cambios, hasta que el archivo temporal llegue a 2 GB). Al soltar siempre se añade la imagen actual |
 | `Ctrl` + `C`, `Intro`, doble clic | Copiar y cerrar |
 | `Ctrl` + `S` | Guardar como PNG, copiar y cerrar |
 | `T` | Leer el texto de la selección (o de toda la pantalla) y copiarlo |
