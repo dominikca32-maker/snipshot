@@ -47,7 +47,7 @@ One exe, about 284 KB, nothing to install. Windows 10 (2004 or later) or Windows
 | **Find old captures** | 🟢 History with search and categories | 🟡 Saved to a folder | 🟡 Can be saved to a folder |
 | **Pass it on** | 🟡 Windows sharing, Discord (extra) | 🟡 Windows sharing, Paint, Clipchamp | 🟢 Office, Jira, Dropbox, email, Windows sharing and more |
 | **Languages** | 🟡 3 | 🟢 Same as Windows | 🟢 More than 30 |
-| **Get it** | 🟢 One exe, 284 KB | 🟢 Comes with Windows 11 | 🟢 About 4 MB, also portable |
+| **Download** | 🟢 One exe, 284 KB | 🟢 Comes with Windows 11 | 🟢 About 4 MB, also portable |
 | **Open source** | 🟢 Yes, MIT | 🔴 No | 🟢 Yes, GPL |
 
 🟢 yes · 🟡 partly · 🔴 no, or not documented

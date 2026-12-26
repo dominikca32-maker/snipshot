@@ -47,7 +47,7 @@ Eine exe, etwa 284 KB, keine Installation. Windows 10 (ab Version 2004) oder Win
 | **Alte Aufnahmen finden** | 🟢 Verlauf mit Suche und Kategorien | 🟡 Liegen in einem Ordner | 🟡 Lassen sich in einem Ordner speichern |
 | **Weitergeben** | 🟡 Teilen über Windows, Discord (Extra) | 🟡 Teilen über Windows, Paint, Clipchamp | 🟢 Office, Jira, Dropbox, E-Mail, Teilen über Windows und mehr |
 | **Sprachen** | 🟡 3 | 🟢 Wie Windows | 🟢 Über 30 |
-| **Bekommen** | 🟢 Eine exe, 284 KB | 🟢 In Windows 11 dabei | 🟢 Etwa 4 MB, auch portabel |
+| **Download** | 🟢 Eine exe, 284 KB | 🟢 In Windows 11 dabei | 🟢 Etwa 4 MB, auch portabel |
 | **Quelloffen** | 🟢 Ja, MIT | 🔴 Nein | 🟢 Ja, GPL |
 
 🟢 ja · 🟡 teilweise · 🔴 nein oder nicht dokumentiert

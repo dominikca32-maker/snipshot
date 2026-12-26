@@ -47,7 +47,7 @@ Un solo exe de unos 284 KB, sin instalación. Windows 10 (2004 o posterior) o Wi
 | **Encontrar capturas antiguas** | 🟢 Historial con búsqueda y categorías | 🟡 Se guardan en una carpeta | 🟡 Se pueden guardar en una carpeta |
 | **Enviar a otros** | 🟡 Compartir de Windows, Discord (extra) | 🟡 Compartir de Windows, Paint, Clipchamp | 🟢 Office, Jira, Dropbox, correo, Compartir de Windows y más |
 | **Idiomas** | 🟡 3 | 🟢 Como Windows | 🟢 Más de 30 |
-| **Obtenerlo** | 🟢 Un exe, 284 KB | 🟢 Incluido en Windows 11 | 🟢 Unos 4 MB, también portátil |
+| **Descarga** | 🟢 Un exe, 284 KB | 🟢 Incluido en Windows 11 | 🟢 Unos 4 MB, también portátil |
 | **Código abierto** | 🟢 Sí, MIT | 🔴 No | 🟢 Sí, GPL |
 
 🟢 sí · 🟡 en parte · 🔴 no, o no documentado
