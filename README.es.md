@@ -57,7 +57,7 @@ Haz clic derecho en el icono de la bandeja:
 - **Incluir el puntero del ratón**: desactivado al principio
 - **Guardar en el historial**: imágenes, GIF y textos, cada uno activado o no
 - **Cambiar tecla**: cualquier tecla o combinación en lugar de Impr Pant
-- **Tema**: Oscuro, Luz de día, Terminal o Neón
+- **Tema**: Oscuro, Luz de día, Terminal, Neón o Windows (sigue el modo claro/oscuro y el color de énfasis del PC)
 - **Idioma**: automático, español, inglés o alemán
 - **Iniciar con Windows**
 - **Abrir carpeta de imágenes**

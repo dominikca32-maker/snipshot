@@ -57,7 +57,7 @@ Right click the tray icon:
 - **Include mouse pointer**: off by default
 - **Keep in history**: images, GIFs and texts, each on or off
 - **Change key**: any key or combination instead of Print Screen
-- **Theme**: Dark, Daylight, Terminal or Neon
+- **Theme**: Dark, Daylight, Terminal, Neon or Windows (follows light/dark mode and accent colour of the PC)
 - **Language**: automatic, English, German or Spanish
 - **Start with Windows**
 - **Open the picture folder**

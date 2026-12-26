@@ -610,7 +610,8 @@ public sealed class Theme
         new Theme { Id = "terminal", De = "Terminal", En = "Terminal", Es = "Terminal", Shape = 0, EdgeGain = 3.2f, Face = "Consolas", FaceStrong = "Consolas",
             Colors = "0A0906 15120B 211B0E 1C170C FFD27A B08A45 FFB000 140E00 FFC74A FFB000 7BE07B FF7A5C 000000 3D2F12 6B5220 0A0906 2B220E 4A3914 FFB000" },
         new Theme { Id = "neon", De = "Neon", En = "Neon", Es = "Neón", Shape = 2.3f, EdgeGain = 2.4f, Face = "Bahnschrift", FaceStrong = "Bahnschrift",
-            Colors = "160F2E 231944 30225C 3A2A6B F3EDFF A99BD6 FF4FA3 24061A FFFFFF 2DE2E6 3DF0B0 FFC24D 0D081F 3A2B6E 5B45A0 1C1339 3A2A6B 4B3888 8F7BFF" }
+            Colors = "160F2E 231944 30225C 3A2A6B F3EDFF A99BD6 FF4FA3 24061A FFFFFF 2DE2E6 3DF0B0 FFC24D 0D081F 3A2B6E 5B45A0 1C1339 3A2A6B 4B3888 8F7BFF" },
+        new Theme { Id = "windows", De = "Windows", En = "Windows", Es = "Windows" }       // Farben kommen aus FromWindows
     };
 
     public string Name { get { return L.Lang == L.De ? De : L.Lang == L.Es ? Es : En; } }
@@ -621,9 +622,62 @@ public sealed class Theme
         return All[0];
     }
 
+    // ---- Design "Windows": hell/dunkel und Akzentfarbe aus den Einstellungen von Windows ----
+    public static string Root = @"Software\Microsoft\Windows\";
+    public bool FollowsPc { get { return Id == "windows"; } }
+
+    static object Reg(string key, string name)
+    {
+        try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Root + key)) return k == null ? null : k.GetValue(name); }
+        catch { return null; }
+    }
+
+    // Liest neu; true, wenn sich dadurch etwas geaendert hat
+    public bool FromWindows()
+    {
+        string old = Colors;
+        if (SystemInformation.HighContrast) Contrast();
+        else
+        {
+            object l = Reg(@"CurrentVersion\Themes\Personalize", "AppsUseLightTheme");
+            Light = !(l is int) || (int)l != 0;                                      // fehlt der Wert, ist Windows hell
+            Color accent = Color.FromArgb(0, 120, 212);
+            object a = Reg("DWM", "AccentColor");                                    // 0xAABBGGRR
+            if (a is int) { int v = (int)a; accent = Color.FromArgb(v & 255, v >> 8 & 255, v >> 16 & 255); }
+            byte[] p = Reg(@"CurrentVersion\Explorer\Accent", "AccentPalette") as byte[];      // 8 x RGBA, hell nach dunkel
+            Color tone = accent;
+            if (p != null && p.Length >= 32) { int at = Light ? 16 : 4; tone = Color.FromArgb(p[at], p[at + 1], p[at + 2]); }      // wie Windows 11: hell eine Stufe dunkler, dunkel zwei heller
+            string[] c = (Light
+                ? "F3F3F3 FBFBFB FFFFFF FFFFFF 1B1B1B 5D5D5D - - - - 2FB36B 9D5D00 E6E6E6 DADADA C4C4C4 F9F9F9 EAEAEA DCDCDC 000000"
+                : "202020 2B2B2B 323232 3A3A3A FFFFFF B4B4B4 - - - - 46D278 FFAA50 171717 383838 505050 2C2C2C 3D3D3D 474747 FFFFFF").Split(' ');
+            Color back = ColorTranslator.FromHtml("#" + c[0]);
+            for (int i = 0; i < 20 && Ratio(tone, back) < 3; i++) tone = Mix(tone, Light ? Color.Black : Color.White);
+            c[6] = c[9] = Hex(tone);
+            c[7] = Ratio(tone, Color.White) >= 4.5 || Ratio(tone, Color.White) > Ratio(tone, Color.Black) ? "FFFFFF" : "000000";
+            c[8] = Light ? "000000" : "FFFFFF";
+            Colors = string.Join(" ", c);
+        }
+        return Colors != old;
+    }
+
+    // Kontrastdesign von Windows
+    void Contrast()
+    {
+        string w = Hex(SystemColors.Window), t = Hex(SystemColors.WindowText), h = Hex(SystemColors.Highlight), ht = Hex(SystemColors.HighlightText);
+        Light = Ratio(SystemColors.Window, Color.Black) > Ratio(SystemColors.Window, Color.White);
+        Colors = string.Join(" ", new string[] { w, w, w, w, t, t, h, ht, t, h, "46D278", t, w, t, t, w, w, t, t });
+    }
+
+    static string Hex(Color c) { return c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
+    static Color Mix(Color a, Color b) { return Color.FromArgb((a.R * 9 + b.R) / 10, (a.G * 9 + b.G) / 10, (a.B * 9 + b.B) / 10); }
+    static double Lin(int v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+    static double Lum(Color c) { return 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B); }
+    static double Ratio(Color a, Color b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
+
     public static void Use(Theme t)
     {
         Now = t;
+        if (t.FollowsPc) t.FromWindows();
         int i = 0;
         Color[] c = Array.ConvertAll(t.Colors.Split(' '), delegate(string x) { return ColorTranslator.FromHtml("#" + x); });
         Ui.Panel = c[i++];
@@ -904,7 +958,7 @@ public static class Ui      // oeffentlich: auch Addons zeichnen damit
         {
             int on = Theme.Now.Light ? 0 : 1;
             if (Native.DwmSetWindowAttribute(h, 20, ref on, 4) != 0) Native.DwmSetWindowAttribute(h, 19, ref on, 4);
-            int bar = Theme.Now == Theme.All[0] ? -1 : ColorTranslator.ToWin32(Panel);      // Titelleiste (Windows 11), -1 = wie Windows
+            int bar = Theme.Now == Theme.All[0] || Theme.Now.FollowsPc ? -1 : ColorTranslator.ToWin32(Panel);      // Titelleiste (Windows 11), -1 = wie Windows
             Native.DwmSetWindowAttribute(h, 35, ref bar, 4);
         }
         catch { }
@@ -6468,6 +6522,7 @@ sealed class App : ApplicationContext
         hookProc = HookCb;
         hook = Native.SetWindowsHookEx(13, hookProc, Native.GetModuleHandle(null), 0);
 
+        SystemEvents.UserPreferenceChanged += PcChanged;
         tray.Icon = MakeIcon();
         SetTip();
         tray.Visible = true;
@@ -6599,6 +6654,18 @@ sealed class App : ApplicationContext
     {
         Cfg.Theme = t.Id;
         Cfg.Save();
+        ApplyTheme(t);
+    }
+
+    // Windows meldet geaenderte Einstellungen, oft mehrfach hintereinander
+    void PcChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (!Theme.Now.FollowsPc) return;
+        try { sync.BeginInvoke((MethodInvoker)delegate { if (Theme.Now.FollowsPc && Theme.Now.FromWindows()) ApplyTheme(Theme.Now); }); } catch { }
+    }
+
+    void ApplyTheme(Theme t)
+    {
         Theme.Use(t);
         Theme.Publish();
         if (hotDlg != null) hotDlg.Close();
@@ -6945,6 +7012,7 @@ sealed class App : ApplicationContext
     protected override void ExitThreadCore()
     {
         if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
+        SystemEvents.UserPreferenceChanged -= PcChanged;
         SetPeeking(false);
         History.WaitPending(5000);     // angefangene PNGs noch fertig schreiben
         tray.Visible = false;
