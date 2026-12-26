@@ -56,13 +56,20 @@ static class SetupTest {
     o.GetType().GetMethod("FinishDrag", Any).Invoke(o, new object[] { new Point(400, 300), false }); Pump(60); Ok(at() == 3 && Get<string>(f, "hintText").StartsWith("Strg+C"), "Bereich erkannt");
     if (Get<Bitmap>(o, "tbBmp") == null) o.GetType().GetMethod("RenderToolbar", Any).Invoke(o, null); Bitmap bar = Get<Bitmap>(o, "tbBmp"); Ok(bar != null, "Knopfleiste gezeichnet"); if (bar != null) bar.Save(Path.Combine(dir, "leiste.png"));
     o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4 && mask() == null && Get<Toast>(f, "hint") == null && Clipboard.ContainsImage(), "Kopieren erkannt, Bild liegt in der Zwischenablage"); Shot(f, "test-4");
-    typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(at() == 5, "Verlauf erkannt"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
-    foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 1; p < 4; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
-    f.Pick(Theme.All[0]); f.GetType().GetField("part", Any).SetValue(f, 0);
-    for (int p = 1; p < 4; p++) { Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == p, "Rundgang Teil " + p); }
-    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "part") == 2, "Rundgang: zurueck"); Key(f, Keys.Enter);
+    Key(f, Keys.Enter); Ok(Get<int>(f, "part") == 1 && at() == 0, "Zweite Uebungsseite"); Shot(f, "test2-0");
+    snapNow(); Pump(150); Ok(at() == 1 && Get<string>(f, "hintText").StartsWith("Mittlere Maustaste"), "Zweite Aufnahme: " + Get<string>(f, "hintText")); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis2.png"));
+    mask().HandleKey(Keys.C, true, false); Pump(150); Ok(at() == 1 && mask() == null, "Kopieren ohne Merken zaehlt nicht");
+    snapNow(); Pump(150); o = mask(); MethodInfo down = o.GetType().GetMethod("OnMouseDown", Any), wheel = o.GetType().GetMethod("OnMouseWheel", Any);
+    down.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.Middle, 1, 200, 200, 0) }); Pump(60); Ok(at() == 2, "Mittlere Maustaste erkannt"); Shot(f, "test2-2");
+    wheel.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); wheel.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); down.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.Middle, 1, 200, 200, 0) }); Pump(60);
+    o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 3 && Clipboard.GetFileDropList().Count == 2, "Beide gemerkten Bilder in der Zwischenablage: " + Clipboard.GetFileDropList().Count);
+    typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(at() == 4, "Verlauf erkannt"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
+    foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 0; p < 5; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
+    f.Pick(Theme.All[0]); f.GetType().GetField("part", Any).SetValue(f, 1);
+    for (int p = 2; p < 5; p++) { Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == p, "Rundgang Teil " + p); }
+    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "part") == 3, "Rundgang: zurueck"); Key(f, Keys.Enter);
     Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Rundgang fertig: weiter zum Design");
-    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == 3, "Vom Design zurueck in den Rundgang"); Shot(f, "x");
+    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == 4, "Vom Design zurueck in den Rundgang"); Shot(f, "x");
     foreach (object o2 in Get<System.Collections.IList>(f, "spots")) if (Get<string>(o2, "Id") == "skip") { Get<Action>(o2, "Do")(); break; } Ok(Get<int>(f, "page") == 2, "Rundgang laesst sich ueberspringen");
     f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "x"); snapNow(); Until(delegate { return mask() != null; }, 8000); mask().HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4, "Sofort kopiert: Schritte davor gelten als erledigt"); Cfg.Seconds = 0; f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true });
     snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(100); Ok(at() == 2, "Einzelbild: Mausrad-Schritt entfaellt"); mask().HandleKey(Keys.Escape, false, false); Pump(100); Cfg.Seconds = 3;
