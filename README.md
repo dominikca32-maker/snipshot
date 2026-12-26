@@ -22,8 +22,14 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 - **Several screenshots with one scroll and a click.** Click the wheel on every frame you want to keep, then paste them all at once.
 - **Switch windows without leaving.** Hold Space, change the window, release.
 - **Region, window or full screen**, like the Windows Snipping Tool.
-- **Mark it up.** Pen, arrow, ellipse, highlighter, numbered steps, and pixelate to hide names.
-- **History.** Your last 100 screenshots are one key away.
+- **Mark it up.** Pen, arrow, ellipse, highlighter, text, numbered steps, and pixelate or blur to hide names.
+- **Copy as GIF.** The frames are already recorded; one key turns them into a small GIF for chats.
+- **Copy text from the picture.** Uses the text recognition built into Windows, on your PC and offline. Pixelated or blurred parts are left out.
+- **Stay open, collect more.** Untick "Close after this" and the capture stays open after copying, saving and so on. "Add to clipboard" puts more pictures and text on top of what is already there.
+- **Pin to screen.** Keep a cutout floating above your other windows.
+- **Share.** `S` opens the Windows share window with your cutout. Which apps and devices it offers depends on what is installed. Snipshot itself sends nothing; the app you pick takes over.
+- **Open an existing image** and mark it up the same way.
+- **History.** Your last 100 screenshots are one key away. Select several (circle, Ctrl or Shift + click, or drag a frame) to copy, read text, pin, share, save, delete or turn them into a GIF. Sort them into your own categories: those are kept beyond the 100. Text you read from the screen gets its own card (the last 100), and `Ctrl` + `F` searches it. Pictures, GIFs and texts can each be switched off for the history in the tray menu.
 
 ![Window mode highlights the window under the mouse](docs/window.png)
 
@@ -31,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One exe under 100 KB. No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 175 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A single C# file that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -48,6 +54,9 @@ Right click the tray icon:
 
 - **Recording time**: instant (a single frame), or 1, 2, 3, 5 or 10 seconds
 - **Frames per second**: 5, 10, 15 or 20
+- **Include mouse pointer**: off by default
+- **Keep in history**: images, GIFs and texts, each on or off
+- **Change key**: any key or combination instead of Print Screen
 - **Language**: automatic, English, German or Spanish
 - **Start with Windows**
 - **Open the picture folder**
@@ -58,10 +67,18 @@ Settings are stored in `snipshot.ini` next to the exe, so the tool stays portabl
 Seconds=3
 Fps=10
 Language=auto
+Cursor=0
+CloseAfter=1
+KeepImages=1
+KeepGifs=1
+KeepTexts=1
+Hotkey=PrintScreen
 SaveDir=C:\Users\you\Pictures\Snipshot
 ```
 
-Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\Verlauf`.
+Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\Verlauf`. Categories are listed in `Kategorien.txt` in that folder; the pictures themselves are never moved. Deleted captures go to the recycle bin.
+
+Text you read from the screen is stored there as plain, unencrypted text files. To stop that, untick **Texts** under **Keep in history** in the tray menu.
 
 ## Keys
 
@@ -72,13 +89,21 @@ Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\V
 | Mouse wheel, `←` `→` | Previous / next frame |
 | Drag | Select a region |
 | `R`, `F`, `V` | Region, window, full screen |
-| `1` to `8` | Select, pen, ellipse, rectangle, arrow, highlighter, pixelate, number |
+| `1` to `9`, `0` | Select, pen, ellipse, rectangle, arrow, highlighter, pixelate, number, text, blur |
+| While typing text | `Enter` finishes, `Shift` + `Enter` new line, mouse wheel changes the size, `Esc` discards |
 | `Ctrl` + `Z`, `Ctrl` + `Y` | Undo, redo |
 | Mouse wheel click | Keep this frame and continue |
 | Hold `Space` | Hide the overlay to switch windows |
 | `Ctrl` + `C`, `Enter`, double click | Copy and close |
 | `Ctrl` + `S` | Save as PNG, copy and close |
+| `T` | Read the text in the selection (or the whole screen) and copy it |
+| `Ctrl+Shift+C` / `Shift+T` | Add the picture / the recognized text to the clipboard instead of replacing it |
+| `G` | Copy all frames as a GIF (or those between the first and last kept frame) |
+| `P` | Pin the cutout to the screen; drag moves, wheel zooms, right click closes |
+| `S` | Share the cutout and all kept frames through Windows |
 | `Esc`, right click | Close |
+
+In the history, `T`, `G`, `P`, `S`, `Ctrl` + `C`, `Ctrl` + `S` and `Del` work on the selection, `Ctrl` + `A` selects everything and `Ctrl` + `F` searches the texts.
 
 `Alt` + `Print Screen` and `Win` + `Print Screen` are left to Windows.
 

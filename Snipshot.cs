@@ -86,6 +86,19 @@ static class Native
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [DllImport("dwmapi.dll")]
     public static extern int DwmFlush();
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct SHFILEOPSTRUCT
+    {
+        public IntPtr Hwnd;
+        public uint Func;
+        public string From, To;
+        public ushort Flags;
+        public int Aborted;
+        public IntPtr Names;
+        public string Title;
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
@@ -115,6 +128,24 @@ static class Native
     [DllImport("user32.dll")]
     public static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, int crKey, ref BLENDFUNCTION pblend, int dwFlags);
 
+    // Mauszeiger im Bild
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CURSORINFO { public int Size, Flags; public IntPtr Cursor; public POINT Pos; }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ICONINFO { public int IsIcon, HotX, HotY; public IntPtr Mask, Color; }
+    [DllImport("user32.dll")]
+    public static extern bool GetCursorInfo(ref CURSORINFO ci);
+    [DllImport("user32.dll")]
+    public static extern bool GetIconInfo(IntPtr icon, out ICONINFO info);
+    [DllImport("user32.dll")]
+    public static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr icon, int cx, int cy, int step, IntPtr brush, int flags);
+
+    // Freie Taste
+    [DllImport("user32.dll")]
+    public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll", EntryPoint = "MapVirtualKeyW")]
+    public static extern uint MapVirtualKey(uint code, uint type);
+
     public static bool Down(int vk) { return GetAsyncKeyState(vk) < 0; }
 }
 
@@ -125,6 +156,9 @@ static class Cfg
     public static int Mode = 0;    // 0 Bereich, 1 Fenster
     public static int Color = 0;   // Index in der Farbpalette
     public static string Language = "auto";   // auto, de, en, es
+    public static bool Cursor = false;        // Mauszeiger mit aufnehmen
+    public static bool CloseAfter = true;     // Maske nach Kopieren, Speichern usw. schliessen
+    public static bool KeepImages = true, KeepGifs = true, KeepTexts = true;      // was in den Verlauf kommt
     public static string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Snipshot");
 
     static string IniPath { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini"); } }
@@ -146,6 +180,12 @@ static class Cfg
                 else if (k == "mode" && int.TryParse(v, out n)) Mode = n == 1 ? 1 : 0;
                 else if (k == "color" && int.TryParse(v, out n)) Color = Math.Max(0, Math.Min(5, n));
                 else if (k == "language") Language = L.Code(v);
+                else if (k == "cursor") Cursor = v == "1";
+                else if (k == "closeafter") CloseAfter = v != "0";
+                else if (k == "keepimages") KeepImages = v != "0";
+                else if (k == "keepgifs") KeepGifs = v != "0";
+                else if (k == "keeptexts") KeepTexts = v != "0";
+                else if (k == "hotkey") Hot.Parse(v);
                 else if (k == "savedir" && v.Length > 0) SaveDir = v;
             }
         }
@@ -162,10 +202,111 @@ static class Cfg
                 "Mode=" + Mode,
                 "Color=" + Color,
                 "Language=" + Language,
+                "Cursor=" + (Cursor ? 1 : 0),
+                "CloseAfter=" + (CloseAfter ? 1 : 0),
+                "KeepImages=" + (KeepImages ? 1 : 0),
+                "KeepGifs=" + (KeepGifs ? 1 : 0),
+                "KeepTexts=" + (KeepTexts ? 1 : 0),
+                "Hotkey=" + Hot.Store(),
                 "SaveDir=" + SaveDir });
         }
         catch { }
     }
+}
+
+// Die Aufnahme-Taste: eine Taste und dazu gedrueckte Umschalttasten. Vorgabe: Druck.
+static class Hot
+{
+    public const int Alt = 1, Ctrl = 2, Shift = 4, Win = 8;
+    public const int Prt = 0x2C;
+    public static int Vk = Prt, Mods = 0;
+
+    // Verlauf liegt auf Strg + Aufnahme-Taste; steckt Strg schon in der Taste, geht er nur ueber das Tray-Symbol
+    public static bool HistoryKey { get { return (Mods & Ctrl) == 0; } }
+
+    public static int ModsDown()
+    {
+        return (Native.Down(0x12) ? Alt : 0) | (Native.Down(0x11) ? Ctrl : 0) | (Native.Down(0x10) ? Shift : 0)
+            | (Native.Down(0x5B) || Native.Down(0x5C) ? Win : 0);
+    }
+
+    public static bool IsModifier(int vk)
+    {
+        return (vk >= 0x10 && vk <= 0x12) || (vk >= 0xA0 && vk <= 0xA5) || vk == 0x5B || vk == 0x5C || vk == 0x14 || vk == 0x90;
+    }
+
+    // Tasten, mit denen man nicht schreibt oder blaettert, duerfen allein stehen
+    static bool Alone(int vk)
+    {
+        return vk == Prt || vk == 0x13 || vk == 0x91 || vk == 0x2D || (vk >= 0x70 && vk <= 0x87) || (vk >= 0xA6 && vk <= 0xB7);
+    }
+
+    // 0: brauchbar, 1: braucht Strg, Alt oder Win dazu, 2: von Windows oder der Maske belegt
+    public static int Check(int vk, int mods)
+    {
+        if (vk < 8 || vk > 254 || IsModifier(vk)) return 2;
+        if (!Alone(vk) && (mods & ~Shift) == 0) return 1;
+        if (mods == Ctrl && (vk == 0x1B || "ACSVXYZ".IndexOf((char)vk) >= 0)) return 2;
+        if ((mods & Alt) != 0 && (vk == 0x09 || vk == 0x73 || vk == 0x1B)) return 2;      // Alt+Tab, Alt+F4, Alt+Esc
+        if (mods == Win && vk == 0x4C) return 2;                                          // Win+L
+        return 0;
+    }
+
+    // Schreibweise in der ini-Datei: Ctrl+Shift+S, F9, PrintScreen
+    public static string Store()
+    {
+        string k = Vk == Prt ? "PrintScreen" : (Vk >= 0x30 && Vk <= 0x39 ? ((char)Vk).ToString() : ((Keys)Vk).ToString());
+        return ((Mods & Ctrl) != 0 ? "Ctrl+" : "") + ((Mods & Alt) != 0 ? "Alt+" : "") + ((Mods & Shift) != 0 ? "Shift+" : "")
+            + ((Mods & Win) != 0 ? "Win+" : "") + k;
+    }
+
+    // Unlesbares oder Unbrauchbares laesst die bisherige Taste stehen
+    public static void Parse(string v)
+    {
+        int mods = 0, vk = 0;
+        foreach (string part in v.Split('+'))
+        {
+            string p = part.Trim().ToLowerInvariant();
+            if (p == "ctrl") mods |= Ctrl;
+            else if (p == "alt") mods |= Alt;
+            else if (p == "shift") mods |= Shift;
+            else if (p == "win") mods |= Win;
+            else if (p.Length == 1 && p[0] >= '0' && p[0] <= '9') vk = p[0];
+            else if (p.Length > 0 && !char.IsDigit(p[0]) && p[0] != '-')
+            {
+                try { vk = (int)(Keys)Enum.Parse(typeof(Keys), p, true); } catch { return; }
+            }
+        }
+        if (Check(vk, mods) != 0) return;
+        Vk = vk;
+        Mods = mods;
+    }
+
+    static string KeyName(int vk)
+    {
+        if (vk == Prt) return L.KeyPrt;
+        if (vk == 0x2E) return L.KeyDel;
+        if (vk == 0x20) return L.KeySpace;
+        if (vk == 0x2D) return L.KeyIns;
+        if (vk == 0x1B) return L.KeyEsc;
+        if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x41 && vk <= 0x5A)) return ((char)vk).ToString();
+        if (vk >= 0xBA && vk <= 0xE2)
+        {
+            char c = (char)(Native.MapVirtualKey((uint)vk, 2) & 0xFFFF);      // Zeichen der aktuellen Tastatur
+            if (c > ' ') return char.ToUpper(c).ToString();
+        }
+        return ((Keys)vk).ToString();
+    }
+
+    public static string Name { get { return NameOf(Vk, Mods); } }
+
+    static string NameOf(int vk, int mods)
+    {
+        return ((mods & Ctrl) != 0 ? L.KeyCtrl + "+" : "") + ((mods & Alt) != 0 ? "Alt+" : "") + ((mods & Shift) != 0 ? L.KeyShift + "+" : "")
+            + ((mods & Win) != 0 ? "Win+" : "") + KeyName(vk);
+    }
+
+    public static string HistoryName { get { return HistoryKey ? NameOf(Vk, Mods | Ctrl) : null; } }
 }
 
 // Alle sichtbaren Texte in drei Sprachen. Die Tabelle unten hat eine Zeile je Text:
@@ -206,6 +347,7 @@ static class L
     {
         code = Code(code);
         Lang = code == "de" ? De : (code == "en" ? En : (code == "es" ? Es : FromSystem()));
+        Fill();
     }
 
     // Eintrag i im Sprachmenue (Reihenfolge wie Codes)
@@ -217,103 +359,211 @@ static class L
     // Zahlen: Dezimalkomma auf Deutsch und Spanisch, Punkt auf Englisch
     public static CultureInfo Num { get { return Lang == En ? CultureInfo.InvariantCulture : Ui.De; } }
 
-    // ---- Tabelle ----                                        Deutsch                       English                       Español
-    // Tasten, wie sie auf der Tastatur stehen
-    public static string KeyCtrl       { get { return S("Strg",                        "Ctrl",                       "Ctrl"); } }
-    public static string KeyDel        { get { return S("Entf",                        "Del",                        "Supr"); } }
-    public static string KeySpace      { get { return S("Leertaste",                   "Space",                      "Espacio"); } }
-    public static string KeyPrt        { get { return S("Druck",                       "PrtSc",                      "Impr Pant"); } }
-    public static string KeyEsc        { get { return S("Esc",                         "Esc",                        "Esc"); } }
-    // Maus
-    public static string CapWheel      { get { return S("Mausrad",                     "Wheel",                      "Rueda"); } }
-    public static string CapWheelClick { get { return S("Rad-Klick",                   "Middle click",               "Clic central"); } }
-    public static string CapDrag       { get { return S("Ziehen",                      "Drag",                       "Arrastrar"); } }
-    public static string CapClick      { get { return S("Klick",                       "Click",                      "Clic"); } }
-    public static string CapRightClick { get { return S("Rechtsklick",                 "Right click",                "Clic derecho"); } }
-    // Werkzeugleiste der Maske
-    public static string Region        { get { return S("Bereich",                     "Region",                     "Región"); } }
-    public static string Window        { get { return S("Fenster",                     "Window",                     "Ventana"); } }
-    public static string FullScreen    { get { return S("Vollbild",                    "Full screen",                "Pantalla completa"); } }
-    public static string Pen           { get { return S("Stift",                       "Pen",                        "Lápiz"); } }
-    public static string Ellipse       { get { return S("Ellipse",                     "Ellipse",                    "Elipse"); } }
-    public static string Rectangle     { get { return S("Rechteck",                    "Rectangle",                  "Rectángulo"); } }
-    public static string Arrow         { get { return S("Pfeil",                       "Arrow",                      "Flecha"); } }
-    public static string Highlighter   { get { return S("Textmarker",                  "Highlighter",                "Resaltador"); } }
-    public static string Pixelate      { get { return S("Verpixeln",                   "Pixelate",                   "Pixelar"); } }
-    public static string Number        { get { return S("Nummer",                      "Number",                     "Número"); } }
-    public static string Red           { get { return S("Rot",                         "Red",                        "Rojo"); } }
-    public static string Yellow        { get { return S("Gelb",                        "Yellow",                     "Amarillo"); } }
-    public static string Green         { get { return S("Grün",                        "Green",                      "Verde"); } }
-    public static string Blue          { get { return S("Blau",                        "Blue",                       "Azul"); } }
-    public static string White         { get { return S("Weiß",                        "White",                      "Blanco"); } }
-    public static string Black         { get { return S("Schwarz",                     "Black",                      "Negro"); } }
-    public static string Undo          { get { return S("Zurück",                      "Undo",                       "Deshacer"); } }
-    public static string Redo          { get { return S("Wiederholen",                 "Redo",                       "Rehacer"); } }
-    public static string Copy          { get { return S("Kopieren",                    "Copy",                       "Copiar"); } }
-    public static string Save          { get { return S("Speichern",                   "Save",                       "Guardar"); } }
-    public static string Close         { get { return S("Schließen",                   "Close",                      "Cerrar"); } }
-    // Hinweiszeile der Maske
-    public static string Browse        { get { return S("Blättern",                    "Step",                       "Pasar"); } }
-    public static string Mark          { get { return S("Merken",                      "Mark",                       "Marcar"); } }
-    public static string HoldSwitch    { get { return S("halten: Fenster wechseln",    "hold: switch windows",       "mantener: cambiar de ventana"); } }
-    public static string Tool          { get { return S("Werkzeug",                    "Tool",                       "Herramienta"); } }
-    // Maske: Zeitleiste, Meldung, Fensternamen
-    static string ImageOfFmt           { get { return S("Bild {0}/{1}",                "Image {0}/{1}",              "Imagen {0}/{1}"); } }
-    static string MarkedFmt            { get { return S("Gemerkt ({0})",               "Marked ({0})",               "Marcado ({0})"); } }
-    public static string Desktop       { get { return S("Desktop",                     "Desktop",                    "Escritorio"); } }
-    public static string Taskbar       { get { return S("Taskleiste",                  "Taskbar",                    "Barra de tareas"); } }
-    public static string Screen        { get { return S("Bildschirm",                  "Screen",                     "Pantalla"); } }
-    // Bestaetigung nach dem Schliessen der Maske
-    public static string Copied        { get { return S("Kopiert",                     "Copied",                     "Copiado"); } }
-    static string ImageCopied1         { get { return S("1 Bild kopiert",              "1 image copied",             "1 imagen copiada"); } }
-    static string ImagesCopiedFmt      { get { return S("{0} Bilder kopiert",          "{0} images copied",          "{0} imágenes copiadas"); } }
-    public static string SavedCopied   { get { return S("Gespeichert und kopiert",     "Saved and copied",           "Guardado y copiado"); } }
-    // Fehler
-    static string MarkFailedFmt        { get { return S("Merken fehlgeschlagen: {0}", "Marking failed: {0}",        "No se pudo marcar: {0}"); } }
-    static string CopyFailedFmt        { get { return S("Kopieren fehlgeschlagen: {0}", "Copy failed: {0}",          "No se pudo copiar: {0}"); } }
-    static string SaveFailedFmt        { get { return S("Speichern fehlgeschlagen: {0}", "Save failed: {0}",         "No se pudo guardar: {0}"); } }
-    static string CaptureFailed0       { get { return S("Aufnahme fehlgeschlagen.",    "Capture failed.",            "Error al capturar."); } }
-    static string CaptureFailedFmt     { get { return S("Aufnahme fehlgeschlagen: {0}", "Capture failed: {0}",       "Error al capturar: {0}"); } }
-    static string ErrorFmt             { get { return S("Fehler: {0}",                 "Error: {0}",                 "Error: {0}"); } }
-    public static string HookFailed    { get { return S("Die Druck-Taste konnte nicht belegt werden.", "The Print Screen key could not be registered.", "No se pudo registrar la tecla Impr Pant."); } }
-    // Verlauf
-    public static string History       { get { return S("Verlauf",                     "History",                    "Historial"); } }
-    public static string HistoryTitle  { get { return S("Snipshot – Verlauf",          "Snipshot – History",         "Snipshot – Historial"); } }
-    public static string NoCaptures    { get { return S("Noch keine Aufnahmen",        "No captures yet",            "Aún no hay capturas"); } }
-    public static string StartCapture  { get { return S("Aufnahme starten",            "Start a capture",            "Iniciar una captura"); } }
-    static string Capture1             { get { return S("1 Aufnahme",                  "1 capture",                  "1 captura"); } }
-    static string CapturesFmt          { get { return S("{0} Aufnahmen",               "{0} captures",               "{0} capturas"); } }
-    public static string Delete        { get { return S("Löschen",                     "Delete",                     "Eliminar"); } }
-    public static string Menu          { get { return S("Menü",                        "Menu",                       "Menú"); } }
-    public static string Open          { get { return S("Öffnen",                      "Open",                       "Abrir"); } }
-    public static string ShowInFolder  { get { return S("Im Ordner zeigen",            "Show in folder",             "Mostrar en la carpeta"); } }
-    static string DateFmt              { get { return S("dd.MM. HH:mm",                "MMM d, HH:mm",               "dd/MM HH:mm"); } }
-    // Symbol im Infobereich und sein Menue
-    public static string TrayTip       { get { return S("Snipshot – Druck-Taste",      "Snipshot – Print Screen key", "Snipshot – tecla Impr Pant"); } }
-    public static string CaptureNow    { get { return S("Jetzt aufnehmen (Druck)",     "Capture now (PrtSc)",        "Capturar ahora (Impr Pant)"); } }
-    public static string HistoryMenu   { get { return S("Verlauf (Strg+Druck)",        "History (Ctrl+PrtSc)",       "Historial (Ctrl+Impr Pant)"); } }
-    public static string Duration      { get { return S("Aufnahmedauer",               "Capture duration",           "Duración de la captura"); } }
-    public static string Instant       { get { return S("Sofort (ein Bild)",           "Instant (one image)",        "Inmediata (una imagen)"); } }
-    static string Second1              { get { return S("1 Sekunde",                   "1 second",                   "1 segundo"); } }
-    static string SecondsFmt           { get { return S("{0} Sekunden",                "{0} seconds",                "{0} segundos"); } }
-    public static string PerSecond     { get { return S("Bilder pro Sekunde",          "Images per second",          "Imágenes por segundo"); } }
-    public static string Autostart     { get { return S("Mit Windows starten",         "Start with Windows",         "Iniciar con Windows"); } }
-    public static string Language      { get { return S("Sprache",                     "Language",                   "Idioma"); } }
-    public static string Automatic     { get { return S("Automatisch",                 "Automatic",                  "Automático"); } }
-    public static string OpenFolder    { get { return S("Bilderordner öffnen",         "Open pictures folder",       "Abrir carpeta de imágenes"); } }
-    public static string Exit          { get { return S("Beenden",                     "Exit",                       "Salir"); } }
+    public static string
+        KeyCtrl, KeyDel, KeySpace, KeyPrt, KeyEsc, KeyShift, KeyIns, CapWheel, CapWheelClick, CapDrag, CapClick, CapRightClick,
+        Region, Window, FullScreen, Pen, Ellipse, Rectangle, Arrow, Highlighter, Pixelate, Blur, Number, TextTool, ColorName, Red, Yellow,
+        Green, Blue, White, Black, Undo, Redo, Copy, Save, AllItems, Category, NoCategory, NewCategory, Rename, DissolveItem, AddText, SaveTo, SavedTo, Select, EmptyTab, DropHere, KeepIn, TextFiles, Find, NotFound, ReadTip, AddClip, CloseAfter, ClipOther, Pinned, ReadText, OcrBusy, NoText, NoOcr, MakeGif, Pin, Share, ShareNone, Close, Browse, Mark, HoldSwitch, Tool, Desktop, Taskbar,
+        Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
+        ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Language, Automatic,
+        OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel;
+    static string
+        ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, Image1, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
+        CopyFailedFmt, SaveFailedFmt, CaptureFailed0, CaptureFailedFmt, ErrorFmt, HookFailedFmt, DateFmt,
+        TrayTipFmt, CaptureNowFmt, HistoryMenuFmt, Second1, SecondsFmt, KeyNowFmt;
+
+    static L() { Fill(); }
+
+    // Fuellt alle Texte in der Sprache Lang
+    static void Fill()
+    {
+        // ---- Tabelle ----                                        Deutsch                       English                       Español
+        // Tasten, wie sie auf der Tastatur stehen
+        KeyCtrl         = S("Strg",                        "Ctrl",                       "Ctrl");
+        KeyDel          = S("Entf",                        "Del",                        "Supr");
+        KeySpace        = S("Leertaste",                   "Space",                      "Espacio");
+        KeyPrt          = S("Druck",                       "PrtSc",                      "Impr Pant");
+        KeyEsc          = S("Esc",                         "Esc",                        "Esc");
+        KeyShift        = S("Umschalt", "Shift", "Mayús");
+        KeyIns          = S("Einfg", "Ins", "Insert");
+        // Maus
+        CapWheel        = S("Mausrad",                     "Wheel",                      "Rueda");
+        CapWheelClick   = S("Rad-Klick",                   "Middle click",               "Clic central");
+        CapDrag         = S("Ziehen",                      "Drag",                       "Arrastrar");
+        CapClick        = S("Klick",                       "Click",                      "Clic");
+        CapRightClick   = S("Rechtsklick",                 "Right click",                "Clic derecho");
+        // Werkzeugleiste der Maske
+        Region          = S("Bereich",                     "Region",                     "Región");
+        Window          = S("Fenster",                     "Window",                     "Ventana");
+        FullScreen      = S("Vollbild",                    "Full screen",                "Pantalla completa");
+        Pen             = S("Stift",                       "Pen",                        "Lápiz");
+        Ellipse         = S("Ellipse",                     "Ellipse",                    "Elipse");
+        Rectangle       = S("Rechteck",                    "Rectangle",                  "Rectángulo");
+        Arrow           = S("Pfeil",                       "Arrow",                      "Flecha");
+        Highlighter     = S("Textmarker",                  "Highlighter",                "Resaltador");
+        Pixelate        = S("Verpixeln",                   "Pixelate",                   "Pixelar");
+        Blur            = S("Weichzeichnen", "Blur", "Desenfocar");
+        Number          = S("Nummer",                      "Number",                     "Número");
+        TextTool        = S("Text", "Text", "Texto");
+        ColorName       = S("Farbe",                       "Color",                      "Color");
+        Red             = S("Rot",                         "Red",                        "Rojo");
+        Yellow          = S("Gelb",                        "Yellow",                     "Amarillo");
+        Green           = S("Grün",                        "Green",                      "Verde");
+        Blue            = S("Blau",                        "Blue",                       "Azul");
+        White           = S("Weiß",                        "White",                      "Blanco");
+        Black           = S("Schwarz",                     "Black",                      "Negro");
+        Undo            = S("Zurück",                      "Undo",                       "Deshacer");
+        Redo            = S("Wiederholen",                 "Redo",                       "Rehacer");
+        Copy            = S("Kopieren",                    "Copy",                       "Copiar");
+        Save            = S("Speichern",                   "Save",                       "Guardar");
+        ReadText        = S("Text erkennen",            "Copy text (OCR)",            "Copiar texto (OCR)");
+        ReadTip         = S("Text erkennen (mit Umschalt: hinzufügen)", "Copy text (with Shift: add)", "Copiar texto (con Mayús: añadir)");
+        AddClip         = S("Zur Zwischenablage hinzufügen", "Add to clipboard",      "Añadir al portapapeles");
+        CloseAfter      = S("Nach Aktion schließen",    "Close after this",           "Cerrar tras la acción");
+        ClipOther       = S("Zwischenablage nicht ergänzbar, nichts geändert", "Can't add to this clipboard, nothing changed", "No se puede añadir a este portapapeles, sin cambios");
+        Pinned          = S("Angeheftet",               "Pinned",                     "Fijado");
+        ClipNowFmt      = S("Zwischenablage: {0}",      "Clipboard: {0}",             "Portapapeles: {0}");
+        Image1          = S("1 Bild",                   "1 image",                    "1 imagen");
+        ImagesFmt       = S("{0} Bilder",               "{0} images",                 "{0} imágenes");
+        TextWord        = S("Text",                     "text",                       "texto");
+        OcrBusy         = S("Text wird erkannt …",      "Reading text …",             "Leyendo texto …");
+        NoText          = S("Kein Text gefunden",       "No text found",              "No se encontró texto");
+        NoOcr           = S("In Windows ist keine Texterkennung installiert. Einstellungen → Zeit und Sprache → Sprache: Sprache hinzufügen.",
+                            "Windows has no text recognition installed. Settings → Time & language → Language: add a language.",
+                            "Windows no tiene instalado el reconocimiento de texto. Configuración → Hora e idioma → Idioma: agregar un idioma.");
+        MakeGif         = S("Als GIF kopieren", "Copy as GIF", "Copiar como GIF");
+        Share           = S("Teilen", "Share", "Compartir");
+        ShareNone       = S("Das Teilen-Fenster von Windows geht nicht auf.", "The Windows share window does not open.", "La ventana Compartir de Windows no se abre.");
+        Pin             = S("Anheften", "Pin to screen", "Fijar en pantalla");
+        Close           = S("Schließen",                   "Close",                      "Cerrar");
+        // Hinweiszeile der Maske
+        Browse          = S("Blättern",                    "Step",                       "Pasar");
+        Mark            = S("Merken",                      "Mark",                       "Marcar");
+        HoldSwitch      = S("halten: Fenster wechseln",    "hold: switch windows",       "mantener: cambiar de ventana");
+        Tool            = S("Werkzeug",                    "Tool",                       "Herramienta");
+        // Maske: Zeitleiste, Meldung, Fensternamen
+        ImageOfFmt      = S("Bild {0}/{1}",                "Image {0}/{1}",              "Imagen {0}/{1}");
+        MarkedFmt       = S("Gemerkt ({0})",               "Marked ({0})",               "Marcado ({0})");
+        Desktop         = S("Desktop",                     "Desktop",                    "Escritorio");
+        Taskbar         = S("Taskleiste",                  "Taskbar",                    "Barra de tareas");
+        Screen          = S("Bildschirm",                  "Screen",                     "Pantalla");
+        // Bestaetigung nach dem Schliessen der Maske
+        Copied          = S("Kopiert",                     "Copied",                     "Copiado");
+        ImageCopied1    = S("1 Bild kopiert",              "1 image copied",             "1 imagen copiada");
+        ImagesCopiedFmt = S("{0} Bilder kopiert",          "{0} images copied",          "{0} imágenes copiadas");
+        SavedCopied     = S("Gespeichert und kopiert",     "Saved and copied",           "Guardado y copiado");
+        GifBusy         = S("GIF wird erstellt …", "Creating GIF …", "Creando GIF …");
+        TextCopied1     = S("Text kopiert (1 Zeile)",   "Text copied (1 line)",       "Texto copiado (1 línea)");
+        TextCopiedFmt   = S("Text kopiert ({0} Zeilen)", "Text copied ({0} lines)",   "Texto copiado ({0} líneas)");
+        OcrFailedFmt    = S("Texterkennung fehlgeschlagen: {0}", "Text recognition failed: {0}", "Error al leer el texto: {0}");
+        GifCopiedFmt    = S("GIF kopiert ({0} MB)", "GIF copied ({0} MB)", "GIF copiado ({0} MB)");
+        KeySetFmt       = S("Neue Taste: {0}", "New key: {0}", "Nueva tecla: {0}");
+        // Fehler
+        GifFailedFmt    = S("GIF fehlgeschlagen: {0}", "GIF failed: {0}", "No se pudo crear el GIF: {0}");
+        OpenFailedFmt   = S("Bild lässt sich nicht öffnen: {0}", "Could not open the image: {0}", "No se pudo abrir la imagen: {0}");
+        MarkFailedFmt   = S("Merken fehlgeschlagen: {0}", "Marking failed: {0}",        "No se pudo marcar: {0}");
+        CopyFailedFmt   = S("Kopieren fehlgeschlagen: {0}", "Copy failed: {0}",          "No se pudo copiar: {0}");
+        SaveFailedFmt   = S("Speichern fehlgeschlagen: {0}", "Save failed: {0}",         "No se pudo guardar: {0}");
+        CaptureFailed0  = S("Aufnahme fehlgeschlagen.",    "Capture failed.",            "Error al capturar.");
+        CaptureFailedFmt = S("Aufnahme fehlgeschlagen: {0}", "Capture failed: {0}",       "Error al capturar: {0}");
+        ErrorFmt        = S("Fehler: {0}",                 "Error: {0}",                 "Error: {0}");
+        HookFailedFmt   = S("Die Taste {0} konnte nicht belegt werden.", "The {0} key could not be registered.", "No se pudo registrar la tecla {0}.");
+        // Verlauf
+        History         = S("Verlauf",                     "History",                    "Historial");
+        HistoryTitle    = S("Snipshot – Verlauf",          "Snipshot – History",         "Snipshot – Historial");
+        NoCaptures      = S("Noch keine Aufnahmen",        "No captures yet",            "Aún no hay capturas");
+        StartCapture    = S("Aufnahme starten",            "Start a capture",            "Iniciar una captura");
+        AllItems        = S("Alle",                        "All",                        "Todo");
+        Category        = S("Kategorie",                   "Category",                   "Categoría");
+        NoCategory      = S("Ohne Kategorie",              "No category",                "Sin categoría");
+        NewCategory     = S("Neue Kategorie",              "New category",               "Nueva categoría");
+        Rename          = S("Umbenennen",                  "Rename",                     "Cambiar nombre");
+        DissolveItem    = S("Kategorie auflösen",          "Remove category",            "Quitar categoría");
+        DissolveFmt     = S("Kategorie „{0}“ auflösen? Die Bilder bleiben im Verlauf, zählen dort aber wieder zu den 100 neuesten, die erhalten bleiben.",
+                            "Remove the category “{0}”? Its pictures stay in the history, but count again towards the latest 100 it keeps.",
+                            "¿Quitar la categoría «{0}»? Sus imágenes siguen en el historial, pero vuelven a contar entre las 100 más recientes que se guardan.");
+        AddText         = S("Text zur Zwischenablage hinzufügen", "Add text to clipboard", "Añadir texto al portapapeles");
+        SaveTo          = S("In den Bilderordner speichern", "Save to pictures folder",  "Guardar en la carpeta de imágenes");
+        SavedTo         = S("Im Bilderordner gespeichert", "Saved to pictures folder",   "Guardado en la carpeta de imágenes");
+        Select          = S("Auswählen",                   "Select",                     "Seleccionar");
+        SelectedFmt     = S("{0} ausgewählt",              "{0} selected",               "Seleccionadas: {0}");
+        RecycledFmt     = S("In den Papierkorb gelegt: {0}", "Moved to recycle bin: {0}", "A la papelera: {0}");
+        RecycleAskFmt   = S("{0} Aufnahmen in den Papierkorb legen?", "Move {0} captures to the recycle bin?", "¿Mover {0} capturas a la papelera?");
+        MovedFmt        = S("Einsortiert in „{0}“",        "Moved to “{0}”",             "Movido a «{0}»");
+        EmptyTab        = S("Hier ist noch nichts",        "Nothing here yet",           "Aquí aún no hay nada");
+        DropHere        = S("Bilder auf den Reiter ziehen oder im Rechtsklick-Menü einsortieren", "Drag pictures onto the tab or use the right-click menu", "Arrastra imágenes a la pestaña o usa el menú del clic derecho");
+        Delete          = S("Löschen",                     "Delete",                     "Eliminar");
+        Menu            = S("Menü",                        "Menu",                       "Menú");
+        Open            = S("Öffnen",                      "Open",                       "Abrir");
+        Edit            = S("Bearbeiten", "Edit", "Editar");
+        ShowInFolder    = S("Im Ordner zeigen",            "Show in folder",             "Mostrar en la carpeta");
+        DateFmt         = S("dd.MM. HH:mm",                "MMM d, HH:mm",               "dd/MM HH:mm");
+        // Symbol im Infobereich und sein Menue
+        TrayTipFmt      = S("Snipshot – {0}", "Snipshot – {0}", "Snipshot – {0}");
+        CaptureNowFmt   = S("Jetzt aufnehmen ({0})", "Capture now ({0})", "Capturar ahora ({0})");
+        HistoryMenuFmt  = S("Verlauf ({0})", "History ({0})", "Historial ({0})");
+        OpenImage       = S("Bild öffnen …", "Open image …", "Abrir imagen …");
+        KeepIn          = S("Im Verlauf speichern", "Keep in history", "Guardar en el historial");
+        TextFiles       = S("Texte", "Texts", "Textos");
+        Find            = S("Text suchen", "Find text", "Buscar texto");
+        NotFound        = S("Nichts gefunden", "Nothing found", "No se encontró nada");
+        CharsFmt        = S("{0} Zeichen", "{0} chars", "{0} caract.");
+        ImageFiles      = S("Bilder", "Images", "Imágenes");
+        Duration        = S("Aufnahmedauer",               "Capture duration",           "Duración de la captura");
+        Instant         = S("Sofort (ein Bild)",           "Instant (one image)",        "Inmediata (una imagen)");
+        Second1         = S("1 Sekunde",                   "1 second",                   "1 segundo");
+        SecondsFmt      = S("{0} Sekunden",                "{0} seconds",                "{0} segundos");
+        PerSecond       = S("Bilder pro Sekunde",          "Images per second",          "Imágenes por segundo");
+        WithCursor      = S("Mauszeiger mit aufnehmen", "Include mouse pointer", "Incluir el puntero del ratón");
+        ChangeKey       = S("Taste ändern …", "Change key …", "Cambiar tecla …");
+        Autostart       = S("Mit Windows starten",         "Start with Windows",         "Iniciar con Windows");
+        Language        = S("Sprache",                     "Language",                   "Idioma");
+        Automatic       = S("Automatisch",                 "Automatic",                  "Automático");
+        OpenFolder      = S("Bilderordner öffnen",         "Open pictures folder",       "Abrir carpeta de imágenes");
+        Exit            = S("Beenden",                     "Exit",                       "Salir");
+        // Fenster zum Belegen der Taste
+        KeyTitle        = S("Snipshot – Taste ändern", "Snipshot – Change key", "Snipshot – Cambiar tecla");
+        KeyPress        = S("Neue Taste oder Kombination drücken", "Press the new key or combination", "Pulsa la nueva tecla o combinación");
+        KeyNowFmt       = S("Jetzt: {0}", "Current: {0}", "Actual: {0}");
+        KeyNeedsMod     = S("Diese Taste braucht Strg, Alt oder Win dazu", "This key needs Ctrl, Alt or Win with it", "Esta tecla necesita Ctrl, Alt o Win");
+        KeyTaken        = S("Diese Kombination ist schon belegt", "This combination is already in use", "Esta combinación ya está en uso");
+        KeyReset        = S("Zurücksetzen", "Reset", "Restablecer");
+        Cancel          = S("Abbrechen", "Cancel", "Cancelar");
+    }
     // ---- Ende der Tabelle ----
 
     // Texte mit Zahl oder Einschub
     public static string ImageOf(int i, int n) { return string.Format(ImageOfFmt, i, n); }
     public static string Marked(int n) { return F(MarkedFmt, n); }
     public static string ImagesCopied(int n) { return n == 1 ? ImageCopied1 : F(ImagesCopiedFmt, n); }
-    public static string Captures(int n) { return n == 1 ? Capture1 : F(CapturesFmt, n); }
     public static string Seconds(double n) { return n == 1 ? Second1 : F(SecondsFmt, n); }
     public static string MarkFailed(string why) { return F(MarkFailedFmt, why); }
     public static string CopyFailed(string why) { return F(CopyFailedFmt, why); }
     public static string SaveFailed(string why) { return F(SaveFailedFmt, why); }
     public static string CaptureFailed(string why) { return why == null ? CaptureFailed0 : F(CaptureFailedFmt, why); }
+    // Was jetzt in der Zwischenablage liegt
+    public static string ClipNow(int images, bool text)
+    {
+        string i = images == 1 ? Image1 : F(ImagesFmt, images);
+        return F(ClipNowFmt, images == 0 ? TextWord : (text ? i + " + " + TextWord : i));
+    }
+    public static string Chars(int n) { return F(CharsFmt, n); }
+    public static string Selected(int n) { return F(SelectedFmt, n); }
+    public static string Recycled(int n) { return F(RecycledFmt, n); }
+    public static string RecycleAsk(int n) { return F(RecycleAskFmt, n); }
+    public static string MovedTo(string cat) { return F(MovedFmt, cat); }
+    public static string Dissolve(string cat) { return F(DissolveFmt, cat); }
+    public static string TextCopied(int n) { return n == 1 ? TextCopied1 : F(TextCopiedFmt, n); }
+    public static string OcrFailed(string why) { return F(OcrFailedFmt, why); }
+    public static string GifCopied(double mb) { return F(GifCopiedFmt, mb.ToString("0.0", Num)); }
+    public static string GifFailed(string why) { return F(GifFailedFmt, why); }
+    public static string OpenFailed(string why) { return F(OpenFailedFmt, why); }
+    // Texte mit der eingestellten Taste
+    public static string KeySet { get { return F(KeySetFmt, Hot.Name); } }
+    public static string KeyNow { get { return F(KeyNowFmt, Hot.Name); } }
+    public static string HookFailed { get { return F(HookFailedFmt, Hot.Name); } }
+    public static string TrayTip { get { return F(TrayTipFmt, Hot.Name); } }
+    public static string CaptureNow { get { return F(CaptureNowFmt, Hot.Name); } }
+    public static string HistoryMenu { get { return Hot.HistoryKey ? F(HistoryMenuFmt, Hot.HistoryName) : History; } }
     public static string Error(string why) { return F(ErrorFmt, why); }
     // Datum einer Aufnahme im Verlauf; feste Kultur, damit Monatsname und Trennzeichen nicht von Windows abhaengen
     public static string Stamp(DateTime t) { return t.ToString(DateFmt, CultureInfo.InvariantCulture); }
@@ -326,9 +576,11 @@ static class L
     {
         return new string[] {
             Region, Window, FullScreen,
-            Pen, Ellipse, Rectangle, Arrow, Highlighter, Pixelate, Number,
-            Red, Yellow, Green, Blue, White, Black,
-            Undo, Redo, Copy, Save, Close };
+            Arrow, Rectangle, Ellipse, Pen, Highlighter, TextTool, Number, Pixelate, Blur,
+            ColorName, Undo, Redo,
+            ReadTip, MakeGif, Pin, Save, AddClip, Share, Copy,
+            CloseAfter, Close,
+            Red, Yellow, Green, Blue, White, Black };
     }
 }
 
@@ -378,28 +630,152 @@ static class Ui
         using (GraphicsPath p = Round(r, rad)) g.FillPath(b, p);
     }
 
+    public static Color White(int alpha) { return Color.FromArgb(alpha, 255, 255, 255); }
+    public static Color Black(int alpha) { return Color.FromArgb(alpha, 0, 0, 0); }
+
+    // Weiche Kanten und Schrift
+    public static void Soft(Graphics g)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+    }
+
+    public static void FillRound(Graphics g, Color c, RectangleF r, float rad)
+    {
+        using (SolidBrush b = new SolidBrush(c)) FillRound(g, b, r, rad);
+    }
+
+    // Linie von w Pixeln innen am Rand eines runden Kastens
+    public static void EdgeRound(Graphics g, Color c, float w, RectangleF r, float rad)
+    {
+        using (GraphicsPath p = Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), rad))
+        using (Pen pen = new Pen(c, w)) g.DrawPath(pen, p);
+    }
+
+    public static void Box(Graphics g, Color c, RectangleF r)
+    {
+        using (SolidBrush b = new SolidBrush(c)) g.FillRectangle(b, r);
+    }
+
+    public static void Frame(Graphics g, Color c, float w, float x, float y, float width, float height)
+    {
+        using (Pen p = new Pen(c, w)) g.DrawRectangle(p, x, y, width, height);
+    }
+
+    public static void Dot(Graphics g, Color c, float x, float y, float d)
+    {
+        using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x, y, d, d);
+    }
+
+    public static void Ring(Graphics g, Color c, float w, float x, float y, float d)
+    {
+        using (Pen p = new Pen(c, w)) g.DrawEllipse(p, x, y, d, d);
+    }
+
+    // Stift mit runden Enden und Ecken
+    public static Pen RoundPen(Color c, float w)
+    {
+        Pen p = new Pen(c, w);
+        p.StartCap = LineCap.Round;
+        p.EndCap = LineCap.Round;
+        p.LineJoin = LineJoin.Round;
+        return p;
+    }
+
+    // Bildausschnitt von in das Rechteck to skalieren; der gespiegelte Rand verhindert durchscheinende Kanten
+    public static void Scale(Graphics g, Image img, Rectangle to, Rectangle from, InterpolationMode how)
+    {
+        using (ImageAttributes ia = new ImageAttributes())
+        {
+            ia.SetWrapMode(WrapMode.TileFlipXY);
+            g.InterpolationMode = how;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.DrawImage(img, to, from.X, from.Y, from.Width, from.Height, GraphicsUnit.Pixel, ia);
+        }
+    }
+
+    // Rohe Bildpunkte (32 Bit) lesen und schreiben
+    public static void GetPixels(Bitmap b, byte[] to)
+    {
+        BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        Marshal.Copy(d.Scan0, to, 0, b.Width * b.Height * 4);
+        b.UnlockBits(d);
+    }
+
+    public static void SetPixels(Bitmap b, byte[] from)
+    {
+        BitmapData d = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+        Marshal.Copy(from, 0, d.Scan0, b.Width * b.Height * 4);
+        b.UnlockBits(d);
+    }
+
+    public static void Tick(Graphics g, Color c, float w, RectangleF r)
+    {
+        using (Pen p = RoundPen(c, w))
+            g.DrawLines(p, new PointF[] { new PointF(r.X + r.Width * 0.24f, r.Y + r.Height * 0.52f), new PointF(r.X + r.Width * 0.43f, r.Y + r.Height * 0.7f), new PointF(r.X + r.Width * 0.77f, r.Y + r.Height * 0.32f) });
+    }
+
+    // Haken in einem Kasten, leer nur der Rand
+    public static void CheckBox(Graphics g, bool on, Color c, float w, RectangleF r)
+    {
+        if (on)
+        {
+            FillRound(g, Accent, r, r.Width * 0.22f);
+            Tick(g, c, w, r);
+        }
+        else using (GraphicsPath p = Round(r, r.Width * 0.22f))
+        using (Pen pen = new Pen(c, w)) g.DrawPath(pen, p);
+    }
+
+    // Symbol aus Linien, siehe Overlay.IconLines
+    public static void Icon(Graphics g, string lines, Pen p, Brush br, float x, float y, float s)
+    {
+        foreach (string part in lines.Split('|'))
+        {
+            string[] t = part.Split(' ');
+            PointF[] q = new PointF[t.Length / 2];
+            for (int k = 0; k < q.Length; k++)
+                q[k] = new PointF(x + s * IconNum(t[2 * k + 1]), y + s * IconNum(t[2 * k + 2]));
+            if (t[0] == "L") g.DrawLines(p, q);
+            else if (t[0] == "S") g.DrawCurve(p, q);
+            else if (t[0] != "")
+            {
+                RectangleF b = RectangleF.FromLTRB(q[0].X, q[0].Y, q[1].X, q[1].Y);
+                if (t[0] == "R") g.DrawRectangle(p, b.X, b.Y, b.Width, b.Height);
+                else if (t[0] == "F") g.FillRectangle(br, b);
+                else if (t[0] == "E") g.DrawEllipse(p, b);
+                else using (GraphicsPath gp = Round(b, s * 0.15f)) g.DrawPath(p, gp);
+            }
+        }
+    }
+
+    public static void Icon(Graphics g, string lines, Color c, float w, float x, float y, float s)
+    {
+        using (Pen p = RoundPen(c, w))
+        using (SolidBrush b = new SolidBrush(c)) Icon(g, lines, p, b, x, y, s);
+    }
+
+    public static void IconGif(Graphics g, Color c, float x, float y, float s)
+    {
+        using (Font ft = new Font("Segoe UI", s * 0.56f, FontStyle.Bold, GraphicsUnit.Pixel)) StrC(g, "GIF", ft, c, new RectangleF(x - s * 0.2f, y + s * 0.08f, s * 1.4f, s * 0.84f));
+    }
+
+    static float IconNum(string t) { return float.Parse(t, CultureInfo.InvariantCulture) / 100; }
+
     // Dunkles Paneel mit weichem Schatten (ragt hoechstens 4 Pixel ueber r hinaus)
     public static void PanelBg(Graphics g, RectangleF r, float rad)
     {
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(16, 0, 0, 0)))
-            FillRound(g, b, new RectangleF(r.X - 3, r.Y - 1, r.Width + 6, r.Height + 5), rad + 3);
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(36, 0, 0, 0)))
-            FillRound(g, b, new RectangleF(r.X - 1, r.Y, r.Width + 2, r.Height + 3), rad + 1);
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(238, Panel)))
-            FillRound(g, b, r, rad);
-        using (GraphicsPath p = Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), rad))
-        using (Pen pen = new Pen(Color.FromArgb(30, 255, 255, 255), 1))
-            g.DrawPath(pen, p);
+        Ui.FillRound(g, Ui.Black(16), new RectangleF(r.X - 3, r.Y - 1, r.Width + 6, r.Height + 5), rad + 3);
+        Ui.FillRound(g, Ui.Black(36), new RectangleF(r.X - 1, r.Y, r.Width + 2, r.Height + 3), rad + 1);
+        Ui.FillRound(g, Color.FromArgb(238, Panel), r, rad);
+        Ui.EdgeRound(g, Ui.White(30), 1, r, rad);
     }
 
     // Kleines Etikett (Groesse der Auswahl, Fenstertitel)
     public static void Pill(Graphics g, RectangleF r, float rad)
     {
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(235, Panel)))
-            FillRound(g, b, r, rad);
-        using (GraphicsPath p = Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), rad))
-        using (Pen pen = new Pen(Color.FromArgb(44, 255, 255, 255), 1))
-            g.DrawPath(pen, p);
+        Ui.FillRound(g, Color.FromArgb(235, Panel), r, rad);
+        Ui.EdgeRound(g, Ui.White(44), 1, r, rad);
     }
 
     public static float TextW(Graphics g, string s, Font f)
@@ -427,13 +803,9 @@ static class Ui
     public static void Cap(Graphics g, Font f, string s, RectangleF r)
     {
         float rad = r.Height * 0.24f;
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(120, 0, 0, 0)))
-            FillRound(g, b, new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
-        using (SolidBrush b = new SolidBrush(Key))
-            FillRound(g, b, r, rad);
-        using (GraphicsPath p = Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), rad))
-        using (Pen pen = new Pen(Color.FromArgb(45, 255, 255, 255), 1))
-            g.DrawPath(pen, p);
+        Ui.FillRound(g, Ui.Black(120), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
+        Ui.FillRound(g, Key, r, rad);
+        Ui.EdgeRound(g, Ui.White(45), 1, r, rad);
         StrC(g, s, f, Text, r);
     }
 
@@ -489,12 +861,8 @@ sealed class DarkRenderer : ToolStripProfessionalRenderer
         Rectangle r = e.ImageRectangle;
         SmoothingMode old = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        float s = Math.Min(r.Width, r.Height), cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
-        using (Pen p = new Pen(Ui.Accent, Math.Max(1.6f, s / 8f)))
-        {
-            p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
-            g.DrawLines(p, new PointF[] { new PointF(cx - s * 0.3f, cy), new PointF(cx - s * 0.08f, cy + s * 0.22f), new PointF(cx + s * 0.32f, cy - s * 0.24f) });
-        }
+        float s = Math.Min(r.Width, r.Height);
+        Ui.Tick(g, Ui.Accent, Math.Max(1.6f, s / 8f), new RectangleF(r.X + (r.Width - s) / 2f, r.Y + (r.Height - s) / 2f, s, s));
         g.SmoothingMode = old;
     }
 }
@@ -506,16 +874,96 @@ sealed class Recording : IDisposable
     public int FrameBytes;
     public List<double> Times = new List<double>();
     FileStream fs;
+    int users = 1;                              // Maske und GIF koennen sich eine Aufnahme teilen
+    static int serial;
+
+    // Eigener Dateiname je Aufnahme: ein GIF kann noch aus der letzten lesen, waehrend schon die naechste laeuft
+    void OpenFile()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "snipshot_" + Process.GetCurrentProcess().Id + "_" + Interlocked.Increment(ref serial) + ".raw");
+        fs = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+    }
+
+    // Zeichnet den echten Mauszeiger an seine Stelle im Bild (nur mit dem Schalter im Tray-Menue)
+    static void DrawPointer(Graphics g, Rectangle b)
+    {
+        Native.CURSORINFO ci = new Native.CURSORINFO();
+        ci.Size = Marshal.SizeOf(typeof(Native.CURSORINFO));
+        if (!Native.GetCursorInfo(ref ci) || (ci.Flags & 1) == 0 || ci.Cursor == IntPtr.Zero) return;
+        Native.ICONINFO ii;
+        if (!Native.GetIconInfo(ci.Cursor, out ii)) return;
+        if (ii.Mask != IntPtr.Zero) Native.DeleteObject(ii.Mask);
+        if (ii.Color != IntPtr.Zero) Native.DeleteObject(ii.Color);
+        IntPtr dc = g.GetHdc();
+        try { Native.DrawIconEx(dc, ci.Pos.X - ii.HotX - b.X, ci.Pos.Y - ii.HotY - b.Y, ci.Cursor, 0, 0, 0, IntPtr.Zero, 3); }
+        finally { g.ReleaseHdc(dc); }
+    }
+
+    // Ein vorhandenes Bild als Aufnahme mit einem einzigen Bild: mittig auf dunklem Grund, zu Grosses verkleinert.
+    // at: Lage des Bildes in Maskenkoordinaten
+    public static Recording FromImage(Rectangle b, Image img, out Rectangle at)
+    {
+        double sc = Math.Min(1.0, Math.Min((double)b.Width / img.Width, (double)b.Height / img.Height));
+        int w = Math.Max(1, (int)Math.Round(img.Width * sc)), h = Math.Max(1, (int)Math.Round(img.Height * sc));
+        at = new Rectangle((b.Width - w) / 2, (b.Height - h) / 2, w, h);
+        Recording rec = new Recording();
+        rec.Bounds = b;
+        rec.FrameBytes = b.Width * b.Height * 4;
+        using (Bitmap bmp = new Bitmap(b.Width, b.Height, PixelFormat.Format32bppRgb))
+        {
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(18, 18, 20));
+                g.FillRectangle(Brushes.White, at);          // hinter durchsichtigen Bildern
+                Ui.Scale(g, img, at, new Rectangle(0, 0, img.Width, img.Height), sc < 1 ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor);
+            }
+            byte[] cur = new byte[rec.FrameBytes];
+            Ui.GetPixels(bmp, cur);
+            rec.OpenFile();
+            rec.fs.Write(cur, 0, rec.FrameBytes);
+            rec.fs.Flush();
+        }
+        rec.Times.Add(0);
+        return rec;
+    }
+
+    // Mehrere Bilder als Aufnahme, eins je Sekunde: alle mittig auf der Flaeche des groessten
+    public static Recording FromFiles(List<string> paths)
+    {
+        Size max = Size.Empty;
+        foreach (string p in paths)
+            using (Image img = Image.FromFile(p)) max = new Size(Math.Max(max.Width, img.Width), Math.Max(max.Height, img.Height));
+        double sc = Math.Min(1.0, 2560.0 / Math.Max(max.Width, max.Height));
+        Rectangle b = new Rectangle(0, 0, Math.Max(1, (int)(max.Width * sc)), Math.Max(1, (int)(max.Height * sc))), at;
+        Recording all = null;
+        foreach (string p in paths)
+            using (Image img = Image.FromFile(p))
+            using (Recording one = FromImage(b, img, out at))
+            {
+                byte[] buf = new byte[one.FrameBytes];
+                one.Read(0, buf);
+                if (all == null)
+                {
+                    all = new Recording();
+                    all.Bounds = b;
+                    all.FrameBytes = one.FrameBytes;
+                    all.OpenFile();
+                }
+                all.fs.Write(buf, 0, buf.Length);
+                all.Times.Add(all.Count);
+            }
+        all.fs.Flush();
+        return all;
+    }
 
     public int Count { get { return Times.Count; } }
 
-    public static Recording Capture(Rectangle b, double seconds, int fps, Func<bool> stop)
+    public static Recording Capture(Rectangle b, double seconds, int fps, bool pointer, Func<bool> stop)
     {
         Recording rec = new Recording();
         rec.Bounds = b;
         rec.FrameBytes = b.Width * b.Height * 4;
-        string path = Path.Combine(Path.GetTempPath(), "snipshot_" + Process.GetCurrentProcess().Id + ".raw");
-        rec.fs = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
+        rec.OpenFile();
 
         int maxFrames = Math.Max(1, (int)Math.Round(seconds * fps) + 1);
         long cap = 1500L * 1024 * 1024 / rec.FrameBytes;   // hoechstens ~1,5 GB Temp-Datei
@@ -539,10 +987,9 @@ sealed class Recording : IDisposable
                     Thread.Sleep(2);
                 }
                 g.CopyFromScreen(b.X, b.Y, 0, 0, b.Size, CopyPixelOperation.SourceCopy);
+                if (pointer) DrawPointer(g, b);
                 double t = sw.Elapsed.TotalSeconds;
-                BitmapData d = bmp.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-                Marshal.Copy(d.Scan0, cur, 0, rec.FrameBytes);
-                bmp.UnlockBits(d);
+                Ui.GetPixels(bmp, cur);
                 // Unveraenderte Bilder ueberspringen
                 if (!havePrev || Native.memcmp(cur, prev, (UIntPtr)(uint)rec.FrameBytes) != 0)
                 {
@@ -564,31 +1011,42 @@ sealed class Recording : IDisposable
         using (Bitmap bmp = new Bitmap(Bounds.Width, Bounds.Height, PixelFormat.Format32bppRgb))
         {
             using (Graphics g = Graphics.FromImage(bmp))
+            {
                 g.CopyFromScreen(Bounds.X, Bounds.Y, 0, 0, Bounds.Size, CopyPixelOperation.SourceCopy);
-            BitmapData d = bmp.LockBits(new Rectangle(0, 0, Bounds.Width, Bounds.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-            Marshal.Copy(d.Scan0, cur, 0, FrameBytes);
-            bmp.UnlockBits(d);
+                if (Cfg.Cursor) DrawPointer(g, Bounds);
+            }
+            Ui.GetPixels(bmp, cur);
         }
-        fs.Position = (long)Count * FrameBytes;
-        fs.Write(cur, 0, FrameBytes);
-        fs.Flush();
+        lock (this)
+        {
+            fs.Position = (long)Count * FrameBytes;
+            fs.Write(cur, 0, FrameBytes);
+            fs.Flush();
+        }
         Times.Add(Times[Count - 1] + 0.2);
     }
 
     public void Read(int i, byte[] buf)
     {
-        fs.Position = (long)i * FrameBytes;
-        int off = 0;
-        while (off < FrameBytes)
+        lock (this)
         {
-            int n = fs.Read(buf, off, FrameBytes - off);
-            if (n <= 0) break;
-            off += n;
+            fs.Position = (long)i * FrameBytes;
+            int off = 0;
+            while (off < FrameBytes)
+            {
+                int n = fs.Read(buf, off, FrameBytes - off);
+                if (n <= 0) break;
+                off += n;
+            }
         }
     }
 
+    // Ein weiterer Nutzer: die Datei verschwindet erst, wenn alle Dispose gerufen haben
+    public void Share() { Interlocked.Increment(ref users); }
+
     public void Dispose()
     {
+        if (Interlocked.Decrement(ref users) > 0) return;
         if (fs != null) { fs.Dispose(); fs = null; }
     }
 }
@@ -737,12 +1195,15 @@ sealed class Toast : Form
     IntPtr memDc, hBmp, oldBmp;
     int lastAlpha = -1;
 
-    public static void Popup(Rectangle screen, string text)
+    public static void Popup(Rectangle screen, string text) { Popup(screen, text, true); }
+
+    // done: gruener Haken, sonst blauer Punkt (Arbeit laeuft noch)
+    public static void Popup(Rectangle screen, string text, bool done)
     {
-        try { new Toast(screen, text).Show(); } catch { }
+        try { new Toast(screen, text, done).Show(); } catch { }
     }
 
-    Toast(Rectangle screen, string text)
+    Toast(Rectangle screen, string text, bool done)
     {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -762,14 +1223,13 @@ sealed class Toast : Form
             using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.Transparent);
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                Ui.Soft(g);
                 Ui.PanelBg(g, new RectangleF(pad, pad, w, h), h / 2f);
                 float cx = pad + f * 1.45f, cy = pad + h / 2f, r = f * 0.65f;
-                using (SolidBrush b = new SolidBrush(Ui.Green)) g.FillEllipse(b, cx - r, cy - r, 2 * r, 2 * r);
-                using (Pen p = new Pen(Color.FromArgb(16, 40, 26), Math.Max(2f, f / 7f)))
+                if (!done) r *= 0.6f;
+                Ui.Dot(g, done ? Ui.Green : Ui.Accent, cx - r, cy - r, 2 * r);
+                if (done) using (Pen p = Ui.RoundPen(Color.FromArgb(16, 40, 26), Math.Max(2f, f / 7f)))
                 {
-                    p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
                     g.DrawLines(p, new PointF[] { new PointF(cx - r * 0.45f, cy), new PointF(cx - r * 0.1f, cy + r * 0.35f), new PointF(cx + r * 0.48f, cy - r * 0.32f) });
                 }
                 Ui.Str(g, text, font, Ui.Text, pad + f * 2.6f, pad, h);
@@ -868,33 +1328,911 @@ sealed class Toast : Form
     }
 }
 
+// Eine Zeichnung. Kind: 1 Stift, 2 Ellipse, 3 Rechteck, 4 Pfeil, 5 Textmarker, 6 Verpixeln, 7 Nummer, 8 Text, 9 Weichzeichnen
+sealed class Shape
+{
+    public int Kind, Num;
+    public Color Color;
+    public List<Point> Pts = new List<Point>();
+    public Point[] Arr;          // fertige Punkte (spart ToArray bei jedem Zeichnen)
+    public Rectangle B;          // Grenzen samt Strichbreite
+    public Bitmap Cache;         // Mosaik
+    public Rectangle CacheRect;
+    public bool CacheFast;       // nur die schnelle Vorschau waehrend des Ziehens
+    public string Text = "";
+    public float Size;           // Schriftgroesse
+
+    public void DropCache()
+    {
+        if (Cache != null) { Cache.Dispose(); Cache = null; }
+    }
+
+    // Kopie ohne Zwischenspeicher (das GIF entsteht in einem anderen Thread)
+    public Shape Copy()
+    {
+        Shape s = (Shape)MemberwiseClone();
+        s.Cache = null;
+        s.Arr = null;
+        s.Pts = new List<Point>(Pts);
+        return s;
+    }
+}
+
+// Malt Zeichnungen auf ein Bild: fuer die Maske, den kopierten Ausschnitt und die Einzelbilder eines GIF.
+sealed class Ink : IDisposable
+{
+    public readonly Bitmap Frame;               // gehoert Ink
+    readonly int W, H, f;
+    readonly Font fontNum;
+    readonly Bitmap mbmp;
+    readonly Graphics mg;                       // nur zum Messen von Text
+
+    public Ink(int w, int h, int f)
+    {
+        W = w;
+        H = h;
+        this.f = f;
+        Frame = new Bitmap(w, h, PixelFormat.Format32bppRgb);
+        fontNum = new Font("Segoe UI", f * 1.05f, FontStyle.Bold, GraphicsUnit.Pixel);
+        mbmp = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
+        mg = Graphics.FromImage(mbmp);
+        mg.TextRenderingHint = TextRenderingHint.AntiAlias;
+    }
+
+    public void Load(Recording rec, int i, byte[] buf)
+    {
+        rec.Read(i, buf);
+        Ui.SetPixels(Frame, buf);
+    }
+
+    public float PenWidth { get { return Math.Max(3f, f / 4f); } }
+    public float HlWidth { get { return f * 1.25f; } }
+
+    public static Rectangle Norm(Point a, Point b)
+    {
+        return Rectangle.FromLTRB(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
+    }
+
+    static Point[] Points(Shape s)
+    {
+        if (s.Arr == null || s.Arr.Length != s.Pts.Count) s.Arr = s.Pts.ToArray();
+        return s.Arr;
+    }
+
+    public Rectangle ShapeBounds(Shape s)
+    {
+        if (s.Kind == 8)
+        {
+            SizeF z = TextSize(s);
+            int tp = (int)Math.Ceiling(s.Size * 0.3f) + 2;
+            return new Rectangle(s.Pts[0].X - tp, s.Pts[0].Y - tp, (int)Math.Ceiling(z.Width) + 2 * tp, (int)Math.Ceiling(z.Height) + 2 * tp);
+        }
+        int x1 = int.MaxValue, y1 = int.MaxValue, x2 = int.MinValue, y2 = int.MinValue;
+        foreach (Point p in s.Pts)
+        {
+            if (p.X < x1) x1 = p.X;
+            if (p.Y < y1) y1 = p.Y;
+            if (p.X > x2) x2 = p.X;
+            if (p.Y > y2) y2 = p.Y;
+        }
+        int pad;
+        if (s.Kind == 7) pad = (int)(f * 0.95f) + 4;
+        else if (s.Kind == 6 || s.Kind == 9) pad = 2;
+        else if (s.Kind == 5) pad = (int)HlWidth + 3;
+        else if (s.Kind == 4) pad = (int)(PenWidth * 5) + 4;
+        else pad = (int)PenWidth + 3;
+        return Rectangle.FromLTRB(x1 - pad, y1 - pad, x2 + pad + 1, y2 + pad + 1);
+    }
+
+    int MosaicBlock { get { return Math.Max(10, f * 4 / 5); } }
+
+    // Tatsaechlich verpixelte Flaeche (leer, solange das Rechteck zu klein ist)
+    public Rectangle MosaicArea(Shape s)
+    {
+        Rectangle r = Norm(s.Pts[0], s.Pts[s.Pts.Count - 1]);
+        r.Intersect(new Rectangle(0, 0, W, H));
+        return r.Width < 2 || r.Height < 2 ? Rectangle.Empty : r;
+    }
+
+    // q liegt auf dem Kachelraster (Vielfache von block); eine Kachel = ein Pixel im Ergebnis.
+    // fast: billige Vorschau waehrend des Ziehens, sonst sauber gemittelt.
+    Bitmap MakeMosaic(Rectangle q, int block, bool fast)
+    {
+        int cw = Math.Max(1, q.Width / block), ch = Math.Max(1, q.Height / block);
+        Bitmap m = new Bitmap(cw, ch, PixelFormat.Format32bppRgb);
+        using (Graphics g = Graphics.FromImage(m))
+        Ui.Scale(g, Frame, new Rectangle(0, 0, cw, ch), new Rectangle(q.X, q.Y, q.Width, q.Height), fast ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBilinear);
+        return m;
+    }
+
+    // Weichzeichnen: die gemittelten Kacheln untereinander verwischen (1-2-1 in beiden Richtungen);
+    // vergroessert wird danach weich statt in Kaestchen. Das Bild darunter laesst sich daraus nicht zurueckrechnen.
+    static void Soften(Bitmap m)
+    {
+        int w = m.Width, h = m.Height;
+        byte[] a = new byte[w * h * 4], b = new byte[w * h * 4];
+        Ui.GetPixels(m, a);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4, l = x > 0 ? i - 4 : i, r = x < w - 1 ? i + 4 : i;
+                for (int c = 0; c < 3; c++) b[i + c] = (byte)((a[l + c] + 2 * a[i + c] + a[r + c] + 2) / 4);
+            }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4, o = y > 0 ? i - w * 4 : i, u = y < h - 1 ? i + w * 4 : i;
+                for (int c = 0; c < 3; c++) a[i + c] = (byte)((b[o + c] + 2 * b[i + c] + b[u + c] + 2) / 4);
+            }
+        Ui.SetPixels(m, a);
+    }
+
+    // Verpixeln und Weichzeichnen
+    void DrawMosaic(Graphics g, Shape s, bool fast)
+    {
+        Rectangle r = MosaicArea(s);
+        if (r.IsEmpty) return;
+        // Die Kacheln haengen an einem festen Raster des Bildes, nicht an der Ecke des Rechtecks:
+        // beim Ziehen bleiben sie stehen, und der Zwischenspeicher gilt, bis eine neue Kachelreihe dazukommt.
+        int block = s.Kind == 9 ? MosaicBlock * 2 : MosaicBlock;      // weich vergroessert bliebe grosse Schrift sonst lesbar
+        Rectangle q = Rectangle.FromLTRB(r.X / block * block, r.Y / block * block,
+            (r.Right + block - 1) / block * block, (r.Bottom + block - 1) / block * block);
+        if (s.Cache == null || s.CacheRect != q || s.CacheFast != fast)
+        {
+            s.DropCache();
+            s.Cache = MakeMosaic(q, block, fast);
+            if (s.Kind == 9) Soften(s.Cache);
+            s.CacheRect = q;
+            s.CacheFast = fast;
+        }
+        GraphicsState st = g.Save();
+        g.SetClip(r, CombineMode.Intersect);
+        g.SmoothingMode = SmoothingMode.None;
+        // Der gespiegelte Rand in Scale ist hier wichtig: sonst schiene beim weichen Vergroessern das Original durch
+        Ui.Scale(g, s.Cache, q, new Rectangle(0, 0, s.Cache.Width, s.Cache.Height), s.Kind == 9 ? InterpolationMode.Bilinear : InterpolationMode.NearestNeighbor);
+        g.Restore(st);
+    }
+
+    void DrawNumber(Graphics g, Shape s)
+    {
+        if (s.Pts.Count < 1) return;
+        Point c = s.Pts[0];
+        float rad = f * 0.95f;
+        RectangleF r = new RectangleF(c.X - rad, c.Y - rad, 2 * rad, 2 * rad);
+        Color tc = Light(s.Color) ? Color.Black : Color.White;
+        Ui.Dot(g, s.Color, r.X, r.Y, 2 * rad);
+        Ui.Ring(g, Color.FromArgb(200, tc), Math.Max(1.5f, f / 9f), r.X, r.Y, 2 * rad);
+        Ui.StrC(g, s.Num.ToString(), fontNum, tc, r);
+    }
+
+    // ---- Text ----
+    static Font TextFont(float size) { return new Font("Segoe UI Semibold", size, FontStyle.Regular, GraphicsUnit.Pixel); }
+    public static float LineH(float size) { return size * 1.3f; }
+
+    SizeF TextSize(Shape s)
+    {
+        float w = 0;
+        string[] lines = s.Text.Split('\n');
+        using (Font ft = TextFont(s.Size))
+            foreach (string l in lines) w = Math.Max(w, Ui.TextW(mg, l, ft));
+        return new SizeF(w, lines.Length * LineH(s.Size));
+    }
+
+    // Schrift mit duennem Rand in Gegenfarbe, damit sie auf jedem Untergrund lesbar bleibt
+    void DrawText(Graphics g, Shape s)
+    {
+        if (s.Text.Length == 0) return;
+        float lh = LineH(s.Size), y = s.Pts[0].Y;
+        using (Font ft = TextFont(s.Size))
+        using (GraphicsPath p = new GraphicsPath())
+        {
+            foreach (string l in s.Text.Split('\n'))
+            {
+                if (l.Length > 0) p.AddString(l, ft.FontFamily, (int)ft.Style, s.Size, new RectangleF(s.Pts[0].X, y, 20000, lh), Ui.Tight);
+                y += lh;
+            }
+            using (Pen edge = new Pen(Color.FromArgb(170, Light(s.Color) ? Color.Black : Color.White), Math.Max(2f, s.Size / 8f)))
+            {
+                edge.LineJoin = LineJoin.Round;
+                g.DrawPath(edge, p);
+            }
+            using (SolidBrush b = new SolidBrush(s.Color)) g.FillPath(b, p);
+        }
+    }
+
+    // Schreibmarke: Lage im Text s vor dem Zeichen at
+    public RectangleF CaretRect(Shape s, int at)
+    {
+        string before = s.Text.Substring(0, at);
+        int nl = before.LastIndexOf('\n'), line = 0;
+        foreach (char c in before) if (c == '\n') line++;
+        float lh = LineH(s.Size), x;
+        using (Font ft = TextFont(s.Size)) x = Ui.TextW(mg, before.Substring(nl + 1), ft);
+        return new RectangleF(s.Pts[0].X + x, s.Pts[0].Y + line * lh + lh * 0.1f, Math.Max(2f, s.Size / 12f), lh * 0.8f);
+    }
+
+    static bool Light(Color c) { return c.R * 3 + c.G * 6 + c.B > 1500; }
+
+    // fast: nur die schnelle Vorschau waehrend des Ziehens
+    void DrawShape(Graphics g, Shape s, bool fast)
+    {
+        if (s.Kind == 8) { DrawText(g, s); return; }
+        if (s.Kind == 7) { DrawNumber(g, s); return; }
+        if (s.Pts.Count < 2) return;
+        Point a = s.Pts[0], b = s.Pts[s.Pts.Count - 1];
+        Rectangle r = Norm(a, b);
+        if (s.Kind == 6 || s.Kind == 9) { DrawMosaic(g, s, fast); return; }
+        if (s.Kind == 5)
+        {
+            using (Pen hp = new Pen(Color.FromArgb(105, s.Color), HlWidth))
+            {
+                hp.LineJoin = LineJoin.Round;
+                g.DrawLines(hp, Points(s));
+            }
+            return;
+        }
+        using (Pen pen = new Pen(s.Color, PenWidth))
+        {
+            pen.LineJoin = LineJoin.Round;
+            pen.StartCap = LineCap.Round;
+            pen.EndCap = LineCap.Round;
+            if (s.Kind == 1) g.DrawLines(pen, Points(s));
+            else if (s.Kind == 2) g.DrawEllipse(pen, r);
+            else if (s.Kind == 3) g.DrawRectangle(pen, r);
+            else if (s.Kind == 4)
+            {
+                using (AdjustableArrowCap cap = new AdjustableArrowCap(4, 4))
+                {
+                    pen.CustomEndCap = cap;
+                    g.DrawLine(pen, a, b);
+                }
+            }
+        }
+    }
+
+    // clip: nur Formen zeichnen, die diese Flaeche beruehren; live: Form, die gerade gezogen wird
+    public void DrawShapes(Graphics g, Rectangle clip, List<Shape> shapes, Shape live)
+    {
+        if (shapes.Count == 0 && live == null) return;
+        SmoothingMode sm = g.SmoothingMode;
+        TextRenderingHint th = g.TextRenderingHint;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+        foreach (Shape s in shapes) if (s.B.IntersectsWith(clip)) DrawShape(g, s, false);
+        if (live != null) DrawShape(g, live, true);
+        g.SmoothingMode = sm;
+        g.TextRenderingHint = th;
+    }
+
+    // Ausschnitt samt Zeichnungen
+    public Bitmap Crop(Rectangle r, List<Shape> shapes, Shape live)
+    {
+        r.Intersect(new Rectangle(0, 0, W, H));
+        if (r.Width < 1 || r.Height < 1) r = new Rectangle(0, 0, W, H);
+        Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);
+        using (Graphics g = Graphics.FromImage(b))
+        {
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.DrawImage(Frame, new Rectangle(0, 0, r.Width, r.Height), r, GraphicsUnit.Pixel);
+            g.PixelOffsetMode = PixelOffsetMode.Default;
+            g.InterpolationMode = InterpolationMode.Default;
+            g.TranslateTransform(-r.X, -r.Y);
+            DrawShapes(g, r, shapes, live);
+        }
+        return b;
+    }
+
+    public void Dispose()
+    {
+        Frame.Dispose();
+        fontNum.Dispose();
+        mg.Dispose();
+        mbmp.Dispose();
+    }
+}
+
+// GIF aus den aufgenommenen Bildern. Laeuft nur auf Knopfdruck, in einem eigenen Thread mit niedriger Prioritaet.
+// Damit es in Chats hochladbar bleibt: laengere Seite hoechstens 960 Pixel, hoechstens 100 Bilder, und wenn das
+// Ergebnis trotzdem ueber 9 MB liegt, noch einmal kleiner. Jedes Bild speichert nur, was sich geaendert hat.
+static class Gif
+{
+    const int MaxSide = 960, MaxFrames = 100, Tries = 5;
+    const long MaxBytes = 9L * 1024 * 1024;
+    public static Control Sync;                 // fuer die Rueckmeldung auf dem UI-Thread
+
+    public static Recording Busy;               // Aufnahme, aus der gerade ein GIF entsteht
+
+    // Die Maske darf waehrenddessen offen bleiben oder zugehen. shapes muessen Kopien sein.
+    public static void Start(Recording rec, int from, int to, Rectangle crop, List<Shape> shapes, int f, Rectangle screen)
+    {
+        string path = History.NewPath(".gif");
+        Thread t = new Thread((ThreadStart)delegate
+        {
+            string err = null;
+            double mb = 0;
+            try
+            {
+                byte[] data = Make(rec, from, to, crop, shapes, f);
+                File.WriteAllBytes(path, data);
+                mb = data.Length / 1048576.0;
+                History.Prune();
+            }
+            catch (Exception ex) { err = ex.Message; }
+            finally
+            {
+                foreach (Shape s in shapes) s.DropCache();
+                rec.Dispose();
+            }
+            try { Sync.BeginInvoke((MethodInvoker)delegate { Done(rec, path, mb, err, screen); }); } catch { }
+        });
+        t.IsBackground = true;
+        t.Priority = ThreadPriority.BelowNormal;
+        rec.Share();
+        try { t.Start(); }
+        catch { rec.Dispose(); throw; }
+        Busy = rec;
+    }
+
+    static void Done(Recording rec, string path, double mb, string err, Rectangle screen)
+    {
+        if (Busy == rec) Busy = null;
+        if (History.Changed != null) History.Changed();
+        if (err == null)
+        {
+            try { ToClipboard(path); }
+            catch (Exception ex) { err = ex.Message; }
+        }
+        if (err == null) Overlay.Say(screen, L.GifCopied(Math.Max(0.1, mb)));
+        else Overlay.Warn(L.GifFailed(err));
+        App.Trim();
+    }
+
+    // Als Datei: so fuegen Chats das GIF samt Bewegung ein
+    public static void ToClipboard(string path)
+    {
+        List<string> files = new List<string>();
+        files.Add(path);
+        Clip.SetFiles(files);
+    }
+
+    static byte[] Make(Recording rec, int from, int to, Rectangle crop, List<Shape> shapes, int f)
+    {
+        double side = Math.Min(MaxSide, Math.Max(crop.Width, crop.Height));
+        int cap = MaxFrames;
+        using (Ink ink = new Ink(rec.Bounds.Width, rec.Bounds.Height, f))
+        {
+            byte[] buf = new byte[rec.FrameBytes];
+            for (int i = 1; ; i++)
+            {
+                byte[] data = Encode(rec, from, to, crop, shapes, ink, buf, side, cap, i < Tries ? MaxBytes : long.MaxValue);
+                if (data != null) return data;
+                side *= 0.7;
+                cap = cap * 3 / 4;
+            }
+        }
+    }
+
+    // Liefert null, sobald die Datei groesser als limit wird
+    static byte[] Encode(Recording rec, int from, int to, Rectangle crop, List<Shape> shapes, Ink ink, byte[] buf, double side, int cap, long limit)
+    {
+        double sc = Math.Min(1.0, side / Math.Max(crop.Width, crop.Height));
+        int w = Math.Max(1, (int)Math.Round(crop.Width * sc)), h = Math.Max(1, (int)Math.Round(crop.Height * sc));
+        int total = to - from + 1, n = Math.Min(total, cap);
+        int[] cur = new int[w * h], prev = new int[w * h];
+        List<long> delayPos = new List<long>();
+        List<double> start = new List<double>();
+        Quant q = new Quant();
+        MemoryStream ms = new MemoryStream();
+
+        ms.Write(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 }, 0, 6);       // GIF89a
+        Word(ms, w); Word(ms, h);
+        ms.WriteByte(0x70); ms.WriteByte(0); ms.WriteByte(0);                    // keine gemeinsame Farbtabelle
+        ms.Write(new byte[] { 0x21, 0xFF, 11, 0x4E, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2E, 0x30, 3, 1, 0, 0, 0 }, 0, 19);   // NETSCAPE2.0: endlos
+
+        using (Bitmap small = new Bitmap(w, h, PixelFormat.Format32bppRgb))
+        using (Graphics g = Graphics.FromImage(small))
+        {
+            g.CompositingMode = CompositingMode.SourceCopy;
+            for (int k = 0; k < n; k++)
+            {
+                int i = from + (n > 1 ? (int)((long)k * (total - 1) / (n - 1)) : 0);
+                ink.Load(rec, i, buf);
+                foreach (Shape s in shapes) s.DropCache();       // Mosaik haengt vom Bild ab
+                using (Bitmap full = ink.Crop(crop, shapes, null))
+                    Ui.Scale(g, full, new Rectangle(0, 0, w, h), new Rectangle(0, 0, full.Width, full.Height), sc < 1 ? InterpolationMode.HighQualityBicubic : InterpolationMode.NearestNeighbor);
+                BitmapData d = small.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+                Marshal.Copy(d.Scan0, cur, 0, cur.Length);
+                small.UnlockBits(d);
+                for (int p = 0; p < cur.Length; p++) cur[p] &= 0xFFFFFF;
+
+                // geaenderte Flaeche; nichts geaendert: das vorige Bild steht einfach laenger
+                Rectangle r = start.Count == 0 ? new Rectangle(0, 0, w, h) : Changed(cur, prev, w, h);
+                if (r.IsEmpty) continue;
+                start.Add(rec.Times[i]);
+                int bits = q.Run(cur, start.Count == 1 ? null : prev, w, r);
+
+                ms.WriteByte(0x21); ms.WriteByte(0xF9); ms.WriteByte(4);
+                ms.WriteByte((byte)(4 | (q.Clear >= 0 ? 1 : 0)));                // stehen lassen; unveraenderte Punkte durchsichtig
+                delayPos.Add(ms.Position);
+                Word(ms, 0);
+                ms.WriteByte((byte)Math.Max(0, q.Clear));
+                ms.WriteByte(0);
+                ms.WriteByte(0x2C);
+                Word(ms, r.X); Word(ms, r.Y); Word(ms, r.Width); Word(ms, r.Height);
+                ms.WriteByte((byte)(0x80 | (bits - 1)));
+                ms.Write(q.Pal, 0, 3 << bits);
+                Lzw(ms, q.Idx, r.Width * r.Height, Math.Max(2, bits));
+                if (ms.Length > limit) return null;
+                int[] t = prev; prev = cur; cur = t;
+            }
+        }
+        ms.WriteByte(0x3B);
+
+        // Anzeigedauern aus den echten Zeitpunkten; das letzte Bild bleibt eine Sekunde stehen
+        byte[] data = ms.ToArray();
+        for (int k = 0; k < start.Count; k++)
+        {
+            int cs = k + 1 < start.Count ? (int)Math.Round(start[k + 1] * 100) - (int)Math.Round(start[k] * 100) : 100;
+            cs = Ui.Clamp(cs, 2, 65535);
+            data[delayPos[k]] = (byte)cs;
+            data[delayPos[k] + 1] = (byte)(cs >> 8);
+        }
+        return data;
+    }
+
+    static void Word(Stream s, int v) { s.WriteByte((byte)v); s.WriteByte((byte)(v >> 8)); }
+
+    static Rectangle Changed(int[] a, int[] b, int w, int h)
+    {
+        int x1 = w, x2 = -1, y1 = -1, y2 = -1;
+        for (int y = 0; y < h; y++)
+        {
+            int o = y * w, l = 0, r = w - 1;
+            while (l < w && a[o + l] == b[o + l]) l++;
+            if (l == w) continue;
+            while (a[o + r] == b[o + r]) r--;
+            if (y1 < 0) y1 = y;
+            y2 = y;
+            if (l < x1) x1 = l;
+            if (r > x2) x2 = r;
+        }
+        return y1 < 0 ? Rectangle.Empty : Rectangle.FromLTRB(x1, y1, x2 + 1, y2 + 1);
+    }
+
+    // LZW-Packer des GIF-Formats
+    static void Lzw(Stream s, byte[] idx, int n, int min)
+    {
+        s.WriteByte((byte)min);
+        byte[] block = new byte[256];
+        int blockN = 0, acc = 0, accN = 0;
+        int clear = 1 << min, size = min + 1, next = clear + 2;
+        int[] keys = new int[8192];                 // offene Hashtabelle: (Vorgaenger, Farbe) + 1 -> Code
+        ushort[] vals = new ushort[8192];
+        Action<int> emit = delegate(int code)
+        {
+            acc |= code << accN;
+            accN += size;
+            while (accN >= 8)
+            {
+                block[++blockN] = (byte)acc;
+                acc >>= 8;
+                accN -= 8;
+                if (blockN == 255) { block[0] = 255; s.Write(block, 0, 256); blockN = 0; }
+            }
+        };
+        emit(clear);
+        int pre = idx[0];
+        for (int i = 1; i < n; i++)
+        {
+            int c = idx[i], key = ((pre << 8) | c) + 1;
+            int slot = (int)(((uint)key * 2654435761u) >> 19);
+            while (keys[slot] != 0 && keys[slot] != key) slot = (slot + 1) & 8191;
+            if (keys[slot] == key) { pre = vals[slot]; continue; }
+            emit(pre);
+            if (next < 4096)
+            {
+                keys[slot] = key;
+                vals[slot] = (ushort)next;
+                if (next == 1 << size) size++;      // der Leser ist einen Eintrag zurueck und wechselt genau hier
+                next++;
+            }
+            else
+            {
+                emit(clear);
+                Array.Clear(keys, 0, keys.Length);
+                size = min + 1;
+                next = clear + 2;
+            }
+            pre = c;
+        }
+        emit(pre);
+        if (next == 1 << size && size < 12) size++;
+        emit(clear + 1);
+        if (accN > 0) block[++blockN] = (byte)acc;
+        if (blockN > 0) { block[0] = (byte)blockN; s.Write(block, 0, blockN + 1); }
+        s.WriteByte(0);
+    }
+
+    // Sucht bis zu 255 Farben fuer die geaenderten Punkte (Median-Cut) und ordnet sie zu.
+    sealed class Quant
+    {
+        const int Bins = 1 << 18;                   // 6 Bit je Farbe
+        readonly int[] cnt = new int[Bins], sr = new int[Bins], sg = new int[Bins], sb = new int[Bins];
+        readonly byte[] map = new byte[Bins];
+        int[] used = new int[4096], sortKey = new int[4096];
+        public byte[] Idx = new byte[0];
+        public readonly byte[] Pal = new byte[768];
+        public int Clear;                           // Nummer der durchsichtigen Farbe, -1: keine
+
+        static int Bin(int c) { return ((c >> 6) & 0x3F000) | ((c >> 4) & 0xFC0) | ((c >> 2) & 0x3F); }
+        static int Part(int bin, int ch) { return (bin >> (ch * 6)) & 63; }
+
+        // liefert die Bits der Farbtabelle
+        public int Run(int[] cur, int[] prev, int w, Rectangle r)
+        {
+            int n = 0, o = 0;
+            bool same = false;
+            if (Idx.Length < r.Width * r.Height) Idx = new byte[r.Width * r.Height];
+            for (int y = r.Top; y < r.Bottom; y++)
+                for (int p = y * w + r.Left, e = p + r.Width; p < e; p++)
+                {
+                    int c = cur[p];
+                    if (prev != null && prev[p] == c) { same = true; continue; }
+                    int b = Bin(c);
+                    if (cnt[b]++ == 0)
+                    {
+                        if (n == used.Length) { Array.Resize(ref used, n * 2); Array.Resize(ref sortKey, n * 2); }
+                        used[n++] = b;
+                    }
+                    sr[b] += (c >> 16) & 255; sg[b] += (c >> 8) & 255; sb[b] += c & 255;
+                }
+
+            int colors = Cut(n);
+            Clear = same ? colors : -1;
+            int all = colors + (same ? 1 : 0), bits = 1;
+            while (1 << bits < all) bits++;
+
+            for (int y = r.Top; y < r.Bottom; y++)
+                for (int p = y * w + r.Left, e = p + r.Width; p < e; p++, o++)
+                    Idx[o] = prev != null && prev[p] == cur[p] ? (byte)Clear : map[Bin(cur[p])];
+            for (int i = 0; i < n; i++) { int b = used[i]; cnt[b] = 0; sr[b] = 0; sg[b] = 0; sb[b] = 0; }
+            return bits;
+        }
+
+        int Cut(int n)
+        {
+            int[] from = new int[255], len = new int[255], ch = new int[255];
+            double[] score = new double[255];
+            int boxes = 1;
+            len[0] = n;
+            Rate(0, from, len, ch, score);
+            while (boxes < 255)
+            {
+                int best = -1;
+                for (int i = 0; i < boxes; i++) if (score[i] > 0 && (best < 0 || score[i] > score[best])) best = i;
+                if (best < 0) break;                // jede Farbe hat schon ihren Platz
+                int a = from[best], m = len[best];
+                long sum = 0, half = 0;
+                for (int i = a; i < a + m; i++) { sortKey[i] = Part(used[i], ch[best]); sum += cnt[used[i]]; }
+                Array.Sort(sortKey, used, a, m);
+                int cut = 1;
+                half = cnt[used[a]];
+                while (cut < m - 1 && half + cnt[used[a + cut]] <= sum / 2) half += cnt[used[a + cut++]];
+                len[best] = cut;
+                from[boxes] = a + cut;
+                len[boxes] = m - cut;
+                Rate(best, from, len, ch, score);
+                Rate(boxes, from, len, ch, score);
+                boxes++;
+            }
+            Array.Clear(Pal, 0, Pal.Length);
+            for (int k = 0; k < boxes; k++)
+            {
+                long c = 0, R = 0, G = 0, B = 0;
+                for (int i = from[k]; i < from[k] + len[k]; i++)
+                {
+                    int b = used[i];
+                    c += cnt[b]; R += sr[b]; G += sg[b]; B += sb[b];
+                    map[b] = (byte)k;
+                }
+                if (c == 0) continue;
+                Pal[k * 3] = (byte)((R + c / 2) / c); Pal[k * 3 + 1] = (byte)((G + c / 2) / c); Pal[k * 3 + 2] = (byte)((B + c / 2) / c);
+            }
+            return boxes;
+        }
+
+        // Wie dringend muss ein Farbkasten geteilt werden, und entlang welcher Farbe
+        void Rate(int k, int[] from, int[] len, int[] ch, double[] score)
+        {
+            score[k] = 0;
+            if (len[k] < 2) return;
+            long c = 0;
+            int range = -1;
+            int[] lo = new int[] { 63, 63, 63 }, hi = new int[3];
+            for (int i = from[k]; i < from[k] + len[k]; i++)
+            {
+                c += cnt[used[i]];
+                for (int q = 0; q < 3; q++)
+                {
+                    int v = Part(used[i], q);
+                    if (v < lo[q]) lo[q] = v;
+                    if (v > hi[q]) hi[q] = v;
+                }
+            }
+            for (int q = 0; q < 3; q++) if (hi[q] - lo[q] > range) { range = hi[q] - lo[q]; ch[k] = q; }
+            score[k] = range * Math.Sqrt(c);
+        }
+    }
+}
+
+// Zwischenablage: ersetzen oder ergaenzen. Gelesen wird sie nur beim Oeffnen der Maske und beim Ausloesen, nie laufend.
+static class Clip
+{
+    class Item { public string Text, File; }    // eins von beiden
+
+    static List<Item> mine;                     // was Snipshot zuletzt hineingelegt hat, in dieser Reihenfolge
+    static uint mineSeq;                        // gilt nur, solange niemand sonst etwas kopiert hat
+
+    // Dateien, die Snipshot zuletzt hineingelegt hat
+    public static List<string> Held()
+    {
+        List<string> files = new List<string>();
+        List<Item> now = mine;
+        if (now != null) foreach (Item i in now) if (i.File != null) files.Add(i.File);
+        return files;
+    }
+
+    static bool Mine()
+    {
+        if (mine == null || mineSeq == 0 || mineSeq != Native.GetClipboardSequenceNumber()) return false;
+        foreach (Item i in mine) if (i.File != null && !File.Exists(i.File)) return false;
+        return true;
+    }
+
+    static bool IsImage(string path)
+    {
+        return Array.IndexOf(new string[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff" }, Path.GetExtension(path).ToLowerInvariant()) >= 0 && File.Exists(path);
+    }
+
+    // Laesst sich der Inhalt eines anderen Programms ohne Verlust ergaenzen? Nur Text, Bilder und Bilddateien.
+    static bool Usable(IDataObject d)
+    {
+        string[] files = d.GetDataPresent(DataFormats.FileDrop) ? d.GetData(DataFormats.FileDrop) as string[] : null;
+        if (files != null) return files.Length > 0 && Array.TrueForAll(files, IsImage);
+        return d.GetDataPresent(DataFormats.UnicodeText) || d.GetDataPresent(DataFormats.Bitmap);
+    }
+
+    // Liegt etwas drin, zu dem man etwas hinzufuegen kann?
+    public static bool CanAdd()
+    {
+        try
+        {
+            if (Mine()) return true;
+            IDataObject d = Clipboard.GetDataObject();
+            return d != null && Usable(d);
+        }
+        catch { return false; }
+    }
+
+    // Aktueller Inhalt; null: etwas, das beim Ergaenzen verloren ginge
+    static List<Item> Current()
+    {
+        if (Mine()) return new List<Item>(mine);
+        List<Item> all = new List<Item>();
+        IDataObject d = Clipboard.GetDataObject();
+        if (d == null || d.GetFormats().Length == 0) return all;
+        if (!Usable(d)) return null;
+        if (d.GetDataPresent(DataFormats.UnicodeText))
+        {
+            string t = d.GetData(DataFormats.UnicodeText) as string;
+            if (t == null) return null;
+            all.Add(new Item { Text = t });
+        }
+        if (d.GetDataPresent(DataFormats.FileDrop))
+            foreach (string p in (string[])d.GetData(DataFormats.FileDrop)) all.Add(new Item { File = p });
+        else if (d.GetDataPresent(DataFormats.Bitmap))
+            using (Bitmap b = d.GetData(DataFormats.Bitmap) as Bitmap)
+            {
+                if (b == null) return null;
+                string p = History.NewPath();
+                History.Save(b, p);
+                all.Add(new Item { File = p });
+            }
+        return all;
+    }
+
+    // Ein Bild ersetzt den Inhalt. path: seine Datei, falls spaeter etwas dazukommt (darf noch im Hintergrund entstehen)
+    public static void SetImage(Image img, string path)
+    {
+        DataObject d = new DataObject();
+        d.SetImage(img);
+        List<Item> all = null;
+        if (path != null) { all = new List<Item>(); all.Add(new Item { File = path }); }
+        Put(d, all);
+    }
+
+    public static void SetText(string text) { Fill(new List<Item>(), null, text); }
+    public static void SetFiles(List<string> files) { Fill(new List<Item>(), files, null); }
+
+    // Eintraege aus dem Verlauf, Texte als Text und in der gegebenen Reihenfolge; zwischen zwei Texten eine Leerzeile
+    public static string FromHistory(List<string> paths, bool add)
+    {
+        History.WaitPending(10000);
+        List<Item> all = add ? Current() : new List<Item>();
+        if (all == null) return null;
+        Item last = null;
+        foreach (string p in paths)
+        {
+            string path = p;
+            if (!History.IsText(p))
+            {
+                last = null;
+                if (!all.Exists(delegate(Item i) { return i.File == path; })) all.Add(new Item { File = p });
+            }
+            else if (last != null) last.Text += "\r\n\r\n" + File.ReadAllText(p);
+            else all.Add(last = new Item { Text = File.ReadAllText(p) });
+        }
+        return Fill(all, null, null);
+    }
+
+    // Ergaenzt den Inhalt und sagt, was jetzt drin ist; null: nicht moeglich, dann bleibt alles, wie es war
+    public static string Add(List<string> files, string text)
+    {
+        History.WaitPending(10000);             // die Bilder muessen als Dateien fertig sein
+        List<Item> all = Current();
+        return all == null ? null : Fill(all, files, text);
+    }
+
+    static string Fill(List<Item> all, List<string> files, string text)
+    {
+        if (files != null)
+            foreach (string p in files) if (!all.Exists(delegate(Item i) { return i.File == p; })) all.Add(new Item { File = p });
+        if (text != null) all.Add(new Item { Text = text });
+
+        List<string> texts = new List<string>();
+        System.Collections.Specialized.StringCollection images = new System.Collections.Specialized.StringCollection();
+        foreach (Item i in all) if (i.Text != null) texts.Add(i.Text); else images.Add(i.File);
+        DataObject d = new DataObject();
+        Image one = null;
+        try
+        {
+            if (texts.Count > 0) d.SetData(DataFormats.UnicodeText, string.Join("\r\n", texts.ToArray()));
+            if (images.Count == 1 && Path.GetExtension(images[0]).ToLowerInvariant() != ".gif") d.SetImage(one = Image.FromFile(images[0]));
+            else if (images.Count > 0) d.SetFileDropList(images);         // Chats fuegen alle ein; ein GIF behaelt seine Bewegung
+            if (texts.Count > 0 && images.Count > 0)
+            {
+                // Beides in der Reihenfolge des Hinzufuegens, fuer Programme mit formatiertem Text
+                d.SetData(DataFormats.Html, new MemoryStream(Html(all)));
+                d.SetData(DataFormats.Rtf, Rtf(all));
+            }
+            Put(d, all);
+        }
+        finally { if (one != null) one.Dispose(); }
+        return L.ClipNow(images.Count, texts.Count > 0);
+    }
+
+    static void Put(DataObject d, List<Item> all)
+    {
+        mine = null;
+        Clipboard.SetDataObject(d, true, 4, 30);
+        mine = all;
+        mineSeq = Native.GetClipboardSequenceNumber();
+    }
+
+    // HTML mit eingebetteten Bildern; der Kopf nennt die Stellen in Bytes
+    static byte[] Html(List<Item> all)
+    {
+        const string Head = "Version:0.9\r\nStartHTML:{0:D10}\r\nEndHTML:{1:D10}\r\nStartFragment:{2:D10}\r\nEndFragment:{3:D10}\r\n";
+        const string Open = "<html><body><!--StartFragment-->", End = "<!--EndFragment--></body></html>";
+        StringBuilder sb = new StringBuilder();
+        foreach (Item i in all)
+        {
+            if (i.Text != null) sb.Append("<p>").Append(System.Net.WebUtility.HtmlEncode(i.Text).Replace("\r\n", "<br>").Replace("\n", "<br>")).Append("</p>");
+            else if (Path.GetExtension(i.File).ToLowerInvariant() == ".gif") sb.Append("<p><img src=\"data:image/gif;base64,").Append(Convert.ToBase64String(File.ReadAllBytes(i.File))).Append("\"></p>");
+            else using (Image img = Image.FromFile(i.File)) sb.Append("<p><img src=\"data:image/png;base64,").Append(Convert.ToBase64String(Png(img))).Append("\"></p>");
+        }
+        string body = sb.ToString();
+        int start = string.Format(Head, 0, 0, 0, 0).Length, from = start + Open.Length, to = from + Encoding.UTF8.GetByteCount(body);
+        return Encoding.UTF8.GetBytes(string.Format(Head, start, to + End.Length, from, to) + Open + body + End);
+    }
+
+    // Dasselbe als RTF fuer Textprogramme, die in HTML eingebettete Bilder nicht annehmen
+    static string Rtf(List<Item> all)
+    {
+        StringBuilder sb = new StringBuilder("{\\rtf1\\ansi\\uc1 ");
+        foreach (Item i in all)
+        {
+            if (i.Text != null)
+                foreach (char c in i.Text)
+                {
+                    if (c == '\n') sb.Append("\\line ");
+                    else if (c == '\\' || c == '{' || c == '}') sb.Append('\\').Append(c);
+                    else if (c > 126) sb.Append("\\u").Append((short)c).Append('?');
+                    else if (c != '\r') sb.Append(c);
+                }
+            else using (Image img = Image.FromFile(i.File))
+            {
+                int w = Math.Min(img.Width * 15, 9000), h = (int)((long)w * img.Height / img.Width);      // Twips, hoechstens Seitenbreite
+                sb.Append("{\\pict\\pngblip\\picw").Append(img.Width).Append("\\pich").Append(img.Height).Append("\\picwgoal").Append(w).Append("\\pichgoal").Append(Math.Max(1, h)).Append(' ');
+                foreach (byte b in Png(img)) sb.Append("0123456789abcdef"[b >> 4]).Append("0123456789abcdef"[b & 15]);
+                sb.Append('}');
+            }
+            sb.Append("\\par ");
+        }
+        return sb.Append('}').ToString();
+    }
+
+    static byte[] Png(Image img)
+    {
+        using (MemoryStream m = new MemoryStream()) { img.Save(m, ImageFormat.Png); return m.ToArray(); }
+    }
+}
+
+// Texterkennung von Windows (Windows.Media.Ocr): laeuft auf dem PC, ohne Netz. Windows laedt sie erst beim ersten Aufruf.
+static class Ocr
+{
+    // Zeilen von oben nach unten; null: keine Erkennungssprache installiert
+    public static List<string> Read(Bitmap b)
+    {
+        Windows.Media.Ocr.OcrEngine engine = Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
+        if (engine == null)
+            foreach (Windows.Globalization.Language l in Windows.Media.Ocr.OcrEngine.AvailableRecognizerLanguages)
+            {
+                engine = Windows.Media.Ocr.OcrEngine.TryCreateFromLanguage(l);
+                if (engine != null) break;
+            }
+        if (engine == null) return null;
+
+        // Kleine Schrift wird doppelt so gross besser gelesen; ein Rand hilft bei knapp gezogenen Bereichen
+        const int Pad = 20;
+        double most = Windows.Media.Ocr.OcrEngine.MaxImageDimension - 2 * Pad;
+        double k = Math.Max(1.0, Math.Min(2.0, Math.Sqrt(8e6 / b.Width / b.Height)));      // grosse Bereiche weniger: spart Speicher
+        k = Math.Min(k, most / Math.Max(b.Width, b.Height));
+        int w = Math.Max(1, (int)(b.Width * k)), h = Math.Max(1, (int)(b.Height * k));
+        byte[] px;
+        using (Bitmap big = new Bitmap(w + 2 * Pad, h + 2 * Pad, PixelFormat.Format32bppRgb))
+        {
+            using (Graphics g = Graphics.FromImage(big))
+            {
+                g.Clear(b.GetPixel(0, 0));
+                Ui.Scale(g, b, new Rectangle(Pad, Pad, w, h), new Rectangle(0, 0, b.Width, b.Height), InterpolationMode.HighQualityBicubic);
+            }
+            px = new byte[big.Width * big.Height * 4];
+            Ui.GetPixels(big, px);
+        }
+        List<string> lines = new List<string>();
+        using (Windows.Graphics.Imaging.SoftwareBitmap sb = Windows.Graphics.Imaging.SoftwareBitmap.CreateCopyFromBuffer(
+            Windows.Security.Cryptography.CryptographicBuffer.CreateFromByteArray(px), Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+            w + 2 * Pad, h + 2 * Pad, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore))
+        {
+            Windows.Foundation.IAsyncOperation<Windows.Media.Ocr.OcrResult> op = engine.RecognizeAsync(sb);
+            while (op.Status == Windows.Foundation.AsyncStatus.Started) Thread.Sleep(10);
+            if (op.Status == Windows.Foundation.AsyncStatus.Error) throw op.ErrorCode;
+            foreach (Windows.Media.Ocr.OcrLine l in op.GetResults().Lines) lines.Add(l.Text);
+        }
+        return lines;
+    }
+}
+
 sealed class Overlay : Form
 {
     const int Sh = 4;            // Rand um die Paneele fuer den Schatten
-    const int BtnCount = 21;
+    // Reihenfolge wie im Ablauf: auswaehlen, markieren, ausgeben. Kopieren steht immer am Ende der Aktionen.
+    const int BtnCount = 24;
+    const int BTool = 3, BColor = 12, BUndo = 13, BRedo = 14, BOcr = 15, BGif = 16, BPin = 17, BSave = 18, BAdd = 19, BShare = 20, BCopy = 21, BAfter = 22, BClose = 23;
+    const int BSwatch = BtnCount;               // ab hier die Felder der aufgeklappten Farben
+    static readonly int[] ToolOf = new int[] { 4, 3, 2, 1, 5, 8, 7, 6, 9 };      // Werkzeug je Knopf ab BTool
     const int MinSel = 8;
     const byte FadeFrom = 40;
 
-    // Werkzeuge: 0 Auswahl, 1 Stift, 2 Ellipse, 3 Rechteck, 4 Pfeil, 5 Textmarker, 6 Verpixeln, 7 Nummer
-    // Knoepfe: 0-2 Modus, 3-9 Werkzeuge, 10-15 Farben, 16 Zurueck, 17 Wiederholen, 18 Kopieren, 19 Speichern, 20 Schliessen
+    // Werkzeuge: 0 Auswahl, 1 Stift, 2 Ellipse, 3 Rechteck, 4 Pfeil, 5 Textmarker, 6 Verpixeln, 7 Nummer, 8 Text, 9 Weichzeichnen
     // Namen und Tasten der Knoepfe in der aktuellen Sprache (InitTexts; die Buchstaben und Ziffern sind ueberall gleich)
     string[] BtnName;
     string[][] BtnKeys;
     static readonly Color[] Palette = new Color[] {
         Color.FromArgb(255, 50, 50), Color.FromArgb(255, 214, 0), Color.FromArgb(60, 220, 90),
         Color.FromArgb(60, 150, 255), Color.White, Color.Black };
-
-    sealed class Shape
-    {
-        public int Kind, Num;
-        public Color Color;
-        public List<Point> Pts = new List<Point>();
-        public Point[] Arr;          // fertige Punkte (spart ToArray bei jedem Zeichnen)
-        public Rectangle B;          // Grenzen samt Strichbreite
-        public Bitmap Cache;         // Mosaik
-        public Rectangle CacheRect;
-        public bool CacheFast;       // nur die schnelle Vorschau waehrend des Ziehens
-    }
 
     // Eine gemerkte Stelle: Bild, Ausschnitt und Stand der Zeichnungen
     struct MarkKey
@@ -913,10 +2251,13 @@ sealed class Overlay : Form
     }
 
     readonly Recording rec;
-    readonly Bitmap frame;
+    readonly Ink ink;
+    readonly Bitmap frame;                      // gehoert ink
+    readonly Rectangle still;                   // geoeffnetes Bild: seine Lage; leer bei einer Aufnahme
+    readonly Rectangle lim;                     // so weit darf die Auswahl reichen
     readonly byte[] buf;
     readonly int W, H, f, u, capH;
-    readonly Font font, fontCap, fontNum;
+    readonly Font font, fontCap;
     readonly Bitmap mbmp;
     readonly Graphics mg;                       // nur zum Messen von Text
     readonly List<WinInfo[]> winLists = new List<WinInfo[]>();
@@ -931,7 +2272,7 @@ sealed class Overlay : Form
     // Auswahl
     Rectangle sel, selStart;
     bool hasSel, dragMoved, fadeDone;
-    int drag;                                   // 0 nichts, 1 neuer Bereich, 2 verschieben, 3 Griff, 4 Zeitleiste, 5 Form, 6 Knopf
+    int drag;                                   // 0 nichts, 1 neuer Bereich, 2 verschieben, 3 Griff, 4 Zeitleiste, 5 Form, 6 Knopf, 7 Text verschieben
     int dragHandle;
     Point dragStart;
     int mode, tool, colorIdx;
@@ -952,6 +2293,10 @@ sealed class Overlay : Form
     readonly List<Shape> shapes = new List<Shape>();
     readonly List<Shape> redo = new List<Shape>();
     Shape curShape;
+    Shape txt;                                  // Text, der gerade geschrieben wird (noch nicht in shapes)
+    int caret;
+    Point txtStart;
+    static float textScale = 1.6f;              // Schriftgroesse im Verhaeltnis zu f; bleibt fuer die naechste Maske
 
     // Werkzeugleiste
     readonly Rectangle[] btn = new Rectangle[BtnCount];
@@ -969,6 +2314,13 @@ sealed class Overlay : Form
     Bitmap panelBmp;
 
     string toastText;
+    Color toastDot;
+    bool palOpen;                               // Farben aufgeklappt
+    bool reading;                               // Texterkennung laeuft
+    bool canAdd;                                // Zwischenablage laesst sich ergaenzen
+    MarkKey lastKey;                            // zuletzt kopierter Ausschnitt und seine Datei
+    string lastFile;
+    static Overlay shown;
     Rectangle toastRect;
 
     // Mausrad-Klick: gemerkte Stellen (landen im Verlauf), Maske bleibt offen
@@ -979,9 +2331,13 @@ sealed class Overlay : Form
     public Rectangle Area { get { return rec.Bounds; } }      // der aufgenommene Monitor
     public bool Busy { get { return busy; } }                 // eine Meldung ist offen: Tasten gehoeren ihr
 
-    public Overlay(Recording rec, WinInfo[] wins)
+    public bool Typing { get { return txt != null; } }        // Tasten gehen als Text an die Maske
+    public bool CanPeek { get { return still.IsEmpty; } }
+
+    public Overlay(Recording rec, WinInfo[] wins, Rectangle still)
     {
         this.rec = rec;
+        this.still = still;
         W = rec.Bounds.Width;
         H = rec.Bounds.Height;
         f = Math.Max(13, Math.Min(W, H) / 85);      // kurze Seite: auch hochkant bleibt alles gleich gross
@@ -989,7 +2345,9 @@ sealed class Overlay : Form
         capH = (int)(f * 1.5f);
         baseCount = rec.Count;
         winLists.Add(wins != null ? wins : new WinInfo[0]);
-        mode = Cfg.Mode == 1 ? 1 : 0;
+        lim = still.IsEmpty ? new Rectangle(0, 0, W, H) : still;
+        mode = Cfg.Mode == 1 && still.IsEmpty ? 1 : 0;
+        if (!still.IsEmpty) { sel = still; hasSel = true; }
         colorIdx = Ui.Clamp(Cfg.Color, 0, Palette.Length - 1);
 
         FormBorderStyle = FormBorderStyle.None;
@@ -1003,12 +2361,12 @@ sealed class Overlay : Form
 
         font = new Font("Segoe UI", f, FontStyle.Regular, GraphicsUnit.Pixel);
         fontCap = new Font("Segoe UI Semibold", f * 0.85f, FontStyle.Regular, GraphicsUnit.Pixel);
-        fontNum = new Font("Segoe UI", f * 1.05f, FontStyle.Bold, GraphicsUnit.Pixel);
         mbmp = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
         mg = Graphics.FromImage(mbmp);
         mg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        frame = new Bitmap(W, H, PixelFormat.Format32bppRgb);
+        ink = new Ink(W, H, f);
+        frame = ink.Frame;
         buf = new byte[rec.FrameBytes];
 
         InitToolbar();
@@ -1018,7 +2376,7 @@ sealed class Overlay : Form
 
         fadeTimer.Interval = 15;
         fadeTimer.Tick += delegate { FadeTick(); };
-        tipTimer.Interval = 400;
+        tipTimer.Interval = 250;
         tipTimer.Tick += delegate { TipTick(); };
         toastTimer.Interval = 900;
         toastTimer.Tick += delegate { ToastOff(); };
@@ -1041,6 +2399,42 @@ sealed class Overlay : Form
     {
         base.OnHandleCreated(e);
         SetAlpha(fadeDone ? (byte)255 : FadeFrom);
+    }
+
+    // Meldung in der offenen Maske, sonst als kleines Fenster
+    public static void Say(Rectangle screen, string text)
+    {
+        if (shown == null || shown.peekHidden) { Toast.Popup(screen, text); return; }
+        shown.CheckClip();
+        shown.ShowToast(text);
+    }
+
+    public static void Warn(string text)
+    {
+        if (shown == null || shown.peekHidden) MessageBox.Show(text, "Snipshot"); else shown.Fail(text);
+    }
+
+    void CheckClip()
+    {
+        bool can = Clip.CanAdd();
+        if (can == canAdd) return;
+        canAdd = can;
+        ToolbarChanged();
+    }
+
+    // Nach jeder Aktion: Maske zu (Haken gesetzt) oder offen lassen; die Bestaetigung kommt so oder so
+    void Finish(string text, bool done)
+    {
+        if (!Cfg.CloseAfter)
+        {
+            CheckClip();
+            if (tool != 0) SetTool(0);                          // gleich der naechste Bereich
+            if (text != null) ShowToast(text, done ? Ui.Green : Ui.Accent);
+            return;
+        }
+        Rectangle screen = rec.Bounds;
+        Close();
+        if (text != null) Toast.Popup(screen, text, done);
     }
 
     void SetAlpha(byte a)
@@ -1075,10 +2469,12 @@ sealed class Overlay : Form
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
+        shown = this;
         Bounds = rec.Bounds;
         Activate();
         Native.SetForegroundWindow(Handle);
         Track(MousePt());
+        CheckClip();                                         // liegt etwas Ergaenzbares drin?
         Update();
         StartFade();
     }
@@ -1086,12 +2482,14 @@ sealed class Overlay : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         base.OnFormClosed(e);
+        shown = null;
         fadeTimer.Dispose();
         tipTimer.Dispose();
         toastTimer.Dispose();
-        if (mode != Cfg.Mode || colorIdx != Cfg.Color)
+        int keepMode = still.IsEmpty ? mode : Cfg.Mode;
+        if (keepMode != Cfg.Mode || colorIdx != Cfg.Color)
         {
-            Cfg.Mode = mode;
+            Cfg.Mode = keepMode;
             Cfg.Color = colorIdx;
             Cfg.Save();
         }
@@ -1101,12 +2499,11 @@ sealed class Overlay : Form
         if (tbBmp != null) { tbBmp.Dispose(); tbBmp = null; }
         if (panelBmp != null) { panelBmp.Dispose(); panelBmp = null; }
         if (updRgn != null) { updRgn.Dispose(); updRgn = null; }
-        frame.Dispose();
+        ink.Dispose();
         mg.Dispose();
         mbmp.Dispose();
         font.Dispose();
         fontCap.Dispose();
-        fontNum.Dispose();
     }
 
     // Vor dem Zeichnen die genaue geaenderte Flaeche merken (sonst kennt OnPaint nur das umschliessende Rechteck).
@@ -1135,10 +2532,7 @@ sealed class Overlay : Form
     void LoadFrame(int i)
     {
         if (i < 0 || i >= rec.Count || i == idx) return;
-        rec.Read(i, buf);
-        BitmapData d = frame.LockBits(new Rectangle(0, 0, frame.Width, frame.Height), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
-        Marshal.Copy(buf, 0, d.Scan0, rec.FrameBytes);
-        frame.UnlockBits(d);
+        ink.Load(rec, i, buf);
         idx = i;
         foreach (Shape s in shapes) DropCache(s);      // Mosaik haengt vom Bild ab
         foreach (Shape s in redo) DropCache(s);
@@ -1217,7 +2611,7 @@ sealed class Overlay : Form
     Rectangle CropRect()
     {
         Rectangle c = ClearArea();
-        return c.Width > 0 && c.Height > 0 ? c : new Rectangle(0, 0, W, H);
+        return c.Width > 0 && c.Height > 0 ? c : lim;
     }
 
     static void AddRing(Region rg, Rectangle r, int pad)
@@ -1249,6 +2643,7 @@ sealed class Overlay : Form
     Region BeginChange()
     {
         HideTip();
+        SetPal(false);
         clickArmed = false;
         Region rg = new Region();
         rg.MakeEmpty();
@@ -1292,9 +2687,10 @@ sealed class Overlay : Form
     void FullSel()
     {
         if (drag != 0) return;
+        CommitText();
         Region rg = BeginChange();
         tool = 0;
-        sel = new Rectangle(0, 0, W, H);
+        sel = lim;
         pickRect = Rectangle.Empty;
         hasSel = true;
         tbDirty = true;
@@ -1304,7 +2700,8 @@ sealed class Overlay : Form
 
     void SetMode(int m)
     {
-        if (drag != 0) return;
+        if (drag != 0 || (m == 1 && !still.IsEmpty)) return;      // ein geoeffnetes Bild hat keine Fenster
+        CommitText();
         Region rg = BeginChange();
         mode = m;
         tool = 0;
@@ -1318,6 +2715,7 @@ sealed class Overlay : Form
     void SetTool(int t)
     {
         if (drag != 0) return;
+        CommitText();
         Region rg = BeginChange();
         tool = t;
         if (!Pick) SetHoverRaw(-1);
@@ -1327,96 +2725,12 @@ sealed class Overlay : Form
     }
 
     // ---- Formen ----
-    float PenWidth { get { return Math.Max(3f, f / 4f); } }
-    float HlWidth { get { return f * 1.25f; } }
-
-    static Rectangle Norm(Point a, Point b)
-    {
-        return Rectangle.FromLTRB(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
-    }
-
-    static void DropCache(Shape s)
-    {
-        if (s.Cache != null) { s.Cache.Dispose(); s.Cache = null; }
-    }
-
-    static Point[] Points(Shape s)
-    {
-        if (s.Arr == null || s.Arr.Length != s.Pts.Count) s.Arr = s.Pts.ToArray();
-        return s.Arr;
-    }
-
-    Rectangle ShapeBounds(Shape s)
-    {
-        int x1 = int.MaxValue, y1 = int.MaxValue, x2 = int.MinValue, y2 = int.MinValue;
-        foreach (Point p in s.Pts)
-        {
-            if (p.X < x1) x1 = p.X;
-            if (p.Y < y1) y1 = p.Y;
-            if (p.X > x2) x2 = p.X;
-            if (p.Y > y2) y2 = p.Y;
-        }
-        int pad;
-        if (s.Kind == 7) pad = (int)(f * 0.95f) + 4;
-        else if (s.Kind == 6) pad = 2;
-        else if (s.Kind == 5) pad = (int)HlWidth + 3;
-        else if (s.Kind == 4) pad = (int)(PenWidth * 5) + 4;
-        else pad = (int)PenWidth + 3;
-        return Rectangle.FromLTRB(x1 - pad, y1 - pad, x2 + pad + 1, y2 + pad + 1);
-    }
-
-    int MosaicBlock { get { return Math.Max(10, f * 4 / 5); } }
-
-    // Tatsaechlich verpixelte Flaeche (leer, solange das Rechteck zu klein ist)
-    Rectangle MosaicArea(Shape s)
-    {
-        Rectangle r = Norm(s.Pts[0], s.Pts[s.Pts.Count - 1]);
-        r.Intersect(new Rectangle(0, 0, W, H));
-        return r.Width < 2 || r.Height < 2 ? Rectangle.Empty : r;
-    }
-
-    // q liegt auf dem Kachelraster (Vielfache von block); eine Kachel = ein Pixel im Ergebnis.
-    // fast: billige Vorschau waehrend des Ziehens, sonst sauber gemittelt.
-    Bitmap MakeMosaic(Rectangle q, int block, bool fast)
-    {
-        int cw = Math.Max(1, q.Width / block), ch = Math.Max(1, q.Height / block);
-        Bitmap m = new Bitmap(cw, ch, PixelFormat.Format32bppRgb);
-        using (Graphics g = Graphics.FromImage(m))
-        using (ImageAttributes ia = new ImageAttributes())
-        {
-            ia.SetWrapMode(WrapMode.TileFlipXY);
-            g.InterpolationMode = fast ? InterpolationMode.Bilinear : InterpolationMode.HighQualityBilinear;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(frame, new Rectangle(0, 0, cw, ch), q.X, q.Y, q.Width, q.Height, GraphicsUnit.Pixel, ia);
-        }
-        return m;
-    }
-
-    void DrawMosaic(Graphics g, Shape s)
-    {
-        Rectangle r = MosaicArea(s);
-        if (r.IsEmpty) return;
-        // Die Kacheln haengen an einem festen Raster des Bildes, nicht an der Ecke des Rechtecks:
-        // beim Ziehen bleiben sie stehen, und der Zwischenspeicher gilt, bis eine neue Kachelreihe dazukommt.
-        int block = MosaicBlock;
-        Rectangle q = Rectangle.FromLTRB(r.X / block * block, r.Y / block * block,
-            (r.Right + block - 1) / block * block, (r.Bottom + block - 1) / block * block);
-        bool fast = s == curShape;
-        if (s.Cache == null || s.CacheRect != q || s.CacheFast != fast)
-        {
-            DropCache(s);
-            s.Cache = MakeMosaic(q, block, fast);
-            s.CacheRect = q;
-            s.CacheFast = fast;
-        }
-        GraphicsState st = g.Save();
-        g.SetClip(r, CombineMode.Intersect);
-        g.SmoothingMode = SmoothingMode.None;
-        g.InterpolationMode = InterpolationMode.NearestNeighbor;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-        g.DrawImage(s.Cache, q, 0, 0, s.Cache.Width, s.Cache.Height, GraphicsUnit.Pixel);
-        g.Restore(st);
-    }
+    float PenWidth { get { return ink.PenWidth; } }
+    float HlWidth { get { return ink.HlWidth; } }
+    static Rectangle Norm(Point a, Point b) { return Ink.Norm(a, b); }
+    static void DropCache(Shape s) { s.DropCache(); }
+    Rectangle ShapeBounds(Shape s) { return ink.ShapeBounds(s); }
+    Rectangle MosaicArea(Shape s) { return ink.MosaicArea(s); }
 
     // Flaeche, die der Umriss einer Form bedeckt (statt des ganzen umschliessenden Rechtecks)
     void AddShapeEdge(Region rg, Shape s)
@@ -1462,66 +2776,137 @@ sealed class Overlay : Form
         rg.Union(ShapeBounds(s));
     }
 
-    void DrawNumber(Graphics g, Shape s)
+    // ---- Text schreiben ----
+    void InvText()
     {
-        if (s.Pts.Count < 1) return;
-        Point c = s.Pts[0];
-        float rad = f * 0.95f;
-        RectangleF r = new RectangleF(c.X - rad, c.Y - rad, 2 * rad, 2 * rad);
-        bool light = s.Color.R * 3 + s.Color.G * 6 + s.Color.B > 1500;
-        Color tc = light ? Color.Black : Color.White;
-        using (SolidBrush b = new SolidBrush(s.Color)) g.FillEllipse(b, r);
-        using (Pen p = new Pen(Color.FromArgb(200, tc), Math.Max(1.5f, f / 9f))) g.DrawEllipse(p, r);
-        Ui.StrC(g, s.Num.ToString(), fontNum, tc, r);
+        if (txt != null) Invalidate(Rectangle.Inflate(ShapeBounds(txt), 3, 3));
     }
 
-    void DrawShape(Graphics g, Shape s)
+    // Klick mit dem Text-Werkzeug: in den offenen Text (verschieben) oder an eine neue Stelle
+    void TextDown(Point pt)
     {
-        if (s.Kind == 7) { DrawNumber(g, s); return; }
-        if (s.Pts.Count < 2) return;
-        Point a = s.Pts[0], b = s.Pts[s.Pts.Count - 1];
-        Rectangle r = Norm(a, b);
-        if (s.Kind == 6) { DrawMosaic(g, s); return; }
-        if (s.Kind == 5)
+        if (txt == null || !ShapeBounds(txt).Contains(pt))
         {
-            using (Pen hp = new Pen(Color.FromArgb(105, s.Color), HlWidth))
-            {
-                hp.LineJoin = LineJoin.Round;
-                g.DrawLines(hp, Points(s));
-            }
-            return;
+            CommitText();
+            txt = new Shape();
+            txt.Kind = 8;
+            txt.Color = Palette[colorIdx];
+            txt.Size = f * textScale;
+            txt.Pts.Add(new Point(pt.X, pt.Y - (int)(Ink.LineH(txt.Size) / 2)));
+            caret = 0;
+            InvText();
         }
-        using (Pen pen = new Pen(s.Color, PenWidth))
-        {
-            pen.LineJoin = LineJoin.Round;
-            pen.StartCap = LineCap.Round;
-            pen.EndCap = LineCap.Round;
-            if (s.Kind == 1) g.DrawLines(pen, Points(s));
-            else if (s.Kind == 2) g.DrawEllipse(pen, r);
-            else if (s.Kind == 3) g.DrawRectangle(pen, r);
-            else if (s.Kind == 4)
-            {
-                using (AdjustableArrowCap cap = new AdjustableArrowCap(4, 4))
-                {
-                    pen.CustomEndCap = cap;
-                    g.DrawLine(pen, a, b);
-                }
-            }
-        }
+        drag = 7;
+        dragStart = pt;
+        txtStart = txt.Pts[0];
+        // Die Zeichen kommen als normale Tastatureingabe: dafuer muss die Maske vorn sein
+        Activate();
+        Native.SetForegroundWindow(Handle);
     }
 
-    // clip: nur Formen zeichnen, die diese Flaeche beruehren
-    void DrawShapes(Graphics g, Rectangle clip)
+    void TextMove(Point pt)
     {
-        if (shapes.Count == 0 && curShape == null) return;
-        SmoothingMode sm = g.SmoothingMode;
-        TextRenderingHint th = g.TextRenderingHint;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAlias;
-        foreach (Shape s in shapes) if (s.B.IntersectsWith(clip)) DrawShape(g, s);
-        if (curShape != null) DrawShape(g, curShape);
-        g.SmoothingMode = sm;
-        g.TextRenderingHint = th;
+        if (txt == null) return;
+        Point p = new Point(txtStart.X + pt.X - dragStart.X, txtStart.Y + pt.Y - dragStart.Y);
+        if (p == txt.Pts[0]) return;
+        InvText();
+        txt.Pts[0] = p;
+        InvText();
+    }
+
+    void SetText(string t, int at)
+    {
+        InvText();
+        txt.Text = t;
+        caret = at;
+        InvText();
+    }
+
+    void InsertText(string t)
+    {
+        if (txt.Text.Length + t.Length > 1000) return;
+        SetText(txt.Text.Insert(caret, t), caret + t.Length);
+    }
+
+    // Ein Zeichen vor (-1) oder nach (1) der Schreibmarke; Emojis bestehen aus zwei
+    int CharStep(int dir)
+    {
+        int to = caret + dir;
+        if (to < 0 || to > txt.Text.Length) return caret;
+        if (to > 0 && to < txt.Text.Length && char.IsLowSurrogate(txt.Text[to]) && char.IsHighSurrogate(txt.Text[to - 1])) to += dir;
+        return to;
+    }
+
+    void ScaleText(int steps)
+    {
+        textScale = (float)Math.Max(0.8, Math.Min(10, textScale * Math.Pow(1.12, steps)));
+        InvText();
+        txt.Size = f * textScale;
+        InvText();
+    }
+
+    // Offenen Text abschliessen: ab hier eine Zeichnung wie jede andere (keep false: verwerfen)
+    void CommitText() { EndText(true); }
+
+    void EndText(bool keep)
+    {
+        Shape s = txt;
+        if (s == null) return;
+        InvText();
+        txt = null;
+        if (drag == 7) drag = 0;
+        if (!keep || s.Text.Trim().Length == 0) return;
+        s.B = ShapeBounds(s);
+        shapes.Add(s);
+        editVer++;
+        ClearRedo();
+        ToolbarChanged();
+    }
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        base.OnKeyPress(e);
+        if (txt == null || e.KeyChar < ' ' || e.KeyChar == 127) return;
+        InsertText(e.KeyChar.ToString());
+        e.Handled = true;
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (txt == null) return base.ProcessCmdKey(ref msg, keyData);
+        Keys k = keyData & Keys.KeyCode;
+        bool shift = (keyData & Keys.Shift) != 0, alt = (keyData & Keys.Alt) != 0;
+        if ((keyData & Keys.Control) != 0 && !alt)
+        {
+            if (k == Keys.C) CopyImage(shift);
+            else if (k == Keys.S) SaveAndClose();
+            else if (k == Keys.V)
+            {
+                try { if (Clipboard.ContainsText()) InsertText(Clipboard.GetText().Replace("\r\n", "\n").Replace('\r', '\n').Replace('\t', ' ')); } catch { }
+            }
+            return k == Keys.C || k == Keys.S || k == Keys.V;
+        }
+        if (alt) return base.ProcessCmdKey(ref msg, keyData);
+        if (k == Keys.Escape) EndText(false);
+        else if (k == Keys.Return) { if (shift) InsertText("\n"); else CommitText(); }
+        else if (k == Keys.Back) { int a = CharStep(-1); SetText(txt.Text.Remove(a, caret - a), a); }
+        else if (k == Keys.Delete) { int b = CharStep(1); SetText(txt.Text.Remove(caret, b - caret), caret); }
+        else if (k == Keys.Left) SetText(txt.Text, CharStep(-1));
+        else if (k == Keys.Right) SetText(txt.Text, CharStep(1));
+        else if (k == Keys.Home) SetText(txt.Text, 0);
+        else if (k == Keys.End) SetText(txt.Text, txt.Text.Length);
+        else return base.ProcessCmdKey(ref msg, keyData);
+        return true;
+    }
+
+    void DrawCaret(Graphics g)
+    {
+        RectangleF c = ink.CaretRect(txt, caret);
+        g.SmoothingMode = SmoothingMode.None;
+        Ui.Frame(g, Ui.Black(150), 1, c.X - 1, c.Y - 1, c.Width + 1, c.Height + 1);
+        g.FillRectangle(Brushes.White, c);
+        Rectangle b = ShapeBounds(txt);
+        using (Pen p = new Pen(Color.FromArgb(190, Ui.Accent), 1)) { p.DashStyle = DashStyle.Dash; g.DrawRectangle(p, b.X, b.Y, b.Width - 1, b.Height - 1); }
     }
 
     void ClearRedo()
@@ -1532,7 +2917,9 @@ sealed class Overlay : Form
 
     void Undo()
     {
-        if (drag != 0 || shapes.Count == 0) return;
+        if (drag != 0) return;
+        CommitText();
+        if (shapes.Count == 0) return;
         Shape s = shapes[shapes.Count - 1];
         shapes.RemoveAt(shapes.Count - 1);
         DropCache(s);
@@ -1544,7 +2931,9 @@ sealed class Overlay : Form
 
     void Redo()
     {
-        if (drag != 0 || redo.Count == 0) return;
+        if (drag != 0) return;
+        CommitText();
+        if (redo.Count == 0) return;
         Shape s = redo[redo.Count - 1];
         redo.RemoveAt(redo.Count - 1);
         shapes.Add(s);
@@ -1598,7 +2987,7 @@ sealed class Overlay : Form
             using (Region rg = new Region())
             {
                 rg.MakeEmpty();
-                if (s.Kind == 6)
+                if (s.Kind == 6 || s.Kind == 9)
                 {
                     rg.Union(MosaicArea(s));
                     s.Pts[k] = pt;
@@ -1625,7 +3014,7 @@ sealed class Overlay : Form
         bool keep;
         if (s.Kind == 7) keep = true;
         else if (s.Kind == 1 || s.Kind == 5) keep = s.Pts.Count > 2;
-        else if (s.Kind == 6) keep = Math.Abs(a.X - z.X) > 3 && Math.Abs(a.Y - z.Y) > 3;
+        else if (s.Kind == 6 || s.Kind == 9) keep = Math.Abs(a.X - z.X) > 3 && Math.Abs(a.Y - z.Y) > 3;
         else keep = Math.Abs(a.X - z.X) + Math.Abs(a.Y - z.Y) > 4;
         if (!keep)
         {
@@ -1637,7 +3026,7 @@ sealed class Overlay : Form
         s.Arr = s.Pts.ToArray();
         shapes.Add(s);
         editVer++;
-        if (s.Kind == 6)
+        if (s.Kind == 6 || s.Kind == 9)
         {
             // die schnelle Vorschau durch das sauber gemittelte Mosaik ersetzen
             DropCache(s);
@@ -1648,7 +3037,7 @@ sealed class Overlay : Form
     }
 
     // ---- Werkzeugleiste ----
-    static bool GroupStart(int i) { return i == 3 || i == 10 || i == 16 || i == 18; }
+    static bool GroupStart(int i) { return i == BTool || i == BColor || i == BOcr || i == BAfter; }
 
     void InitToolbar()
     {
@@ -1656,9 +3045,17 @@ sealed class Overlay : Form
         for (int i = 0; i < BtnCount; i++)
         {
             if (GroupStart(i)) x += sep;
-            int w = (i >= 10 && i <= 15) ? (int)(f * 1.6f) : bs;
+            int w = i == BColor || i == BCopy ? bs + u : bs;
             btn[i] = new Rectangle(x, pad, w, bs);
             x += w;
+        }
+        // Der Haken steht mit Text da, wo Platz ist (hochkant nur der Kasten, der Text steht im Tipp)
+        int label = (int)Math.Ceiling(Ui.TextW(mg, L.CloseAfter, fontCap)) + u;
+        if (x + label + pad + 2 * u <= W)
+        {
+            btn[BAfter].Width += label;
+            btn[BClose].X += label;
+            x += label;
         }
         tbSize = new Size(x + pad, bs + 2 * pad);
     }
@@ -1687,35 +3084,78 @@ sealed class Overlay : Form
         return new Rectangle(x, y, w, h);
     }
 
+    Rectangle BtnRect(int i)
+    {
+        Rectangle r;
+        if (i >= BSwatch)
+        {
+            r = PalRect();
+            return new Rectangle(r.X + u / 2 + (i - BSwatch) * 2 * f, r.Y + u / 2, 2 * f, 2 * f);
+        }
+        r = btn[i];
+        r.Offset(ToolbarRect().Location);
+        return r;
+    }
+
+    // Aufgeklappte Farben, mittig am Farbfeld
+    Rectangle PalRect()
+    {
+        Rectangle c = BtnRect(BColor);
+        int w = 12 * f + u, h = 2 * f + u;
+        return new Rectangle(Ui.Clamp(c.X + c.Width / 2 - w / 2, 2, Math.Max(2, W - w - 2)), Beside(ToolbarRect(), h), w, h);
+    }
+
+    // Platz fuer Tipp, Farben oder Meldung neben der Leiste: auf der Seite, auf der die Auswahl frei bleibt
+    int Beside(Rectangle bar, int h)
+    {
+        int up = bar.Y - h - u, down = bar.Bottom + u;
+        return up < 2 || (hasSel && bar.Y >= sel.Bottom && down + h <= panel.Y) ? down : up;
+    }
+
+    bool OverBar(Point pt) { return TbVisible && (ToolbarRect().Contains(pt) || (palOpen && PalRect().Contains(pt))); }
+
+    // Naechster Knopf: die Leiste hat keine toten Luecken
     int BtnAt(Point pt)
     {
-        Rectangle tb = ToolbarRect();
-        for (int i = 0; i < BtnCount; i++)
+        if (!OverBar(pt)) return -1;
+        bool pal = palOpen && PalRect().Contains(pt);
+        int best = -1, dist = int.MaxValue;
+        for (int i = pal ? BSwatch : 0; i < (pal ? BSwatch + Palette.Length : BtnCount); i++)
         {
-            Rectangle r = btn[i];
-            r.Offset(tb.Location);
-            if (r.Contains(pt)) return i;
+            Rectangle r = BtnRect(i);
+            int d = Math.Max(0, Math.Max(r.X - pt.X, pt.X - r.Right + 1));
+            if (d < dist) { dist = d; best = i; }
         }
-        return -1;
+        return best;
+    }
+
+    void SetPal(bool open)
+    {
+        if (palOpen == open) return;
+        HideTip();
+        palOpen = open;
+        Invalidate(Rectangle.Inflate(PalRect(), Sh + 1, Sh + 1));
     }
 
     void ToolbarChanged()
     {
         tbDirty = true;
         if (TbVisible) Invalidate(Rectangle.Inflate(ToolbarRect(), Sh, Sh));
+        if (palOpen) Invalidate(PalRect());
     }
 
     bool BtnActive(int i)
     {
         if (i <= 1) return tool == 0 && mode == i;
-        if (i >= 3 && i <= 9) return tool == i - 2;
-        if (i >= 10 && i <= 15) return colorIdx == i - 10;
+        if (i >= BTool && i < BColor) return tool == ToolOf[i - BTool];
+        if (i >= BSwatch) return colorIdx == i - BSwatch;
         return false;
     }
 
     bool BtnDisabled(int i)
     {
-        return (i == 16 && shapes.Count == 0) || (i == 17 && redo.Count == 0);
+        return (i == BUndo && shapes.Count == 0) || (i == BRedo && redo.Count == 0) || (i == BGif && rec.Count < 2) || (i == 1 && !still.IsEmpty) || (i == BAdd && !canAdd)
+            || (i == BColor && txt == null && (tool == 0 || tool == 6 || tool == 9));      // ohne Farbe
     }
 
     void Press(int b)
@@ -1723,26 +3163,45 @@ sealed class Overlay : Form
         if (b == 0) SetMode(0);
         else if (b == 1) SetMode(1);
         else if (b == 2) FullSel();
-        else if (b <= 9) SetTool(b - 2);
-        else if (b <= 15)
+        else if (b < BColor)
         {
-            colorIdx = b - 10;
-            if (tool == 0) SetTool(2); else ToolbarChanged();   // Farbe gewaehlt: gleich einkreisen koennen
+            int t = ToolOf[b - BTool];
+            SetTool(tool == t ? 0 : t);                         // noch einmal: zurueck zur Auswahl
         }
-        else if (b == 16) Undo();
-        else if (b == 17) Redo();
-        else if (b == 18) CopyAndClose();
-        else if (b == 19) SaveAndClose();
+        else if (b >= BSwatch)
+        {
+            colorIdx = b - BSwatch;
+            if (txt != null) { txt.Color = Palette[colorIdx]; InvText(); }
+            SetPal(false);
+            ToolbarChanged();
+        }
+        else if (b == BUndo) Undo();
+        else if (b == BRedo) Redo();
+        else if (b == BCopy) CopyImage(false);
+        else if (b == BAdd) CopyImage(true);
+        else if (b == BSave) SaveAndClose();
+        else if (b == BShare) ShareAndClose();
+        else if (b == BOcr) ReadText((ModifierKeys & Keys.Shift) != 0);
+        else if (b == BAfter)
+        {
+            Cfg.CloseAfter = !Cfg.CloseAfter;
+            Cfg.Save();
+            ToolbarChanged();
+        }
+        else if (b == BGif) GifAndClose();
+        else if (b == BPin) PinAndClose();
         else Close();
     }
 
     void SetHotBtn(int b)
     {
         if (b == hotBtn) return;
+        bool now = tipOn;                                       // Tipp ist schon da: beim Nachbarn sofort zeigen
         HideTip();
         hotBtn = b;
+        if (b == BAdd) CheckClip();
         ToolbarChanged();
-        if (b >= 0) tipTimer.Start();
+        if (b >= 0) { if (now) TipTick(); else tipTimer.Start(); }
     }
 
     void HideTip()
@@ -1757,6 +3216,7 @@ sealed class Overlay : Form
     {
         tipTimer.Stop();
         if (IsDisposed || hotBtn < 0 || drag != 0 || !Visible || !TbVisible) return;
+        if (toastText != null) { tipTimer.Start(); return; }    // gleiche Stelle: erst die Meldung
         tipRect = TipRect(hotBtn);
         tipOn = true;
         Invalidate(Rectangle.Inflate(tipRect, Sh + 1, Sh + 1));
@@ -1769,8 +3229,8 @@ sealed class Overlay : Form
     Rectangle TipRect(int i)
     {
         Rectangle tb = ToolbarRect();
-        Rectangle b = btn[i];
-        b.Offset(tb.Location);
+        Rectangle b = BtnRect(i);
+        if (palOpen) tb = Rectangle.Union(tb, PalRect());
         int th = (int)(f * 2.1f);
         float w = f * 0.7f + (float)Math.Ceiling(Ui.TextW(mg, BtnName[i], font));
         string[] ks = BtnKeys[i];
@@ -1787,16 +3247,13 @@ sealed class Overlay : Form
         else w += f * 0.7f;
         int tw = (int)Math.Ceiling(w);
         int x = Ui.Clamp(b.X + b.Width / 2 - tw / 2, 2, Math.Max(2, W - tw - 2));
-        int y = tb.Y - th - u;
-        if (y < 2) y = tb.Bottom + u;
-        return new Rectangle(x, y, tw, th);
+        return new Rectangle(x, Beside(tb, th), tw, th);
     }
 
     void DrawTip(Graphics g)
     {
         Rectangle r = tipRect;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Ui.Soft(g);
         Ui.PanelBg(g, r, f * 0.45f);
         float x = r.X + f * 0.7f;
         Ui.Str(g, BtnName[hotBtn], font, Ui.Text, x, r.Y, r.Height);
@@ -1819,118 +3276,116 @@ sealed class Overlay : Form
         }
     }
 
+    void DrawSwatch(Graphics g, Color c, RectangleF r, bool on)
+    {
+        float d = f * 0.9f, x = r.X + (r.Width - d) / 2f, y = r.Y + (r.Height - d) / 2f;
+        Ui.Dot(g, c, x, y, d);
+        Ui.Ring(g, Ui.White(80), 1, x, y, d);
+        if (on) Ui.Ring(g, Color.White, 2, x - 3.5f, y - 3.5f, d + 7);
+    }
+
+    void DrawPalette(Graphics g)
+    {
+        Ui.Soft(g);
+        Ui.PanelBg(g, PalRect(), f * 0.6f);
+        for (int i = BSwatch; i < BSwatch + Palette.Length; i++)
+        {
+            RectangleF r = BtnRect(i);
+            if (i == hotBtn) Ui.FillRound(g, Ui.White(28), RectangleF.Inflate(r, -1.5f, -1.5f), f * 0.35f);
+            DrawSwatch(g, Palette[i - BSwatch], r, BtnActive(i));
+        }
+    }
+
     void DrawIcon(Graphics g, int i, Rectangle r, Color c, float pw)
     {
-        if (i >= 10 && i <= 15)
+        float s = Math.Min(r.Width, r.Height) * 0.5f;
+        if (i == BColor)                                        // aktuelle Farbe mit kleinem Pfeil
         {
-            float d = f * 0.9f, ox = r.X + (r.Width - d) / 2f, oy = r.Y + (r.Height - d) / 2f;
-            using (SolidBrush cb = new SolidBrush(Palette[i - 10])) g.FillEllipse(cb, ox, oy, d, d);
-            using (Pen bp = new Pen(Color.FromArgb(80, 255, 255, 255), 1)) g.DrawEllipse(bp, ox, oy, d, d);
-            if (colorIdx == i - 10)
-                using (Pen rp = new Pen(Color.White, 2)) g.DrawEllipse(rp, ox - 3.5f, oy - 3.5f, d + 7, d + 7);
+            DrawSwatch(g, Color.FromArgb(c.A < 255 ? 90 : 255, Palette[colorIdx]), new RectangleF(r.X, r.Y, 2 * f, r.Height), false);
+            float ax = r.X + 2 * f + 1, ay = r.Y + r.Height / 2f;
+            using (Pen p = Ui.RoundPen(c, pw)) g.DrawLines(p, new PointF[] { new PointF(ax - u * 0.35f, ay - u * 0.2f), new PointF(ax, ay + u * 0.2f), new PointF(ax + u * 0.35f, ay - u * 0.2f) });
             return;
         }
-        float s = Math.Min(r.Width, r.Height) * 0.5f;
-        float x = r.X + (r.Width - s) / 2f, y = r.Y + (r.Height - s) / 2f, cx = x + s / 2, cy = y + s / 2, R = x + s, B = y + s;
-        using (Pen p = new Pen(c, pw))
+        float x = r.X + (r.Width - s) / 2f, y = r.Y + (r.Height - s) / 2f, cx = x + s / 2, cy = y + s / 2;
+        using (Pen p = Ui.RoundPen(c, pw))
         using (SolidBrush br = new SolidBrush(c))
+        using (SolidBrush dim = new SolidBrush(Color.FromArgb(c.A * 90 / 255, c)))
         {
-            p.StartCap = LineCap.Round;
-            p.EndCap = LineCap.Round;
-            p.LineJoin = LineJoin.Round;
-            switch (i)
+            Ui.Icon(g, IconLines[i], p, br, x, y, s);
+            // Was sich nicht als Linien beschreiben laesst
+            if (i == 7) using (Pen hp = new Pen(Color.FromArgb(c.A * 110 / 255, c), s * 0.55f)) g.DrawLine(hp, x, cy, x + s, cy);     // Textmarker
+            else if (i == 10)                                                    // Verpixeln: Kacheln
             {
-                case 0: // Bereich: vier Ecken
-                    {
-                        float k = s * 0.34f;
-                        g.DrawLines(p, new PointF[] { new PointF(x, y + k), new PointF(x, y), new PointF(x + k, y) });
-                        g.DrawLines(p, new PointF[] { new PointF(R - k, y), new PointF(R, y), new PointF(R, y + k) });
-                        g.DrawLines(p, new PointF[] { new PointF(R, B - k), new PointF(R, B), new PointF(R - k, B) });
-                        g.DrawLines(p, new PointF[] { new PointF(x + k, B), new PointF(x, B), new PointF(x, B - k) });
-                        break;
-                    }
-                case 1: // Fenster: Rahmen mit Titelleiste
-                    g.DrawRectangle(p, x, y + s * 0.08f, s, s * 0.84f);
-                    g.FillRectangle(br, x, y + s * 0.08f, s, s * 0.27f);
-                    break;
-                case 2: // Vollbild: Monitor mit Fuss
-                    g.DrawRectangle(p, x, y, s, s * 0.7f);
-                    g.DrawLine(p, cx, y + s * 0.7f, cx, B);
-                    g.DrawLine(p, cx - s * 0.28f, B, cx + s * 0.28f, B);
-                    break;
-                case 3: // Stift
-                    g.DrawCurve(p, new PointF[] { new PointF(x, B), new PointF(x + s / 3, y + s / 4), new PointF(x + 2 * s / 3, B - s / 4), new PointF(R, y) });
-                    break;
-                case 4:
-                    g.DrawEllipse(p, x, y, s, s);
-                    break;
-                case 5:
-                    g.DrawRectangle(p, x, y + s * 0.1f, s, s * 0.8f);
-                    break;
-                case 6: // Pfeil
-                    g.DrawLine(p, x, B, R, y);
-                    g.DrawLines(p, new PointF[] { new PointF(R - s * 0.5f, y), new PointF(R, y), new PointF(R, y + s * 0.5f) });
-                    break;
-                case 7: // Textmarker: breiter, durchscheinender Strich ueber einer Zeile
-                    using (Pen hp = new Pen(Color.FromArgb(c.A * 110 / 255, c), s * 0.55f)) g.DrawLine(hp, x, cy, R, cy);
-                    g.DrawLine(p, x + s * 0.15f, cy, R - s * 0.15f, cy);
-                    break;
-                case 8: // Verpixeln: Kacheln
-                    {
-                        float q = s / 3f;
-                        using (SolidBrush dim = new SolidBrush(Color.FromArgb(c.A * 90 / 255, c)))
-                        {
-                            for (int a = 0; a < 3; a++)
-                                for (int b = 0; b < 3; b++)
-                                    g.FillRectangle((a + b) % 2 == 0 ? br : dim, x + a * q + 0.5f, y + b * q + 0.5f, q - 1, q - 1);
-                        }
-                        break;
-                    }
-                case 9: // Nummer
-                    {
-                        RectangleF cr = new RectangleF(x - s * 0.12f, y - s * 0.12f, s * 1.24f, s * 1.24f);
-                        g.DrawEllipse(p, cr);
-                        Ui.StrC(g, "1", fontCap, c, cr);
-                        break;
-                    }
-                case 16:
-                case 17: // Zurueck / Wiederholen (gespiegelt)
-                    {
-                        GraphicsState st = g.Save();
-                        if (i == 17)
-                        {
-                            g.TranslateTransform(2 * cx, 0);
-                            g.ScaleTransform(-1, 1);
-                        }
-                        using (Pen ap = new Pen(c, pw))
-                        using (AdjustableArrowCap cap = new AdjustableArrowCap(3, 3))
-                        {
-                            ap.StartCap = LineCap.Round;
-                            ap.CustomEndCap = cap;
-                            g.DrawArc(ap, x, y, s, s, 20, -260);
-                        }
-                        g.Restore(st);
-                        break;
-                    }
-                case 18: // Kopieren: zwei versetzte Blaetter
-                    {
-                        float a = s * 0.28f, q = s * 0.72f;
-                        g.DrawLines(p, new PointF[] { new PointF(x + a, y + a * 0.55f), new PointF(x + a, y), new PointF(R, y), new PointF(R, y + q), new PointF(x + q + a * 0.45f, y + q) });
-                        using (GraphicsPath gp = Ui.Round(new RectangleF(x, y + a, q, q), s * 0.12f)) g.DrawPath(p, gp);
-                        break;
-                    }
-                case 19: // Speichern: Pfeil in die Ablage
-                    g.DrawLine(p, cx, y, cx, y + s * 0.62f);
-                    g.DrawLines(p, new PointF[] { new PointF(cx - s * 0.24f, y + s * 0.38f), new PointF(cx, y + s * 0.62f), new PointF(cx + s * 0.24f, y + s * 0.38f) });
-                    g.DrawLines(p, new PointF[] { new PointF(x, y + s * 0.72f), new PointF(x, B), new PointF(R, B), new PointF(R, y + s * 0.72f) });
-                    break;
-                default: // Schliessen
-                    g.DrawLine(p, x + s * 0.1f, y + s * 0.1f, R - s * 0.1f, B - s * 0.1f);
-                    g.DrawLine(p, R - s * 0.1f, y + s * 0.1f, x + s * 0.1f, B - s * 0.1f);
-                    break;
+                float q = s / 3f;
+                for (int a = 0; a < 9; a++) g.FillRectangle(a % 2 == 0 ? br : dim, x + a / 3 * q + 0.5f, y + a % 3 * q + 0.5f, q - 1, q - 1);
+            }
+            else if (i == 11)                                                    // Weichzeichnen: Tropfen
+                using (GraphicsPath dp = new GraphicsPath())
+                {
+                    dp.AddBezier(cx, y - s * 0.08f, cx + s * 0.12f, y + s * 0.2f, cx + s * 0.4f, y + s * 0.38f, cx + s * 0.4f, y + s * 0.66f);
+                    dp.AddArc(cx - s * 0.4f, y + s * 0.28f, s * 0.8f, s * 0.78f, 0, 180);
+                    dp.AddBezier(cx - s * 0.4f, y + s * 0.66f, cx - s * 0.4f, y + s * 0.38f, cx - s * 0.12f, y + s * 0.2f, cx, y - s * 0.08f);
+                    dp.CloseFigure();
+                    g.FillPath(dim, dp);
+                    g.DrawPath(p, dp);
+                }
+            else if (i == 9) Ui.StrC(g, "1", fontCap, c, new RectangleF(x - s * 0.12f, y - s * 0.12f, s * 1.24f, s * 1.24f));
+            else if (i == BGif) Ui.IconGif(g, c, x, y, s);
+            else if (i == BAfter)
+            {
+                Ui.CheckBox(g, Cfg.CloseAfter, c, pw, new RectangleF(r.X + (2 * f - s) / 2f, y, s, s));
+                if (r.Width > 2 * f) Ui.Str(g, L.CloseAfter, fontCap, c, r.X + 2 * f - 1, r.Y, r.Height);
+            }
+            else if (i == BUndo || i == BRedo)
+            {
+                GraphicsState st = g.Save();
+                if (i == BRedo)                                                 // gespiegelt
+                {
+                    g.TranslateTransform(2 * cx, 0);
+                    g.ScaleTransform(-1, 1);
+                }
+                using (Pen ap = new Pen(c, pw))
+                using (AdjustableArrowCap cap = new AdjustableArrowCap(3, 3))
+                {
+                    ap.StartCap = LineCap.Round;
+                    ap.CustomEndCap = cap;
+                    g.DrawArc(ap, x, y, s, s, 20, -260);
+                }
+                g.Restore(st);
             }
         }
     }
+
+    public const string IconText = "L -5 20 -5 0 15 0|L 85 0 105 0 105 20|L 105 80 105 100 85 100|L 15 100 -5 100 -5 80|L 22 32 78 32|L 22 50 78 50|L 22 68 56 68";
+    public const string IconGif = "Q -20 8 120 92";
+    public const string IconPin = "L 24 0 76 0|L 34 0 34 36 14 60 86 60 66 36 66 0|L 50 60 50 105";
+    public const string IconSave = "L 50 0 50 62|L 26 38 50 62 74 38|L 0 72 0 100 100 100 100 72";
+    public const string IconAdd = "L 28 6 8 6 8 104 92 104 92 6 72 6|R 32 -6 68 16|L 50 38 50 86|L 26 62 74 62";
+    public const string IconShare = "L 36 14 0 14 0 100 86 100 86 72|L 68 -4 100 26 68 56|S 100 26 66 28 42 42 30 72";
+    public const string IconCopy = "L 28 15.4 28 0 100 0 100 72 84.6 72|Q 0 28 72 100";
+
+    // Symbole der Knoepfe als Linien in Prozent der Symbolgroesse, Teile mit | getrennt:
+    // L Linienzug, S weiche Kurve, R Rechteck, F gefuelltes Rechteck, E Ellipse, Q rundes Rechteck (jeweils links oben, rechts unten)
+    static readonly string[] IconLines = new string[] {
+        "L 0 34 0 0 34 0|L 66 0 100 0 100 34|L 100 66 100 100 66 100|L 34 100 0 100 0 66",      // Bereich
+        "R 0 8 100 92|F 0 8 100 35",                                                            // Fenster
+        "R 0 0 100 70|L 50 70 50 100|L 22 100 78 100",                                          // Vollbild
+        "L 0 100 100 0|L 50 0 100 0 100 50",                                                    // Pfeil
+        "R 0 10 100 90", "E 0 0 100 100",                                                       // Rechteck, Ellipse
+        "S 0 100 33.33 25 66.67 75 100 0",                                                      // Stift
+        "L 15 50 85 50",                                                                        // Textmarker
+        "L 8 20 8 0 92 0 92 20|L 50 0 50 100|L 32 100 68 100",                                  // Text
+        "E -12 -12 112 112",                                                                    // Nummer
+        "", "", "", "", "",                                                                     // Verpixeln, Weichzeichnen, Farbe, Zurueck, Wiederholen
+        IconText,      // Text erkennen
+        IconGif,                                                                       // GIF
+        IconPin,                       // Anheften
+        IconSave,                         // Speichern
+        IconAdd,          // Hinzufuegen: Klemmbrett mit Plus
+        IconShare,
+        IconCopy,                                    // Kopieren
+        "",                                                                                     // Haken "Nach Aktion schliessen"
+        "L 10 10 90 90|L 90 10 10 90" };                                                        // Schliessen
 
     void RenderToolbar()
     {
@@ -1938,16 +3393,11 @@ sealed class Overlay : Form
         using (Graphics g = Graphics.FromImage(tbBmp))
         {
             g.Clear(Color.Transparent);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            Ui.Soft(g);
             g.TranslateTransform(Sh, Sh);
             Ui.PanelBg(g, new RectangleF(0, 0, tbSize.Width, tbSize.Height), f * 0.6f);
             float pw = Math.Max(1.5f, f / 8f), rad = f * 0.35f;
-            using (SolidBrush hot = new SolidBrush(Color.FromArgb(28, 255, 255, 255)))
-            using (SolidBrush down = new SolidBrush(Color.FromArgb(52, 255, 255, 255)))
-            using (SolidBrush soft = new SolidBrush(Color.FromArgb(64, Ui.Accent)))
-            using (SolidBrush acc = new SolidBrush(Ui.Accent))
-            using (Pen line = new Pen(Color.FromArgb(30, 255, 255, 255), 1))
+            using (Pen line = new Pen(Ui.White(30), 1))
             {
                 for (int i = 0; i < BtnCount; i++)
                 {
@@ -1959,17 +3409,17 @@ sealed class Overlay : Form
                     }
                     bool on = BtnActive(i), dis = BtnDisabled(i);
                     RectangleF br = new RectangleF(r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
-                    if (on && i < 10)
+                    if (on && i < BColor)
                     {
-                        Ui.FillRound(g, soft, br, rad);
-                        Ui.FillRound(g, acc, new RectangleF(r.X + r.Width * 0.3f, r.Bottom - 4.5f, r.Width * 0.4f, 2.5f), 1.25f);
+                        Ui.FillRound(g, Color.FromArgb(64, Ui.Accent), br, rad);
+                        Ui.FillRound(g, Ui.Accent, new RectangleF(r.X + r.Width * 0.3f, r.Bottom - 4.5f, r.Width * 0.4f, 2.5f), 1.25f);
                     }
+                    if (i == BCopy) Ui.FillRound(g, Ui.Accent, br, rad);          // Hauptaktion
                     if (!dis)
                     {
-                        if (i == downBtn) Ui.FillRound(g, down, br, rad);
-                        else if (i == hotBtn) Ui.FillRound(g, hot, br, rad);
+                        if (i == downBtn || i == hotBtn) Ui.FillRound(g, Ui.White(i == downBtn ? 52 : 28), br, rad);
                     }
-                    Color c = dis ? Color.FromArgb(80, Ui.Text) : (on ? Color.White : Ui.Text);
+                    Color c = dis ? Color.FromArgb(80, Ui.Text) : (on || i == BCopy ? Color.White : Ui.Text);
                     DrawIcon(g, i, r, c, pw);
                 }
             }
@@ -1996,9 +3446,11 @@ sealed class Overlay : Form
         BtnName = L.ButtonNames();
         BtnKeys = new string[][] {
             new string[] { "R" }, new string[] { "F" }, new string[] { "V" },
-            new string[] { "2" }, new string[] { "3" }, new string[] { "4" }, new string[] { "5" }, new string[] { "6" }, new string[] { "7" }, new string[] { "8" },
-            null, null, null, null, null, null,
-            new string[] { ctrl, "Z" }, new string[] { ctrl, "Y" }, new string[] { ctrl, "C" }, new string[] { ctrl, "S" }, new string[] { L.KeyEsc } };
+            new string[] { "5" }, new string[] { "4" }, new string[] { "3" }, new string[] { "2" }, new string[] { "6" }, new string[] { "9" }, new string[] { "8" }, new string[] { "7" }, new string[] { "0" },
+            null, new string[] { ctrl, "Z" }, new string[] { ctrl, "Y" },
+            new string[] { "T" }, new string[] { "G" }, new string[] { "P" }, new string[] { ctrl, "S" }, new string[] { ctrl, L.KeyShift, "C" }, new string[] { "S" }, new string[] { ctrl, "C" },
+            null, new string[] { L.KeyEsc },
+            null, null, null, null, null, null };
     }
 
     // Reihenfolge = Anzeige von links nach rechts; Prio: je groesser, desto eher faellt der Hinweis bei Platzmangel weg
@@ -2007,15 +3459,18 @@ sealed class Overlay : Form
         string ctrl = L.KeyCtrl;
         hints.Clear();
         AddHint(3, L.Region, null, L.CapDrag);
-        AddHint(8, L.Window, null, "F");
+        if (still.IsEmpty) AddHint(8, L.Window, null, "F");
         AddHint(9, L.FullScreen, null, "V");
         AddHint(6, L.Browse, null, L.CapWheel).Multi = true;
         AddHint(5, L.Mark, null, L.CapWheelClick).Count = true;
-        AddHint(4, L.HoldSwitch, null, L.KeySpace);
-        AddHint(11, L.Tool, "–", "1", "8");
+        if (still.IsEmpty) AddHint(4, L.HoldSwitch, null, L.KeySpace);
+        AddHint(11, L.Tool, "–", "1", "0");
         AddHint(10, L.Undo, "+", ctrl, "Z");
         AddHint(1, L.Copy, "+", ctrl, "C");
         AddHint(7, L.Save, "+", ctrl, "S");
+        AddHint(11, L.ReadText, null, "T");
+        AddHint(12, "GIF", null, "G").Multi = true;
+        AddHint(13, L.Pin, null, "P");
         AddHint(2, L.Close, null, L.KeyEsc);
     }
 
@@ -2155,28 +3610,23 @@ sealed class Overlay : Form
         Ui.Str(g, ts, font, Ui.Sub, panel.Right - f - (float)Math.Ceiling(Ui.TextW(mg, ts, font)), track.Y, track.Height);
 
         float bh = Math.Max(2, u / 2);
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
-            Ui.FillRound(g, b, new RectangleF(track.X - bh, cy - bh / 2, track.Width + 2 * bh, bh), bh / 2);
+        Ui.FillRound(g, Ui.White(30), new RectangleF(track.X - bh, cy - bh / 2, track.Width + 2 * bh, bh), bh / 2);
 
         float tw = Math.Max(2f, f / 6f), th = f, dot = Math.Max(3f, f / 4f);
-        using (SolidBrush tick = new SolidBrush(Color.FromArgb(120, 255, 255, 255)))
-        using (SolidBrush hot = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
-        using (SolidBrush green = new SolidBrush(Ui.Green))
-        using (SolidBrush acc = new SolidBrush(Ui.Accent))
         {
             for (int i = 0; i < rec.Count; i++)
             {
                 if (i == idx) continue;
                 float x = TickX(i);
                 bool mk = markedIdx.Contains(i);
-                g.FillRectangle(mk ? green : (i == hotTick ? hot : tick), x - tw / 2, cy - th / 2, tw, th);
-                if (mk) g.FillEllipse(green, x - dot / 2, cy + th / 2 + 2, dot, dot);
+                Ui.Box(g, mk ? Ui.Green : Ui.White(i == hotTick ? 235 : 120), new RectangleF(x - tw / 2, cy - th / 2, tw, th));
+                if (mk) Ui.Dot(g, Ui.Green, x - dot / 2, cy + th / 2 + 2, dot);
             }
             // Abspielkopf
             float px = TickX(idx), ph = f * 1.5f, kd = f * 0.7f;
-            Ui.FillRound(g, acc, new RectangleF(px - tw, cy - ph / 2, tw * 2, ph), tw);
-            g.FillEllipse(acc, px - kd / 2, cy - ph / 2 - kd * 0.6f, kd, kd);
-            if (markedIdx.Contains(idx)) g.FillEllipse(green, px - dot / 2, cy + ph / 2 + 2, dot, dot);
+            Ui.FillRound(g, Ui.Accent, new RectangleF(px - tw, cy - ph / 2, tw * 2, ph), tw);
+            Ui.Dot(g, Ui.Accent, px - kd / 2, cy - ph / 2 - kd * 0.6f, kd);
+            if (markedIdx.Contains(idx)) Ui.Dot(g, Ui.Green, px - dot / 2, cy + ph / 2 + 2, dot);
         }
     }
 
@@ -2209,7 +3659,7 @@ sealed class Overlay : Form
                 x += u;
                 int pw = CountPillW(), ph = (int)(f * 1.2f);
                 RectangleF pr = new RectangleF(x, hintY + (capH - ph) / 2, pw, ph);
-                using (SolidBrush b = new SolidBrush(Ui.Green)) Ui.FillRound(g, b, pr, ph / 2f);
+                Ui.FillRound(g, Ui.Green, pr, ph / 2f);
                 Ui.StrC(g, marked.Count.ToString(), fontCap, Color.FromArgb(12, 36, 22), pr);
             }
         }
@@ -2226,8 +3676,7 @@ sealed class Overlay : Form
         using (Graphics g = Graphics.FromImage(panelBmp))
         {
             g.Clear(Color.Transparent);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            Ui.Soft(g);
             g.TranslateTransform(Sh - panel.X, Sh - panel.Y);   // ab hier in Maskenkoordinaten
             Ui.PanelBg(g, panel, f * 0.6f);
             if (rec.Count > 1) DrawTimeline(g);
@@ -2243,12 +3692,17 @@ sealed class Overlay : Form
     }
 
     // ---- kurze Meldung oben in der Maske ----
-    void ShowToast(string text)
+    void ShowToast(string text) { ShowToast(text, Ui.Green); }
+
+    void ShowToast(string text, Color dot)
     {
+        toastDot = dot;
         if (toastText != null) Invalidate(Rectangle.Inflate(toastRect, Sh + 1, Sh + 1));
         toastText = text;
         int w = (int)Math.Ceiling(Ui.TextW(mg, text, fontCap)) + (int)(f * 2.8f), h = 2 * f;
-        toastRect = new Rectangle((W - w) / 2, 2 * f, w, h);
+        HideTip();
+        Rectangle bar = ToolbarRect();                          // gleich neben der Leiste, wo man gerade hinsieht
+        toastRect = new Rectangle(bar.X + (bar.Width - w) / 2, Beside(bar, h), w, h);
         Invalidate(Rectangle.Inflate(toastRect, Sh + 1, Sh + 1));
         toastTimer.Stop();
         toastTimer.Start();
@@ -2265,11 +3719,10 @@ sealed class Overlay : Form
     void DrawToast(Graphics g)
     {
         Rectangle r = toastRect;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Ui.Soft(g);
         Ui.PanelBg(g, r, r.Height / 2f);
         float d = f * 0.6f;
-        using (SolidBrush b = new SolidBrush(Ui.Green)) g.FillEllipse(b, r.X + f * 0.8f, r.Y + (r.Height - d) / 2f, d, d);
+        Ui.Dot(g, toastDot, r.X + f * 0.8f, r.Y + (r.Height - d) / 2f, d);
         Ui.Str(g, toastText, fontCap, Ui.Text, r.X + f * 1.8f, r.Y, r.Height);
     }
 
@@ -2337,7 +3790,7 @@ sealed class Overlay : Form
         g.SmoothingMode = SmoothingMode.None;
         // Rahmen direkt ausserhalb der Auswahl; am Bildschirmrand auf dem letzten Pixel
         int x1 = Math.Max(0, sel.X - 1), y1 = Math.Max(0, sel.Y - 1), x2 = Math.Min(W - 1, sel.Right), y2 = Math.Min(H - 1, sel.Bottom);
-        using (Pen sh = new Pen(Color.FromArgb(90, 0, 0, 0), 1)) g.DrawRectangle(sh, x1 - 1, y1 - 1, x2 - x1 + 2, y2 - y1 + 2);
+        Ui.Frame(g, Ui.Black(90), 1, x1 - 1, y1 - 1, x2 - x1 + 2, y2 - y1 + 2);
         using (Pen pen = new Pen(Ui.Accent, 1))
         {
             g.DrawRectangle(pen, x1, y1, x2 - x1, y2 - y1);
@@ -2357,8 +3810,7 @@ sealed class Overlay : Form
             }
         }
         Rectangle lr = SizeLabelRect();
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Ui.Soft(g);
         Ui.Pill(g, lr, f * 0.35f);
         Ui.StrC(g, SizeText(), fontCap, Ui.Text, lr);
     }
@@ -2367,11 +3819,10 @@ sealed class Overlay : Form
     {
         g.SmoothingMode = SmoothingMode.None;
         Rectangle r = hoverRect;
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(26, Ui.Accent))) g.FillRectangle(b, r);
-        using (Pen p = new Pen(Ui.Accent, 2)) g.DrawRectangle(p, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+        Ui.Box(g, Color.FromArgb(26, Ui.Accent), r);
+        Ui.Frame(g, Ui.Accent, 2, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
         if (hoverLbl == null) return;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Ui.Soft(g);
         Ui.Pill(g, hoverLblRect, f * 0.35f);
         Ui.StrC(g, hoverLbl, fontCap, Ui.Text, hoverLblRect);
     }
@@ -2381,7 +3832,7 @@ sealed class Overlay : Form
     void Track(Point pt)
     {
         if (drag != 0 || IsDisposed) return;
-        bool overTb = TbVisible && ToolbarRect().Contains(pt);
+        bool overTb = OverBar(pt);
         SetHotBtn(overTb ? BtnAt(pt) : -1);
         bool overPanel = !overTb && ScrubRect().Contains(pt);
         int tick = overPanel ? NearestTick(pt.X) : -1;
@@ -2390,14 +3841,14 @@ sealed class Overlay : Form
             hotTick = tick;
             PanelChanged();
         }
-        Cursor c = Cursors.Cross;
+        Cursor c = tool == 8 ? (txt != null && ShapeBounds(txt).Contains(pt) ? Cursors.SizeAll : Cursors.IBeam) : Cursors.Cross;
         if (overTb) c = Cursors.Default;
         else if (overPanel) c = Cursors.Hand;
         else if (tool == 0 && hasSel)
         {
             int h = HandleAt(pt);
             if (h >= 0) c = HandleCursor(h);
-            else if (sel.Contains(pt)) c = Cursors.SizeAll;
+            else if (sel != lim && sel.Contains(pt)) c = Cursors.SizeAll;
         }
         if (Cursor != c) Cursor = c;
         if (!overTb && !overPanel) UpdateHover(pt);
@@ -2413,25 +3864,31 @@ sealed class Overlay : Form
         if (drag != 0) return;
         if (e.Button == MouseButtons.Right)
         {
-            if (hasSel) ClearSel(); else Close();
+            if (palOpen) SetPal(false);
+            else if (txt != null) CommitText();
+            else if (hasSel) ClearSel(); else Close();
             return;
         }
         if (e.Button == MouseButtons.Middle) { Mark(); return; }
         if (e.Button != MouseButtons.Left) return;
         HideTip();
-        if (TbVisible && ToolbarRect().Contains(pt))
+        if (OverBar(pt))
         {
             drag = 6;
             downBtn = BtnAt(pt);
+            // Farben klappen schon beim Druecken auf: ziehen und loslassen waehlt in einem Zug
+            if (downBtn < BSwatch) SetPal(downBtn == BColor && !palOpen && !BtnDisabled(BColor));
             ToolbarChanged();
             return;
         }
+        SetPal(false);
         if (ScrubRect().Contains(pt))
         {
             drag = 4;
             ScrubTo(pt.X);
             return;
         }
+        if (tool == 8) { TextDown(pt); return; }
         if (tool != 0) { BeginShape(pt); return; }
         drag = 1;
         if (hasSel)
@@ -2441,7 +3898,7 @@ sealed class Overlay : Form
             else if (sel.Contains(pt))
             {
                 // Doppelklick in die Auswahl: kopieren - aber nur, wenn schon der erste Klick ruhig in der Auswahl lag
-                if (e.Clicks == 2 && armed) { drag = 0; CopyAndClose(); return; }
+                if (e.Clicks == 2 && armed) { drag = 0; CopyImage(false); return; }
                 drag = 2;
             }
         }
@@ -2458,29 +3915,31 @@ sealed class Overlay : Form
         if (drag == 0) { Track(pt); return; }
         if (drag == 4) { ScrubTo(pt.X); return; }
         if (drag == 5) { ShapeMove(pt); return; }
-        if (drag == 6) return;
+        if (drag == 6) { if (downBtn == BColor) SetHotBtn(BtnAt(pt)); return; }
+        if (drag == 7) { TextMove(pt); return; }
         int dx = pt.X - dragStart.X, dy = pt.Y - dragStart.Y;
         if (!dragMoved && Math.Abs(dx) + Math.Abs(dy) < 4) return;
+        if (drag == 2 && selStart == lim) drag = 1;             // alles ausgewaehlt: da gibt es nichts zu verschieben, also neu ziehen
         Rectangle n;
         if (drag == 1)
         {
-            int ax = Ui.Clamp(dragStart.X, 0, W), ay = Ui.Clamp(dragStart.Y, 0, H), bx = Ui.Clamp(pt.X, 0, W), by = Ui.Clamp(pt.Y, 0, H);
+            int ax = Ui.Clamp(dragStart.X, lim.Left, lim.Right), ay = Ui.Clamp(dragStart.Y, lim.Top, lim.Bottom), bx = Ui.Clamp(pt.X, lim.Left, lim.Right), by = Ui.Clamp(pt.Y, lim.Top, lim.Bottom);
             int x1 = Math.Min(ax, bx), x2 = Math.Max(ax, bx), y1 = Math.Min(ay, by), y2 = Math.Max(ay, by);
-            if (x2 == x1) { if (x2 < W) x2++; else x1--; }
-            if (y2 == y1) { if (y2 < H) y2++; else y1--; }
+            if (x2 == x1) { if (x2 < lim.Right) x2++; else x1--; }
+            if (y2 == y1) { if (y2 < lim.Bottom) y2++; else y1--; }
             n = Rectangle.FromLTRB(x1, y1, x2, y2);
         }
         else if (drag == 2)
         {
-            n = new Rectangle(Ui.Clamp(selStart.X + dx, 0, W - selStart.Width), Ui.Clamp(selStart.Y + dy, 0, H - selStart.Height), selStart.Width, selStart.Height);
+            n = new Rectangle(Ui.Clamp(selStart.X + dx, lim.Left, lim.Right - selStart.Width), Ui.Clamp(selStart.Y + dy, lim.Top, lim.Bottom - selStart.Height), selStart.Width, selStart.Height);
         }
         else
         {
             int l = selStart.Left, t = selStart.Top, r = selStart.Right, b = selStart.Bottom, hd = dragHandle;
-            if (hd == 0 || hd == 6 || hd == 7) l = Ui.Clamp(l + dx, 0, r - MinSel);
-            if (hd == 2 || hd == 3 || hd == 4) r = Ui.Clamp(r + dx, l + MinSel, W);
-            if (hd == 0 || hd == 1 || hd == 2) t = Ui.Clamp(t + dy, 0, b - MinSel);
-            if (hd == 4 || hd == 5 || hd == 6) b = Ui.Clamp(b + dy, t + MinSel, H);
+            if (hd == 0 || hd == 6 || hd == 7) l = Ui.Clamp(l + dx, lim.Left, r - MinSel);
+            if (hd == 2 || hd == 3 || hd == 4) r = Ui.Clamp(r + dx, l + MinSel, lim.Right);
+            if (hd == 0 || hd == 1 || hd == 2) t = Ui.Clamp(t + dy, lim.Top, b - MinSel);
+            if (hd == 4 || hd == 5 || hd == 6) b = Ui.Clamp(b + dy, t + MinSel, lim.Bottom);
             n = Rectangle.FromLTRB(l, t, r, b);
         }
         if (dragMoved && hasSel && n == sel) return;
@@ -2510,7 +3969,9 @@ sealed class Overlay : Form
             drag = 0;
             downBtn = -1;
             ToolbarChanged();
-            if (!lost && b >= 0 && !BtnDisabled(b) && BtnAt(pt) == b) Press(b);
+            int at = BtnAt(pt);
+            if (b == BColor) b = at >= BSwatch ? at : -1;
+            if (!lost && b >= 0 && !BtnDisabled(b) && at == b) Press(b);
             if (!IsDisposed) Track(pt);
             return;
         }
@@ -2522,7 +3983,7 @@ sealed class Overlay : Form
             Track(pt);
             return;
         }
-        if (d == 4)
+        if (d == 4 || d == 7)
         {
             drag = 0;
             Track(pt);
@@ -2570,7 +4031,8 @@ sealed class Overlay : Form
         wheelAcc += e.Delta;
         int n = wheelAcc / 120;
         wheelAcc -= n * 120;
-        if (n != 0) Step(-n);
+        if (n == 0) return;
+        if (txt != null) ScaleText(n); else Step(-n);        // beim Schreiben: Schriftgroesse
     }
 
     protected override void OnMouseLeave(EventArgs e)
@@ -2584,7 +4046,8 @@ sealed class Overlay : Form
     // ---- Leertaste halten: Maske weg, Fenster wechseln; loslassen: neues Bild ----
     public void BeginPeek()
     {
-        if (IsDisposed || busy || peekHidden) return;
+        if (IsDisposed || busy || peekHidden || !CanPeek) return;
+        CommitText();
         drag = 0;
         dragMoved = false;
         downBtn = -1;
@@ -2596,6 +4059,7 @@ sealed class Overlay : Form
         if (curShape != null) { DropCache(curShape); curShape = null; }
         if (hasSel && (sel.Width < MinSel || sel.Height < MinSel)) hasSel = false;
         HideTip();
+        SetPal(false);
         fadeTimer.Stop();
         Hide();
         peekHidden = true;
@@ -2630,6 +4094,7 @@ sealed class Overlay : Form
         Native.SetForegroundWindow(Handle);
         Invalidate();
         Track(MousePt());
+        CheckClip();                                         // liegt etwas Ergaenzbares drin?
         Update();
         StartFade();
     }
@@ -2638,20 +4103,22 @@ sealed class Overlay : Form
     public static bool WantsKey(Keys k, bool ctrl)
     {
         if (k == Keys.Escape || k == Keys.Left || k == Keys.Right || k == Keys.Home || k == Keys.End || k == Keys.Return) return true;
-        if (!ctrl && ((k >= Keys.D1 && k <= Keys.D8) || k == Keys.R || k == Keys.F || k == Keys.V)) return true;
+        if (!ctrl && ((k >= Keys.D1 && k <= Keys.D9) || k == Keys.D0 || k == Keys.R || k == Keys.F || k == Keys.V || k == Keys.T || k == Keys.G || k == Keys.P || k == Keys.S)) return true;
         return ctrl && (k == Keys.C || k == Keys.S || k == Keys.Z || k == Keys.Y || k == Keys.A);
     }
 
-    public void HandleKey(Keys k, bool ctrl)
+    public void HandleKey(Keys k, bool ctrl, bool shift)
     {
         if (IsDisposed || busy || peekHidden) return;
         clickArmed = false;
-        if (k == Keys.Escape) Close();
+        bool pal = palOpen;
+        SetPal(false);
+        if (k == Keys.Escape) { if (!pal) Close(); }
         else if (k == Keys.Left) Step(-1);
         else if (k == Keys.Right) Step(1);
         else if (k == Keys.Home) LoadFrame(0);
         else if (k == Keys.End) LoadFrame(rec.Count - 1);
-        else if (k == Keys.Return || (ctrl && k == Keys.C)) CopyAndClose();
+        else if (k == Keys.Return || (ctrl && k == Keys.C)) CopyImage(ctrl && shift && k == Keys.C);
         else if (ctrl && k == Keys.S) SaveAndClose();
         else if (ctrl && k == Keys.Z) Undo();
         else if (ctrl && k == Keys.Y) Redo();
@@ -2660,27 +4127,16 @@ sealed class Overlay : Form
         else if (k == Keys.V) FullSel();
         else if (k == Keys.R) SetMode(0);
         else if (k == Keys.F) SetMode(1);
-        else if (k >= Keys.D1 && k <= Keys.D8) SetTool(k - Keys.D1);
+        else if (k == Keys.T) ReadText(shift);
+        else if (k == Keys.G) GifAndClose();
+        else if (k == Keys.P) PinAndClose();
+        else if (k == Keys.S) ShareAndClose();
+        else if (k == Keys.D0) SetTool(9);
+        else if (k >= Keys.D1 && k <= Keys.D9) SetTool(k - Keys.D1);
     }
 
     // ---- Ergebnis ----
-    Bitmap Crop(Rectangle r)
-    {
-        r.Intersect(new Rectangle(0, 0, W, H));
-        if (r.Width < 1 || r.Height < 1) r = new Rectangle(0, 0, W, H);
-        Bitmap b = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);
-        using (Graphics g = Graphics.FromImage(b))
-        {
-            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(frame, new Rectangle(0, 0, r.Width, r.Height), r, GraphicsUnit.Pixel);
-            g.PixelOffsetMode = PixelOffsetMode.Default;
-            g.InterpolationMode = InterpolationMode.Default;
-            g.TranslateTransform(-r.X, -r.Y);
-            DrawShapes(g, r);      // Zeichnungen gehoeren ins Bild
-        }
-        return b;
-    }
+    Bitmap Crop(Rectangle r) { return ink.Crop(r, shapes, curShape); }
 
     // Fehlermeldung; solange sie offen ist, gehen Enter und Esc an sie und nicht an die Maske
     void Fail(string text)
@@ -2690,26 +4146,32 @@ sealed class Overlay : Form
         finally { busy = false; }
     }
 
-    // Ist genau dieser Ausschnitt (Bild, Flaeche, Zeichnungen) schon gemerkt?
-    bool IsMarked(Rectangle r)
+    MarkKey KeyOf(Rectangle r)
     {
-        foreach (MarkKey k in markKeys) if (k.Idx == idx && k.Ver == editVer && k.R == r) return true;
-        return false;
+        MarkKey k = new MarkKey();
+        k.Idx = idx;
+        k.Ver = editVer;
+        k.R = r;
+        return k;
+    }
+
+    // Datei, in der genau dieser Ausschnitt (Bild, Flaeche, Zeichnungen) schon liegt, sonst null
+    string FileOf(MarkKey k)
+    {
+        int i = markKeys.IndexOf(k);
+        return i >= 0 ? marked[i] : (lastFile != null && lastKey.Equals(k) ? lastFile : null);
     }
 
     void Mark()
     {
+        CommitText();
         try
         {
             Rectangle cr = CropRect();
             string path = History.NewPath();
             Bitmap b = Crop(cr);
             marked.Add(path);
-            MarkKey k = new MarkKey();
-            k.Idx = idx;
-            k.Ver = editVer;
-            k.R = cr;
-            markKeys.Add(k);
+            markKeys.Add(KeyOf(cr));
             if (!markedIdx.Contains(idx)) markedIdx.Add(idx);
             History.SaveAsync(b, path);      // PNG entsteht im Hintergrund, die Maske bleibt sofort bedienbar
             LayoutHints();
@@ -2719,89 +4181,193 @@ sealed class Overlay : Form
         catch (Exception ex) { Fail(L.MarkFailed(ex.Message)); }
     }
 
-    void CopyAndClose()
+    // Text im Ausschnitt erkennen und kopieren. Gelesen wird das Original ohne Markierungen; verpixelte und
+    // weichgezeichnete Stellen sind vorher einfarbig uebermalt. Die Maske bleibt offen, bis das Ergebnis da ist:
+    // wird kein Text gefunden, kann man gleich einen anderen Bereich waehlen.
+    void ReadText(bool add)
     {
-        string done = null, path = null;
+        if (drag != 0 || reading) return;
+        CommitText();
+        Bitmap b;
+        try { b = ink.Crop(CropRect(), NoShapes, null); }
+        catch (Exception ex) { Fail(L.OcrFailed(ex.Message)); return; }
+        Point at = CropRect().Location;
+        using (Graphics g = Graphics.FromImage(b))
+        using (Bitmap dot = new Bitmap(1, 1, PixelFormat.Format24bppRgb))
+        using (Graphics dg = Graphics.FromImage(dot))
+            foreach (Shape s in shapes)
+            {
+                Rectangle r = s.Kind == 6 || s.Kind == 9 ? MosaicArea(s) : Rectangle.Empty;
+                if (r.IsEmpty) continue;
+                Ui.Scale(dg, frame, new Rectangle(0, 0, 1, 1), r, InterpolationMode.HighQualityBilinear);     // mittlere Farbe
+                r.Offset(-at.X, -at.Y);
+                Ui.Box(g, dot.GetPixel(0, 0), r);
+            }
+        reading = true;
+        ShowToast(L.OcrBusy, Ui.Accent);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            List<string> lines = null;
+            string err = null;
+            try { lines = Ocr.Read(b); }
+            catch (Exception ex) { err = ex.Message; }
+            finally { b.Dispose(); }
+            try { BeginInvoke((MethodInvoker)delegate { ReadDone(lines, err, add); }); } catch { }      // Maske schon zu: verwerfen
+        });
+    }
+
+    void ReadDone(List<string> lines, string err, bool add)
+    {
+        reading = false;
+        if (IsDisposed) return;
+        if (err != null) { Fail(L.OcrFailed(err)); return; }
+        if (lines == null) { Fail(L.NoOcr); return; }
+        if (lines.Count == 0) { ShowToast(L.NoText, Ui.Sub); return; }
+        string text = string.Join("\r\n", lines.ToArray()), done = L.TextCopied(lines.Count);
+        History.SaveText(text);
+        try
+        {
+            if (!add) Clip.SetText(text);
+            else if ((done = Clip.Add(null, text)) == null) { ShowToast(L.ClipOther, Ui.Sub); return; }
+        }
+        catch (Exception ex) { Fail(L.CopyFailed(ex.Message)); return; }
+        Finish(done, true);
+    }
+
+    // Die aufgenommenen Bilder (oder die zwischen der ersten und letzten gemerkten Stelle) als GIF.
+    // Gerechnet wird erst jetzt und in einem eigenen Thread; die Maske ist sofort weg oder bleibt bedienbar.
+    void GifAndClose()
+    {
+        if (drag != 0 || rec.Count < 2) return;
+        if (Gif.Busy == rec) { ShowToast(L.GifBusy, Ui.Accent); return; }
+        CommitText();
+        int from = 0, to = rec.Count - 1;
+        if (markedIdx.Count >= 2)
+        {
+            from = to;
+            to = 0;
+            foreach (int i in markedIdx) { from = Math.Min(from, i); to = Math.Max(to, i); }
+        }
+        List<Shape> copy = new List<Shape>();
+        foreach (Shape s in shapes) copy.Add(s.Copy());
+        try { Gif.Start(rec, from, to, CropRect(), copy, f, rec.Bounds); }
+        catch (Exception ex) { Fail(L.GifFailed(ex.Message)); return; }
+        Finish(L.GifBusy, false);
+    }
+
+    // Ausschnitt als kleines Fenster genau dort stehen lassen, wo er aufgenommen wurde
+    void PinAndClose()
+    {
+        if (drag != 0) return;
+        CommitText();
+        Rectangle cr = CropRect();
+        try { new PinForm(Crop(cr), new Point(rec.Bounds.X + cr.X, rec.Bounds.Y + cr.Y)).Show(); }
+        catch (Exception ex) { Fail(L.Error(ex.Message)); return; }
+        if (!Cfg.CloseAfter) BringToFront();                 // es wartet hinter der Maske, bis sie zugeht
+        Finish(Cfg.CloseAfter ? null : L.Pinned, true);
+    }
+
+    // Ausschnitt und alle gemerkten Stellen kopieren. add: zum Inhalt der Zwischenablage dazu, statt ihn zu ersetzen
+    void CopyImage(bool add)
+    {
+        CommitText();
+        string done = null;
         Bitmap b = null;
         try
         {
-            Rectangle cr = CropRect();
-            b = Crop(cr);
-            // Der aktuelle Ausschnitt gehoert dazu, ausser genau er ist schon gemerkt
-            if (!IsMarked(cr))
+            MarkKey key = KeyOf(CropRect());
+            b = Crop(key.R);
+            string path = FileOf(key);
+            bool fresh = path == null;
+            if (fresh)
             {
-                try { path = History.NewPath(); } catch { }
+                try { path = History.NewPath(); } catch { if (add) throw; }
             }
-            DataObject data = new DataObject();
-            System.Collections.Specialized.StringCollection files = null;
-            if (marked.Count + (path != null ? 1 : 0) > 1)
+            List<string> files = new List<string>(marked);
+            if (path != null && !files.Contains(path)) files.Add(path);
+            if (add || files.Count > 1)
             {
-                // mehrere Stellen: als Dateien in die Zwischenablage (Discord fuegt alle ein);
-                // dafuer muessen alle Dateien fertig geschrieben sein
-                if (path != null)
-                {
-                    try { History.Save(b, path); marked.Add(path); } catch { }
-                    path = null;
-                }
+                // Mehrere Stellen: als Dateien in die Zwischenablage (Discord fuegt alle ein);
+                // dafuer muessen alle fertig geschrieben sein
+                if (fresh && path != null) History.Save(b, path);
                 History.WaitPending(10000);
-                files = new System.Collections.Specialized.StringCollection();
-                foreach (string p in marked) if (File.Exists(p)) files.Add(p);
-            }
-            if (files != null && files.Count > 1)
-            {
-                data.SetFileDropList(files);
-                done = L.ImagesCopied(files.Count);
+                files.RemoveAll(delegate(string p) { return !File.Exists(p); });
+                if (add) done = Clip.Add(files, null);
+                else { Clip.SetFiles(files); done = L.ImagesCopied(files.Count); }
             }
             else
             {
-                data.SetImage(b);
+                Clip.SetImage(b, path);
                 done = L.Copied;
+                // fuer den Verlauf im Hintergrund speichern (gibt das Bild danach frei)
+                if (fresh && path != null) { Bitmap give = b; b = null; History.SaveAsync(give, path); }
             }
-            Clipboard.SetDataObject(data, true, 4, 30);
+            lastKey = key;
+            lastFile = path;
         }
         catch (Exception ex)
         {
-            done = null;
             Fail(L.CopyFailed(ex.Message));
+            if (Cfg.CloseAfter) Close();
+            return;
         }
-        finally
+        finally { if (b != null) b.Dispose(); }
+        if (done == null) ShowToast(L.ClipOther, Ui.Sub); else Finish(done, true);
+    }
+
+    // Ausschnitt und alle gemerkten Stellen teilen. Die Maske geht immer zu, sie laege sonst ueber dem Fenster von Windows.
+    void ShareAndClose()
+    {
+        if (drag != 0) return;
+        CommitText();
+        try
         {
-            if (b != null)
+            MarkKey key = KeyOf(CropRect());
+            string path = FileOf(key);
+            if (path == null)
             {
-                // einzelnes Bild: fuer den Verlauf im Hintergrund speichern (gibt das Bild danach frei)
-                if (path != null) { try { History.SaveAsync(b, path); } catch { } }
-                else b.Dispose();
+                path = History.NewPath();
+                using (Bitmap b = Crop(key.R)) History.Save(b, path);
+                lastKey = key;
+                lastFile = path;
             }
+            List<string> files = new List<string>(marked);
+            if (!files.Contains(path)) files.Add(path);
+            History.WaitPending(10000);
+            files.RemoveAll(delegate(string p) { return !File.Exists(p); });
+            ShareForm.Open(rec.Bounds, files, "", null);
         }
-        Rectangle screen = rec.Bounds;
+        catch (Exception ex) { Fail(L.Error(ex.Message)); return; }
         Close();
-        if (done != null) Toast.Popup(screen, done);
     }
 
     void SaveAndClose()
     {
-        bool ok = false;
+        CommitText();
         try
         {
             Directory.CreateDirectory(Cfg.SaveDir);
-            string path = Path.Combine(Cfg.SaveDir, "Snipshot_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png");
+            string stem = Path.Combine(Cfg.SaveDir, "Snipshot_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss")), path = stem + ".png";
+            for (int n = 2; File.Exists(path); n++) path = stem + "_" + n + ".png";       // zweimal in derselben Sekunde
             using (Bitmap b = Crop(CropRect()))
             {
                 b.Save(path, ImageFormat.Png);
-                DataObject data = new DataObject();
-                data.SetImage(b);
-                Clipboard.SetDataObject(data, true, 4, 30);
+                Clip.SetImage(b, path);
             }
-            ok = true;
         }
-        catch (Exception ex) { Fail(L.SaveFailed(ex.Message)); }
-        Rectangle screen = rec.Bounds;
-        Close();
-        if (ok) Toast.Popup(screen, L.SavedCopied);
+        catch (Exception ex)
+        {
+            Fail(L.SaveFailed(ex.Message));
+            if (Cfg.CloseAfter) Close();
+            return;
+        }
+        Finish(L.SavedCopied, true);
     }
 
     // ---- Zeichnen ----
     protected override void OnPaintBackground(PaintEventArgs e) { }
+
+    static readonly List<Shape> NoShapes = new List<Shape>();
 
     void Blit(Graphics g, Rectangle r)
     {
@@ -2846,14 +4412,15 @@ sealed class Overlay : Form
         g.CompositingMode = CompositingMode.SourceOver;
         g.PixelOffsetMode = PixelOffsetMode.Default;
 
-        DrawShapes(g, clip);
+        ink.DrawShapes(g, clip, shapes, curShape);
+        if (txt != null) ink.DrawShapes(g, clip, NoShapes, txt);
 
         // Abdunklung: kraeftig um Auswahl oder hervorgehobenes Fenster, sonst nur leicht
         g.SmoothingMode = SmoothingMode.None;
         if (Strong)
         {
             Rectangle c = ClearArea();
-            using (SolidBrush dim = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
+            using (SolidBrush dim = new SolidBrush(Ui.Black(110)))
             {
                 g.FillRectangle(dim, 0, 0, W, c.Top);
                 g.FillRectangle(dim, 0, c.Bottom, W, H - c.Bottom);
@@ -2863,9 +4430,10 @@ sealed class Overlay : Form
         }
         else
         {
-            using (SolidBrush dim = new SolidBrush(Color.FromArgb(40, 0, 0, 0))) g.FillRectangle(dim, clip);
+            Ui.Box(g, Ui.Black(40), clip);
         }
 
+        if (txt != null) DrawCaret(g);
         if (hasSel) DrawSelection(g);
         else if (Pick && hover >= 0) DrawHover(g);
 
@@ -2884,8 +4452,170 @@ sealed class Overlay : Form
                 DrawCache(g, tbBmp, tb.Location);
             }
         }
+        if (palOpen && TbVisible) DrawPalette(g);
         if (tipOn && hotBtn >= 0) DrawTip(g);
         if (toastText != null) DrawToast(g);
+    }
+}
+
+// Teilen-Fenster von Windows; wohin es geht, waehlt der Mensch dort. Snipshot selbst schickt nichts.
+// Es braucht ein Fenster als Besitzer, das lebt, bis das Ziel die Bilder geholt hat: dieses hier, unsichtbar und 1 Pixel gross.
+// Windows laedt seine Teile dafuer erst beim ersten Aufruf.
+sealed class ShareForm : Form
+{
+    // Zugang fuer Programme ohne Store-Paket (shobjidl_core.h)
+    [ComImport, Guid("3A3DCD6C-3EAB-43DC-BCDE-45671CE800C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IInterop
+    {
+        [return: MarshalAs(UnmanagedType.IInspectable)]
+        object GetForWindow(IntPtr hwnd, [In] ref Guid iid);
+        void ShowShareUIForWindow(IntPtr hwnd);
+    }
+
+    const int OpenMs = 8000, LifeMs = 600000;       // so lange auf Windows warten; so lange darf ein Ziel lesen
+#if TEST
+    public static Action<List<string>, string> Fake;
+#endif
+    static ShareForm last;
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    readonly Stopwatch sw = Stopwatch.StartNew();
+    readonly List<Windows.Storage.IStorageItem> items;
+    readonly string title, text;
+    readonly Action<bool> end;
+    Windows.ApplicationModel.DataTransfer.DataTransferManager manager;      // festhalten, sonst kommt die Anfrage nicht an
+    IntPtr sheet;                                   // Teilen-Fenster
+    int gone;
+    bool asked, chosen, ended;
+
+    // over: Bildschirm oder Fenster, ueber dem es aufgeht. end: true geteilt, false abgebrochen
+    public static void Open(Rectangle over, List<string> files, string text, Action<bool> end)
+    {
+#if TEST
+        if (Fake != null) { Fake(files, text); if (end != null) end(true); return; }
+#endif
+        ShareForm f = new ShareForm(over, files, text, end);
+        if (last != null && !last.chosen) last.Finish(false);
+        last = f;
+        f.Show();
+        f.Activate();
+        f.BeginInvoke((MethodInvoker)f.Begin);      // erst wenn die Maske zu ist
+    }
+
+    ShareForm(Rectangle over, List<string> files, string text, Action<bool> end)
+    {
+        items = Items(files);
+        this.text = text;
+        this.end = end;
+        title = files.Count == 0 ? "Text" : files.Count == 1 ? Path.GetFileName(files[0]) : "Snipshot (" + files.Count + ")";
+        Text = "Snipshot";
+        FormBorderStyle = FormBorderStyle.None;
+        AutoScaleMode = AutoScaleMode.None;
+        StartPosition = FormStartPosition.Manual;
+        ShowInTaskbar = false;
+        Opacity = 0;
+        MinimumSize = new Size(1, 1);
+        Bounds = new Rectangle(over.X + over.Width / 2, over.Y + over.Height / 2, 1, 1);
+        timer.Interval = 500;
+        timer.Tick += delegate { Check(); };
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            cp.ExStyle |= 0x80; // TOOLWINDOW: nicht in Alt+Tab
+            return cp;
+        }
+    }
+
+    static List<Windows.Storage.IStorageItem> Items(List<string> files)
+    {
+        List<Windows.Storage.IStorageItem> list = new List<Windows.Storage.IStorageItem>();
+        foreach (string p in files)
+        {
+            Windows.Foundation.IAsyncOperation<Windows.Storage.StorageFile> op = Windows.Storage.StorageFile.GetFileFromPathAsync(Path.GetFullPath(p));
+            while (op.Status == Windows.Foundation.AsyncStatus.Started) Thread.Sleep(2);
+            if (op.Status == Windows.Foundation.AsyncStatus.Error) throw op.ErrorCode;
+            list.Add(op.GetResults());
+        }
+        return list;
+    }
+
+    void Begin()
+    {
+        try
+        {
+            Activate();
+            Native.SetForegroundWindow(Handle);
+            IInterop io = (IInterop)System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeMarshal.GetActivationFactory(typeof(Windows.ApplicationModel.DataTransfer.DataTransferManager));
+            Guid iid = new Guid("A5CAEE9B-8708-49D1-8D36-67D25A8DA00C");
+            manager = (Windows.ApplicationModel.DataTransfer.DataTransferManager)io.GetForWindow(Handle, ref iid);
+            manager.DataRequested += delegate(Windows.ApplicationModel.DataTransfer.DataTransferManager m, Windows.ApplicationModel.DataTransfer.DataRequestedEventArgs e)
+            {
+                asked = true;
+                Fill(e.Request.Data, items, title, text);
+                e.Request.Data.ShareCompleted += delegate { Later(true); };
+                e.Request.Data.ShareCanceled += delegate { Later(false); };
+            };
+            manager.TargetApplicationChosen += delegate { chosen = true; };
+            io.ShowShareUIForWindow(Handle);
+            timer.Start();
+        }
+        catch (Exception ex) { Fail(L.Error(ex.Message)); }
+    }
+
+    public static void Fill(Windows.ApplicationModel.DataTransfer.DataPackage d, List<Windows.Storage.IStorageItem> items, string title, string text)
+    {
+        d.Properties.Title = title;                 // ohne Titel zeigt Windows nichts an
+        d.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+        if (items.Count > 0) d.SetStorageItems(items);
+        if (text != "") d.SetText(text);
+        // Manche Ziele nehmen nur ein Bild und keine Dateien. Ein GIF bleibt Datei, sonst stuende es still.
+        Windows.Storage.StorageFile one = items.Count == 1 ? items[0] as Windows.Storage.StorageFile : null;
+        if (one != null && one.FileType.ToLowerInvariant() != ".gif") d.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromFile(one));
+    }
+
+    void Check()
+    {
+        if (!asked && sw.ElapsedMilliseconds > OpenMs) Fail(L.ShareNone);
+        else if (sw.ElapsedMilliseconds > LifeMs) Finish(false);
+        else if (asked && !chosen)
+        {
+            // Nicht jedes Schliessen meldet Windows als Abbruch: ist das Teilen-Fenster ohne Wahl eine Sekunde weg, ist es einer
+            if (sheet == IntPtr.Zero)
+            {
+                IntPtr h = Native.GetForegroundWindow();
+                StringBuilder name = new StringBuilder(64);
+                Native.GetClassName(h, name, 64);
+                if (name.ToString() == "ApplicationFrameWindow") sheet = h;
+                return;
+            }
+            int cloaked;
+            bool there = Native.IsWindowVisible(sheet) && !(Native.DwmGetWindowAttribute(sheet, 14, out cloaked, 4) == 0 && cloaked != 0);
+            gone = there ? 0 : gone + 1;
+            if (gone > 2) Finish(false);
+        }
+    }
+
+    void Fail(string s)
+    {
+        timer.Stop();
+        MessageBox.Show(s, "Snipshot");
+        Finish(false);
+    }
+
+    void Later(bool ok) { try { BeginInvoke((MethodInvoker)delegate { Finish(ok); }); } catch { } }     // Fenster schon zu
+
+    void Finish(bool ok)
+    {
+        if (ended) return;
+        ended = true;
+        if (last == this) last = null;
+        timer.Dispose();
+        Close();
+        if (end != null) end(ok);
+        App.Trim();
     }
 }
 
@@ -2895,19 +4625,31 @@ static class History
     const int Keep = 100;
     public static string Dir { get { return Path.Combine(Cfg.SaveDir, "Verlauf"); } }
 
+    // Kommt eine Art nicht in den Verlauf, liegen ihre Dateien hier: die Zwischenablage braucht sie trotzdem
+    // (GIF, mehrere Bilder, Hinzufuegen). Begrenzt wie der Verlauf und beim naechsten Start geleert.
+#if TEST
+    public static string TempDir { get { return Path.Combine(Cfg.SaveDir, "temp"); } }
+#else
+    public static string TempDir { get { return Path.Combine(Path.GetTempPath(), "Snipshot-Ablage"); } }
+#endif
+
     static readonly object gate = new object();
+    public static Action Changed;               // offenes Verlauf-Fenster auffrischen
     static int pending;
     static string lastPath;
 
     // Legt den Dateinamen fuer eine neue Aufnahme fest (die Datei selbst entsteht erst beim Speichern).
-    public static string NewPath()
+    public static string NewPath() { return NewPath(".png"); }
+
+    public static string NewPath(string ext)
     {
-        Directory.CreateDirectory(Dir);
+        string dir = (ext == ".gif" ? Cfg.KeepGifs : ext == ".txt" || Cfg.KeepImages) ? Dir : TempDir;
+        Directory.CreateDirectory(dir);
         lock (gate)
         {
             string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss_fff");
-            string path = Path.Combine(Dir, stamp + ".png");
-            for (int n = 2; path == lastPath || File.Exists(path); n++) path = Path.Combine(Dir, stamp + "_" + n + ".png");
+            string path = Path.Combine(dir, stamp + ext);
+            for (int n = 2; path == lastPath || File.Exists(path); n++) path = Path.Combine(dir, stamp + "_" + n + ext);
             lastPath = path;
             return path;
         }
@@ -2916,11 +4658,79 @@ static class History
     public static void Save(Bitmap b, string path)
     {
         b.Save(path, ImageFormat.Png);
-        string[] files;
-        try { files = Files(); } catch { return; }
-        for (int i = Keep; i < files.Length; i++)
+        Prune();
+    }
+
+    // Erkannter Text als eigener Eintrag; derselbe Text direkt noch einmal wird nicht doppelt abgelegt.
+    // Der Text ist da schon in der Zwischenablage oder auf dem Weg dorthin, ein Fehler hier haelt nichts auf.
+    public static void SaveText(string text)
+    {
+        if (!Cfg.KeepTexts) return;
+        try
         {
-            try { File.Delete(files[i]); } catch { }     // eine gerade geoeffnete Datei haelt den Rest nicht auf
+            string last = Array.Find(All(), IsText);
+            if (last != null && File.ReadAllText(last) == text) return;
+            File.WriteAllText(NewPath(".txt"), text, Encoding.UTF8);
+        }
+        catch { return; }
+        Prune();
+        if (Changed != null) Changed();
+    }
+
+    public static bool IsText(string path) { return path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase); }
+
+    // Nur eigene Texte (Name beginnt mit dem Zeitpunkt), also weder Kategorien.txt noch fremde Notizen
+    static bool IsOwnText(string path)
+    {
+        DateTime t;
+        string n = Path.GetFileName(path);
+        return IsText(n) && n.Length > 19 && DateTime.TryParseExact(n.Substring(0, 19), "yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out t);
+    }
+
+    // Zwischenlager auf die neuesten keep Dateien kuerzen; was in der Zwischenablage liegt, bleibt
+    static void PruneTemp(int keep, List<string> held)
+    {
+        try
+        {
+            if (!Directory.Exists(TempDir)) return;
+            string[] files = Directory.GetFiles(TempDir);
+            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < files.Length - keep; i++)
+            {
+                string p = files[i];
+                if (!held.Exists(delegate(string h) { return string.Equals(h, p, StringComparison.OrdinalIgnoreCase); })) try { File.Delete(p); } catch { }
+            }
+        }
+        catch { }
+    }
+
+    // Beim Start, auf dem UI-Thread. Laesst sich die Zwischenablage nicht lesen, bleibt alles liegen.
+    public static void CleanTemp()
+    {
+        if (!Directory.Exists(TempDir)) return;
+        List<string> held = new List<string>();
+        try { if (Clipboard.ContainsFileDropList()) foreach (string p in Clipboard.GetFileDropList()) held.Add(p); }
+        catch { return; }
+        PruneTemp(0, held);
+    }
+
+    public static void Prune()
+    {
+        PruneTemp(Keep, Clip.Held());
+        // Einsortiertes zaehlt nicht mit und bleibt. Laesst sich die Liste nicht lesen, wird lieber nichts geloescht.
+        List<string> files;
+        try
+        {
+            Dictionary<string, string> cats = CatMap();
+            files = new List<string>(All());
+            files.RemoveAll(delegate(string p) { return cats.ContainsKey(Path.GetFileName(p)); });
+        }
+        catch { return; }
+        int texts = 0, images = 0;                       // getrennt gezaehlt: Texte verdraengen keine Bilder
+        foreach (string p in files)
+        {
+            if ((IsText(p) ? ++texts : ++images) <= Keep) continue;
+            try { File.Delete(p); } catch { }            // eine gerade geoeffnete Datei haelt den Rest nicht auf
         }
     }
 
@@ -2966,34 +4776,183 @@ static class History
     }
 
     // neueste zuerst
-    public static string[] Files()
+    public static string[] All()
     {
         if (!Directory.Exists(Dir)) return new string[0];
-        string[] files = Directory.GetFiles(Dir, "*.png");
+        List<string> all = new List<string>(Directory.GetFiles(Dir, "*.png"));
+        all.AddRange(Directory.GetFiles(Dir, "*.gif"));
+        all.AddRange(Array.FindAll(Directory.GetFiles(Dir, "*.txt"), IsOwnText));
+        string[] files = all.ToArray();
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
         Array.Reverse(files);
         return files;
     }
+
+    // ---- Kategorien: Textdatei im Verlauf, "[Name]" und darunter die Dateien ----
+    static string CatFile { get { return Path.Combine(Dir, "Kategorien.txt"); } }
+
+    // Name -> Dateien. Unbekannte Zeilen werden uebergangen; fehlt die Datei, gilt die letzte Sicherung.
+    static SortedDictionary<string, List<string>> ReadCats()
+    {
+        SortedDictionary<string, List<string>> cats = new SortedDictionary<string, List<string>>(StringComparer.CurrentCultureIgnoreCase);
+        string path = File.Exists(CatFile) ? CatFile : CatFile + ".bak";
+        if (!File.Exists(path)) return cats;
+        List<string> now = null;
+        foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+        {
+            string t = line.Trim();
+            if (t.StartsWith("[") && t.EndsWith("]"))
+            {
+                string name = SafeName(t.Substring(1, t.Length - 2));
+                now = null;
+                if (name != null && !cats.TryGetValue(name, out now)) cats[name] = now = new List<string>();
+            }
+            else if (now != null && t.Length > 0) now.Add(t);
+        }
+        return cats;
+    }
+
+    // Erst daneben schreiben, dann in einem Schritt tauschen: ein Abbruch laesst die alte Liste heil
+    static void WriteCats(SortedDictionary<string, List<string>> cats)
+    {
+        List<string> lines = new List<string>();
+        foreach (KeyValuePair<string, List<string>> c in cats)
+        {
+            lines.Add("[" + c.Key + "]");
+            foreach (string f in c.Value)
+            {
+                bool there = true;
+                try { there = File.Exists(Path.Combine(Dir, f)); } catch { there = false; }
+                if (there && !lines.Contains(f)) lines.Add(f);
+            }
+        }
+        Directory.CreateDirectory(Dir);
+        string tmp = CatFile + ".tmp";
+        File.WriteAllLines(tmp, lines.ToArray(), Encoding.UTF8);
+        if (File.Exists(CatFile)) File.Replace(tmp, CatFile, CatFile + ".bak");
+        else File.Move(tmp, CatFile);
+    }
+
+    public static List<string> Categories()
+    {
+        lock (gate) try { return new List<string>(ReadCats().Keys); } catch { return new List<string>(); }
+    }
+
+    // Dateiname -> Kategorie
+    public static Dictionary<string, string> CatMap()
+    {
+        Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        lock (gate)
+            foreach (KeyValuePair<string, List<string>> c in ReadCats())
+                foreach (string f in c.Value) map[f] = c.Key;
+        return map;
+    }
+
+    // Fuer die Liste brauchbar machen; null: nichts uebrig
+    public static string SafeName(string name)
+    {
+        StringBuilder sb = new StringBuilder();
+        foreach (char c in name) sb.Append(char.IsControl(c) || c == '[' || c == ']' ? ' ' : c);
+        name = sb.ToString().Trim();
+        if (name.Length > 30) name = name.Substring(0, 30).Trim();
+        return name.Length == 0 ? null : name;
+    }
+
+    public static void AddCategory(string name) { Assign(new List<string>(), name); }
+
+    // cat null: ohne Kategorie. Die Dateien selbst bleiben, wo sie sind.
+    public static void Assign(List<string> paths, string cat)
+    {
+        List<string> names = paths.ConvertAll<string>(Path.GetFileName);
+        lock (gate)
+        {
+            SortedDictionary<string, List<string>> cats = ReadCats();
+            foreach (List<string> l in cats.Values) l.RemoveAll(names.Contains);
+            if (cat != null)
+            {
+                if (!cats.ContainsKey(cat)) cats[cat] = new List<string>();
+                cats[cat].AddRange(names);
+            }
+            WriteCats(cats);
+        }
+    }
+
+    // to null: aufloesen; gibt es to schon, kommen beide zusammen
+    public static void RenameCategory(string old, string to)
+    {
+        lock (gate)
+        {
+            SortedDictionary<string, List<string>> cats = ReadCats();
+            List<string> l;
+            if (!cats.TryGetValue(old, out l)) return;
+            cats.Remove(old);
+            if (to != null)
+            {
+                if (cats.ContainsKey(to)) cats[to].AddRange(l); else cats[to] = l;
+            }
+            WriteCats(cats);
+        }
+    }
+
+    // In den Papierkorb, nicht endgueltig
+    public static void Recycle(List<string> paths)
+    {
+        Native.SHFILEOPSTRUCT op = new Native.SHFILEOPSTRUCT();
+        op.Func = 3;                                              // loeschen
+        op.From = string.Join("\0", paths.ToArray()) + "\0";
+        op.Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400;             // Papierkorb, ohne Nachfrage, still
+#if TEST
+        foreach (string p in paths) File.Delete(p);
+#else
+        Native.SHFileOperation(ref op);
+#endif
+    }
 }
 
-// Verlauf als dunkles Kachelfenster: Klick kopiert, Rechtsklick oeffnet das Menue.
+// Verlauf als dunkles Kachelfenster: Klick kopiert, der Kreis (oder Strg/Umschalt + Klick) waehlt mehrere aus,
+// Rechtsklick oeffnet das Menue. Erkannte Texte stehen als eigene Karten dazwischen. Reiter oben filtern, Strg+F sucht in den Texten, die Leiste unten wirkt auf die Auswahl.
 sealed class HistoryForm : Form
 {
     sealed class Item
     {
-        public string Path, Dim;
-        public DateTime When;        // Text dazu entsteht beim Zeichnen (L.Stamp), folgt also der Sprache
-        public bool HasWhen;
+        public string Path, Dim, Cat, Text;  // Cat: Kategorie oder null; Text: Inhalt, erst bei Bedarf gelesen
+        public DateTime When;                // Text dazu entsteht beim Zeichnen (L.Stamp), folgt also der Sprache
+        public bool HasWhen, Asked, Sel;
+        public volatile int Seen;            // zuletzt sichtbar bei diesem Zeichnen: danach richtet sich, was zuerst geladen wird
         public Bitmap Thumb;
     }
 
-    readonly List<Item> items = new List<Item>();
+    sealed class Tab
+    {
+        public string Key, Name;             // Key: "" alle, "i" Bilder, "g" GIFs, "t" Texte, "c" + Name eigene Kategorie, "+" neue
+        public Rectangle R;
+    }
+
+    // Aktionen der Leiste unten, zugleich ihre Reihenfolge: ordnen, dann wie in der Maske, Kopieren am Ende
+    const int AEdit = 0, ACat = 1, ADelete = 2, AText = 3, AGif = 4, APin = 5, ASave = 6, AAdd = 7, AShare = 8, ACopy = 9, ActCount = 10;
+    static readonly string[] Icons = new string[] {
+        "L 0 100 6 72 74 4 96 26 28 94 0 100",
+        "L 0 14 36 14 47 28 100 28 100 90 0 90 0 14",
+        "L 6 20 94 20|L 34 20 34 4 66 4 66 20|L 17 20 23 102 77 102 83 20|L 41 40 41 82|L 59 40 59 82",
+        Overlay.IconText, Overlay.IconGif, Overlay.IconPin, Overlay.IconSave, Overlay.IconAdd, Overlay.IconShare, Overlay.IconCopy };
+
+    readonly List<Item> all = new List<Item>(), want = new List<Item>();
+    List<Item> items = new List<Item>(), flashed = new List<Item>(), keep = new List<Item>();
+    readonly List<Tab> tabs = new List<Tab>();
+    readonly Rectangle[] bar = new Rectangle[ActCount];
+    Rectangle tickRect, band;            // band: aufgezogener Rahmen, in Fensterkoordinaten
+    readonly TextBox find = new TextBox();
     readonly System.Windows.Forms.Timer flashTimer = new System.Windows.Forms.Timer();
     readonly Font font, fontCap, fontTitle;
-    readonly int f, u, tw, th, cardW, cardH, headH, capH;
-    int cols = 1, x0, scroll, hot = -1, cur = -1, flash = -1, downIdx = -1, thumbGrab;
-    bool thumbDrag, loading;
+    readonly Bitmap mbmp = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
+    readonly Graphics mg;
+    readonly int f, u, tw, th, cardW, cardH, titleH, footH, capH;
+    int headH, cols = 1, x0, scroll, hot = -1, cur = -1, anchor = -1, downIdx = -1, hotTab = -1, hotBar = -1, downBar = -1, thumbGrab, paints, loaded, picked;
+    string tab = "";
+    Point downAt, bandFrom;              // bandFrom: mitgerollt
+    bool thumbDrag, cardDrag, banding, downNew, onRing, working, reading, wasShown;
     volatile bool closed;
+    public Action<string> Edit;          // Bild in der Maske oeffnen
 
     public HistoryForm()
     {
@@ -3004,11 +4963,12 @@ sealed class HistoryForm : Form
         th = tw * 9 / 16;
         cardW = tw + 2 * u;
         cardH = u + th + (int)(f * 2.2f);
-        headH = f * 3;
+        titleH = headH = footH = f * 3;
         capH = (int)(f * 1.5f);
         font = new Font("Segoe UI", f, FontStyle.Regular, GraphicsUnit.Pixel);
         fontCap = new Font("Segoe UI Semibold", f * 0.85f, FontStyle.Regular, GraphicsUnit.Pixel);
         fontTitle = new Font("Segoe UI Semibold", f * 1.2f, FontStyle.Regular, GraphicsUnit.Pixel);
+        mg = Graphics.FromImage(mbmp);
 
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.Manual;
@@ -3019,22 +4979,26 @@ sealed class HistoryForm : Form
         BackColor = Ui.Panel;
         ForeColor = Ui.Text;
         Text = L.HistoryTitle;
-        MinimumSize = new Size(f * 34, f * 22);
-        Size = new Size(Math.Min(wa.Width * 2 / 3, 1700), Math.Min(wa.Height * 2 / 3, 1000));
+        MinimumSize = new Size(f * 42, f * 24);
+        Size = new Size(Math.Max(MinimumSize.Width, Math.Min(wa.Width * 2 / 3, 1700)), Math.Min(wa.Height * 2 / 3, 1000));
         Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
 
-        string[] files = History.Files();
-        int n = Math.Min(files.Length, 60);
-        for (int i = 0; i < n; i++)
+        flashTimer.Tick += delegate
         {
-            Item it = new Item();
-            it.Path = files[i];
-            try { it.When = File.GetLastWriteTime(files[i]); it.HasWhen = true; } catch { }
-            items.Add(it);
-        }
-        flashTimer.Interval = 150;
-        flashTimer.Tick += delegate { flashTimer.Stop(); if (!IsDisposed) Close(); };
-        Relayout();
+            flashTimer.Stop();
+            flashed.Clear();
+            Invalidate();
+        };
+        flashTimer.Interval = 350;
+        find.Visible = false;
+        find.Font = font;
+        find.BorderStyle = BorderStyle.FixedSingle;
+        find.BackColor = Ui.Card;
+        find.ForeColor = Ui.Text;
+        find.TextChanged += delegate { scroll = 0; Filter(); };
+        Controls.Add(find);
+        History.Changed = delegate { if (!closed) Reload(); };
+        Reload();
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -3043,73 +5007,181 @@ sealed class HistoryForm : Form
         Ui.DarkTitle(Handle);
     }
 
-    // Die Sprache wurde gewechselt, waehrend das Fenster offen ist (alle Texte entstehen erst beim Zeichnen)
+    // Die Sprache wurde gewechselt, waehrend das Fenster offen ist
     public void LangChanged()
     {
         if (IsDisposed) return;
         Text = L.HistoryTitle;
+        Relayout();
         Invalidate();
     }
 
-    protected override void OnShown(EventArgs e)
+    // Wieder im Vordergrund: inzwischen kann etwas dazugekommen sein
+    protected override void OnActivated(EventArgs e)
     {
-        base.OnShown(e);
-        if (loading) return;
-        loading = true;
-        Item[] todo = items.ToArray();
-        int tw0 = tw, th0 = th;
-        // Vorschaubilder im Hintergrund laden (erst jetzt, damit das Fenster-Handle sicher existiert)
-        ThreadPool.QueueUserWorkItem(delegate
-        {
-            foreach (Item item in todo)
-            {
-                if (closed) return;
-                Bitmap thumb = null;
-                string dim = null;
-                try
-                {
-                    // Datei erst ganz einlesen und dann aus dem Speicher dekodieren: so bleibt sie nicht gesperrt
-                    // (Loeschen und Aufraeumen des Verlaufs gehen auch waehrend des Ladens)
-                    using (MemoryStream ms = new MemoryStream(ReadShared(item.Path)))
-                    using (Image img = Image.FromStream(ms))
-                    {
-                        float sc = Math.Min(1f, Math.Min((float)tw0 / img.Width, (float)th0 / img.Height));
-                        int w = Math.Max(1, (int)(img.Width * sc)), h = Math.Max(1, (int)(img.Height * sc));
-                        dim = img.Width + " × " + img.Height;
-                        thumb = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
-                        using (Graphics g = Graphics.FromImage(thumb))
-                        using (ImageAttributes ia = new ImageAttributes())
-                        {
-                            ia.SetWrapMode(WrapMode.TileFlipXY);
-                            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                            g.PixelOffsetMode = PixelOffsetMode.Half;
-                            g.DrawImage(img, new Rectangle(0, 0, w, h), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, ia);
-                        }
-                    }
-                }
-                catch { if (thumb != null) { thumb.Dispose(); thumb = null; } }
-                if (thumb == null) continue;
-                if (closed) { thumb.Dispose(); return; }
-                Bitmap t = thumb;
-                Item target = item;
-                string d = dim;
-                try
-                {
-                    BeginInvoke((MethodInvoker)delegate
-                    {
-                        int k = closed ? -1 : items.IndexOf(target);
-                        if (k < 0) { t.Dispose(); return; }
-                        target.Thumb = t;
-                        target.Dim = d;
-                        Invalidate(Rectangle.Inflate(CardRect(k), 3, 3));
-                    });
-                }
-                catch { t.Dispose(); return; }
-            }
-        });
+        base.OnActivated(e);
+        if (wasShown && !closed) Reload();
+        wasShown = true;
     }
 
-    static byte[] ReadShared(string path)
+    // ---- Inhalt ----
+    void Reload()
+    {
+        Dictionary<string, Item> old = new Dictionary<string, Item>();
+        foreach (Item it in all) old[it.Path] = it;
+        Dictionary<string, string> cats;
+        try { cats = History.CatMap(); } catch { cats = new Dictionary<string, string>(); }
+        Item now = cur >= 0 && cur < items.Count ? items[cur] : null;
+        all.Clear();
+        foreach (string p in History.All())
+        {
+            Item it;
+            if (old.TryGetValue(p, out it)) old.Remove(p);
+            else
+            {
+                it = new Item();
+                it.Path = p;
+                try { it.When = File.GetLastWriteTime(p); it.HasWhen = true; } catch { }
+            }
+            if (!cats.TryGetValue(Path.GetFileName(p), out it.Cat)) it.Cat = null;
+            all.Add(it);
+        }
+        foreach (Item it in old.Values) Drop(it);
+        if (tab.StartsWith("c") && !History.Categories().Contains(tab.Substring(1))) tab = "";
+        Filter();
+        cur = now == null ? -1 : items.IndexOf(now);
+    }
+
+    void Drop(Item it)
+    {
+        if (it.Thumb == null) return;
+        it.Thumb.Dispose();
+        it.Thumb = null;
+        loaded--;
+    }
+
+    static bool Fits(Item it, string key)
+    {
+        if (key == "") return true;
+        if (key == "i" || key == "g" || key == "t") return key == (IsGif(it.Path) ? "g" : IsText(it) ? "t" : "i");
+        return it.Cat != null && it.Cat == key.Substring(1);
+    }
+
+    static bool IsText(Item it) { return History.IsText(it.Path); }
+
+    static string TextOf(Item it)
+    {
+        if (it.Text == null) try { it.Text = File.ReadAllText(it.Path); } catch { it.Text = ""; }
+        return it.Text;
+    }
+
+    bool Matches(Item it)
+    {
+        return Fits(it, tab) && (find.TextLength == 0 || (IsText(it) && TextOf(it).IndexOf(find.Text, StringComparison.CurrentCultureIgnoreCase) >= 0));
+    }
+
+    // Suchfeld auf oder zu; zu heisst: wieder alles zeigen
+    void ShowFind(bool on)
+    {
+        find.Visible = on;
+        if (on) { find.Focus(); find.SelectAll(); }
+        else { find.Text = ""; LeaveFind(); }
+        Invalidate();
+    }
+
+    // Die Tasten gelten wieder den Karten
+    void LeaveFind()
+    {
+        ActiveControl = null;
+        Focus();
+    }
+
+    void Filter()
+    {
+        items = all.FindAll(Matches);
+        foreach (Item it in all) if (!items.Contains(it)) it.Sel = false;       // nichts Unsichtbares bleibt ausgewaehlt
+        cur = hot = anchor = downIdx = -1;
+        banding = false;
+        Relayout();
+        SelChanged();
+        Invalidate();
+    }
+
+    void SetTab(string key)
+    {
+        if (key == tab) return;
+        tab = key;
+        scroll = 0;
+        Filter();
+    }
+
+    // Vorschaubilder im Hintergrund laden, das Sichtbare zuerst
+    void Ask(Item it)
+    {
+        if (it.Asked) return;
+        it.Asked = true;
+        lock (want)
+        {
+            want.Add(it);
+            if (working) return;
+            working = true;
+        }
+        ThreadPool.QueueUserWorkItem(delegate { LoadThumbs(); });
+    }
+
+    void LoadThumbs()
+    {
+        while (true)
+        {
+            Item item = null;
+            lock (want)
+            {
+                foreach (Item it in want) if (item == null || it.Seen > item.Seen) item = it;
+                if (closed || item == null) { working = false; return; }
+                want.Remove(item);
+            }
+            Bitmap thumb = null;
+            string dim = null;
+            try
+            {
+                // Datei erst ganz einlesen und dann aus dem Speicher dekodieren: so bleibt sie nicht gesperrt
+                // (Loeschen und Aufraeumen des Verlaufs gehen auch waehrend des Ladens)
+                using (MemoryStream ms = new MemoryStream(ReadShared(item.Path)))
+                using (Image img = Image.FromStream(ms))
+                {
+                    float sc = Math.Min(1f, Math.Min((float)tw / img.Width, (float)th / img.Height));
+                    int w = Math.Max(1, (int)(img.Width * sc)), h = Math.Max(1, (int)(img.Height * sc));
+                    dim = (IsGif(item.Path) ? "GIF  " : "") + img.Width + " × " + img.Height;
+                    thumb = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+                    using (Graphics g = Graphics.FromImage(thumb))
+                        Ui.Scale(g, img, new Rectangle(0, 0, w, h), new Rectangle(0, 0, img.Width, img.Height), InterpolationMode.HighQualityBilinear);
+                }
+            }
+            catch { if (thumb != null) { thumb.Dispose(); thumb = null; } }
+            if (thumb == null) continue;
+            try
+            {
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    if (closed || !all.Contains(item)) { thumb.Dispose(); return; }
+                    item.Thumb = thumb;
+                    item.Dim = dim;
+                    if (++loaded > 150)                          // sehr langer Verlauf: laenger nicht Gesehenes wieder freigeben
+                    {
+                        Item far = null;
+                        foreach (Item it in all) if (it.Thumb != null && it.Seen < paints && it != item && (far == null || it.Seen < far.Seen)) far = it;
+                        if (far != null) { Drop(far); far.Asked = false; }
+                    }
+                    InvCard(items.IndexOf(item));
+                });
+            }
+            catch { thumb.Dispose(); }
+        }
+    }
+
+    public static bool IsGif(string path) { return path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase); }
+
+    public static byte[] ReadShared(string path)
     {
         using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {
@@ -3126,29 +5198,88 @@ sealed class HistoryForm : Form
     }
 
     // ---- Anordnung ----
+    int TextW(string s, Font ft) { return (int)Math.Ceiling(Ui.TextW(mg, s, ft)); }
+
     void Relayout()
     {
         if (cardW == 0) return;
         int cw = ClientSize.Width;
+        LayoutTabs(cw);
+        find.Bounds = new Rectangle(cw - f * 21, (titleH - find.Height) / 2, f * 20, find.Height);
         cols = Math.Max(1, (cw - 2 * f + f) / (cardW + f));
         x0 = Math.Max(f, (cw - (cols * cardW + (cols - 1) * f)) / 2);
         scroll = Ui.Clamp(scroll, 0, MaxScroll());
+        // Leiste unten, rechtsbuendig wie in der Maske: Aktionen, dann der Haken
+        int w = 2 * f + TextW(L.CloseAfter, fontCap), bs = 2 * f, bx = cw - w - 2 * f, by = View + (footH - bs) / 2;
+        tickRect = new Rectangle(cw - w - f, by, w, bs);
+        for (int a = ActCount - 1; a >= 0; a--)
+        {
+            bx -= a == ACopy ? bs + u : bs;
+            bar[a] = new Rectangle(bx, by, a == ACopy ? bs + u : bs, bs);
+            if (a == AText) bx -= 2 * u;
+        }
     }
 
+    void AddTab(string key, string name)
+    {
+        Tab t = new Tab();
+        t.Key = key;
+        t.Name = name;
+        if (key != "+") t.Name += "  " + all.FindAll(delegate(Item it) { return Fits(it, key); }).Count;
+        tabs.Add(t);
+    }
+
+    bool HasAny(string key) { return tab == key || all.Exists(delegate(Item it) { return Fits(it, key); }); }
+
+    // Reiter in so vielen Zeilen, wie sie brauchen
+    void LayoutTabs(int cw)
+    {
+        tabs.Clear();
+        AddTab("", L.AllItems);
+        if (Cfg.KeepImages || HasAny("i")) AddTab("i", L.ImageFiles);        // ausgeschaltet: nur solange noch etwas da ist
+        if (Cfg.KeepGifs || HasAny("g")) AddTab("g", "GIFs");
+        if (Cfg.KeepTexts || HasAny("t")) AddTab("t", L.TextFiles);
+        foreach (string c in History.Categories()) AddTab("c" + c, c);
+        AddTab("+", "+ " + L.Category);
+        int x = f, y = titleH + u, h = 2 * f;
+        foreach (Tab t in tabs)
+        {
+            int w = TextW(t.Name, font) + 2 * f;
+            if (x > f && x + w > cw - f) { x = f; y += h + u; }
+            t.R = new Rectangle(x, y, w, h);
+            x += w + u;
+        }
+        headH = y + h + u;
+    }
+
+    string BarName(int a)
+    {
+        string ctrl = "   " + L.KeyCtrl + "+";
+        return a == AEdit ? L.Edit : a == ACat ? L.Category : a == ADelete ? L.Delete + "   " + L.KeyDel : a == AText ? L.ReadTip + "   T" : a == AGif ? L.MakeGif + "   G"
+            : a == APin ? L.Pin + "   P" : a == ASave ? L.SaveTo + ctrl + "S" : a == AAdd ? L.AddClip + ctrl + L.KeyShift + "+C" : a == AShare ? L.Share + "   S" : L.Copy + ctrl + "C";
+    }
+
+    int View { get { return ClientSize.Height - footH; } }           // untere Kante der Kachelflaeche
     int ContentH { get { return f + ((items.Count + cols - 1) / cols) * (cardH + f); } }
-    int MaxScroll() { return Math.Max(0, headH + ContentH - ClientSize.Height); }
+    int MaxScroll() { return Math.Max(0, headH + ContentH - View); }
 
     Rectangle CardRect(int i)
     {
         return new Rectangle(x0 + (i % cols) * (cardW + f), headH + f + (i / cols) * (cardH + f) - scroll, cardW, cardH);
     }
 
+    // Kreis zum Auswaehlen, oben links im Vorschaubild
+    Rectangle RingRect(Rectangle card) { return new Rectangle(card.X + u, card.Y + u, 2 * f, 2 * f); }
+
     int CardAt(Point p)
     {
-        if (p.Y < headH) return -1;
+        if (p.Y < headH || p.Y >= View) return -1;
         for (int i = 0; i < items.Count; i++) if (CardRect(i).Contains(p)) return i;
         return -1;
     }
+
+    int TabAt(Point p) { return tabs.FindIndex(delegate(Tab t) { return t.R.Contains(p); }); }
+    int BarAt(Point p) { return Array.FindIndex(bar, delegate(Rectangle r) { return r.Contains(p); }); }
 
     void InvCard(int i)
     {
@@ -3157,7 +5288,7 @@ sealed class HistoryForm : Form
 
     Rectangle ThumbRect()
     {
-        int ch = ClientSize.Height, trackH = ch - headH - 2 * u, view = ch - headH, max = MaxScroll();
+        int view = View - headH, trackH = view - 2 * u, max = MaxScroll();
         int bw = Math.Max(4, u * 2 / 3);
         if (max <= 0 || trackH <= 0) return Rectangle.Empty;
         int hgt = Math.Max(2 * f, (int)((long)trackH * view / ContentH));
@@ -3178,7 +5309,7 @@ sealed class HistoryForm : Form
     void ScrollToThumb(int y)
     {
         Rectangle t = ThumbRect();
-        int trackH = ClientSize.Height - headH - 2 * u;
+        int trackH = View - headH - 2 * u;
         if (t.IsEmpty || trackH - t.Height <= 0) return;
         ScrollTo((int)((long)(y - thumbGrab - headH - u) * MaxScroll() / (trackH - t.Height)));
     }
@@ -3186,72 +5317,389 @@ sealed class HistoryForm : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
+        if (mg == null) return;
         Relayout();
         Invalidate();
+    }
+
+    // ---- Auswahl ----
+    // Aelteste zuerst: so kommen sie beim Einfuegen in der Reihenfolge der Aufnahme an
+    List<Item> Picked()
+    {
+        List<Item> l = items.FindAll(delegate(Item it) { return it.Sel; });
+        l.Reverse();
+        return l;
+    }
+
+    // Worauf eine Taste wirkt: die Auswahl, sonst die Kachel mit Rahmen oder unter der Maus
+    List<Item> Targets()
+    {
+        List<Item> l = Picked();
+        int i = cur >= 0 ? cur : hot;
+        if (l.Count == 0 && i >= 0 && i < items.Count) l.Add(items[i]);
+        return l;
+    }
+
+    void SelChanged()
+    {
+        picked = Picked().Count;
+        Invalidate();
+    }
+
+    // Aufgezogener Rahmen: alles, was er beruehrt; keep bleibt dazu ausgewaehlt
+    void BandTo(Point p)
+    {
+        int y0 = bandFrom.Y - scroll;
+        band = Rectangle.FromLTRB(Math.Min(bandFrom.X, p.X), Math.Min(y0, p.Y), Math.Max(bandFrom.X, p.X) + 1, Math.Max(y0, p.Y) + 1);
+        for (int i = 0; i < items.Count; i++) items[i].Sel = keep.Contains(items[i]) || CardRect(i).IntersectsWith(band);
+        SelChanged();
+    }
+
+    void Toggle(int i)
+    {
+        items[i].Sel = !items[i].Sel;
+        anchor = i;
+        SelChanged();
+    }
+
+    void SelectAll(bool on)
+    {
+        foreach (Item it in items) it.Sel = on;
+        SelChanged();
+    }
+
+    // Umschalt: alles vom letzten Klick bis hier
+    void SelectTo(int i)
+    {
+        if (anchor < 0 || anchor >= items.Count) anchor = i;
+        for (int k = Math.Min(anchor, i); k <= Math.Max(anchor, i); k++) items[k].Sel = true;
+        SelChanged();
     }
 
     // ---- Aktionen ----
-    static bool CopyFile(string path)
+    void Fail(string text) { MessageBox.Show(this, text, "Snipshot"); }
+
+    static List<string> Paths(List<Item> t) { return t.ConvertAll(delegate(Item it) { return it.Path; }); }
+
+    // Danach schliessen (Haken) oder offen bleiben; die Kacheln leuchten kurz gruen
+    void Finish(List<Item> t, string text)
     {
+        if (Cfg.CloseAfter)
+        {
+            Rectangle screen = Screen.FromControl(this).Bounds;
+            Close();
+            Toast.Popup(screen, text);
+            return;
+        }
+        flashed = t;
+        flashTimer.Stop();
+        flashTimer.Start();
+        SelectAll(false);
+        Toast.Popup(Bounds, text);
+    }
+
+    static bool Can(int a, List<Item> t)
+    {
+        if (a == AEdit) return t.Count == 1 && !IsText(t[0]);
+        if (a == AText || a == APin) return Images(t).Count > 0;
+        return a == AGif ? Stills(t).Count > 1 : t.Count > 0;
+    }
+
+    static List<Item> Stills(List<Item> t) { return t.FindAll(delegate(Item it) { return !IsGif(it.Path) && !IsText(it); }); }
+    static List<Item> Images(List<Item> t) { return t.FindAll(delegate(Item it) { return !IsText(it); }); }
+
+    void Run(int a, List<Item> t, bool shift)
+    {
+        if (!Can(a, t)) return;
         try
         {
-            using (Image img = Image.FromFile(path))
-            {
-                DataObject data = new DataObject();
-                data.SetImage(img);
-                Clipboard.SetDataObject(data, true, 4, 30);
-            }
-            return true;
+            if (a == ACopy) Copy(t);
+            else if (a == AAdd) Added(t, Clip.FromHistory(Paths(t), true));
+            else if (a == AText) ReadText(Images(t), shift);
+            else if (a == AEdit) { string path = t[0].Path; Close(); if (Edit != null) Edit(path); }
+            else if (a == AGif) MakeGif(t);
+            else if (a == APin) PinAll(Images(t));
+            else if (a == AShare) Share(t);
+            else if (a == ASave) SaveAll(t);
+            else if (a == ACat) { ContextMenuStrip m = NewMenu(); FillCats(m.Items, t); m.Show(this, new Point(bar[ACat].X, bar[ACat].Y), ToolStripDropDownDirection.AboveRight); }
+            else if (a == ADelete) Delete(t);
         }
-        catch (Exception ex) { MessageBox.Show(L.CopyFailed(ex.Message), "Snipshot"); return false; }
+        catch (Exception ex) { Fail(a == ASave ? L.SaveFailed(ex.Message) : a == ACopy || a == AAdd ? L.CopyFailed(ex.Message) : L.Error(ex.Message)); }
     }
 
-    // kopieren, Kachel kurz gruen aufleuchten lassen, dann schliessen
-    void CopyIdx(int i)
+    // Der Verlauf bleibt offen, bis geteilt ist, aber nicht ganz oben: er laege sonst ueber dem Fenster von Windows
+    void Share(List<Item> t)
     {
-        if (flash >= 0 || i < 0 || i >= items.Count) return;
-        if (!CopyFile(items[i].Path)) return;
-        flash = i;
-        InvCard(i);
-        flashTimer.Start();
+        string text = string.Join("\r\n\r\n", t.FindAll(IsText).ConvertAll<string>(TextOf).ToArray());
+        TopMost = false;
+        try
+        {
+            ShareForm.Open(Bounds, Paths(Images(t)), text, delegate(bool ok)
+            {
+                if (closed) return;
+                TopMost = true;
+                if (ok && Cfg.CloseAfter) Close();
+            });
+        }
+        catch { TopMost = true; throw; }
     }
 
-    void DeleteIdx(int i)
+    void Added(List<Item> t, string now)
     {
-        if (flash >= 0 || i < 0 || i >= items.Count) return;
-        Item it = items[i];
-        try { File.Delete(it.Path); } catch { return; }
-        if (it.Thumb != null) { it.Thumb.Dispose(); it.Thumb = null; }
-        items.RemoveAt(i);
-        if (cur >= items.Count) cur = items.Count - 1;
-        hot = -1;
-        Relayout();
-        Invalidate();
+        if (now == null) Toast.Popup(Bounds, L.ClipOther, false); else Finish(t, now);
     }
 
-    void ShowMenu(int i, Point at)
+    void Copy(List<Item> t)
     {
-        Item it = items[i];
-        string path = it.Path;
+        if (t.Exists(IsText)) { Finish(t, Clip.FromHistory(Paths(t), false)); return; }
+        if (t.Count > 1 || IsGif(t[0].Path)) Clip.SetFiles(Paths(t));          // als Dateien; ein GIF behaelt so seine Bewegung
+        else using (Image img = Image.FromFile(t[0].Path)) Clip.SetImage(img, t[0].Path);
+        Finish(t, t.Count > 1 ? L.ImagesCopied(t.Count) : L.Copied);
+    }
+
+    static Bitmap LoadBitmap(string path)
+    {
+        using (MemoryStream ms = new MemoryStream(ReadShared(path)))
+        using (Image img = Image.FromStream(ms))
+        {
+            Bitmap b = new Bitmap(img.Width, img.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.White); g.DrawImage(img, 0, 0, img.Width, img.Height); }
+            return b;
+        }
+    }
+
+    // Text aus allen gewaehlten Bildern, dazwischen eine Leerzeile
+    void ReadText(List<Item> t, bool add)
+    {
+        if (reading) return;
+        reading = true;
+        Toast.Popup(Bounds, L.OcrBusy, false);
+        List<string> paths = Paths(t);
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            List<string> texts = new List<string>();
+            int count = 0;
+            string err = null;
+            try
+            {
+                foreach (string p in paths)
+                {
+                    if (closed) return;
+                    List<string> lines;
+                    using (Bitmap b = LoadBitmap(p)) lines = Ocr.Read(b);
+                    if (lines == null) { err = L.NoOcr; break; }
+                    count += lines.Count;
+                    if (lines.Count > 0) texts.Add(string.Join("\r\n", lines.ToArray()));
+                }
+            }
+            catch (Exception ex) { err = L.OcrFailed(ex.Message); }
+            try { BeginInvoke((MethodInvoker)delegate { ReadDone(t, string.Join("\r\n\r\n", texts.ToArray()), count, err, add); }); } catch { }
+        });
+    }
+
+    void ReadDone(List<Item> t, string text, int count, string err, bool add)
+    {
+        reading = false;
+        if (closed) return;
+        if (err != null) { Fail(err); return; }
+        if (count == 0) { Toast.Popup(Bounds, L.NoText, false); return; }
+        History.SaveText(text);
+        try
+        {
+            if (add) { Added(t, Clip.Add(null, text)); return; }
+            Clip.SetText(text);
+        }
+        catch (Exception ex) { Fail(L.CopyFailed(ex.Message)); return; }
+        Finish(t, L.TextCopied(count));
+    }
+
+    // Die gewaehlten Bilder in zeitlicher Folge, jedes eine Sekunde
+    void MakeGif(List<Item> t)
+    {
+        if (Gif.Busy != null) { Toast.Popup(Bounds, L.GifBusy, false); return; }
+        List<string> paths = Paths(Stills(t));
+        Rectangle screen = Screen.FromControl(this).Bounds;
+        int size = f;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string err = null;
+            try
+            {
+                using (Recording rec = Recording.FromFiles(paths))
+                    Gif.Start(rec, 0, rec.Count - 1, rec.Bounds, new List<Shape>(), size, screen);
+            }
+            catch (Exception ex) { err = L.GifFailed(ex.Message); }
+            if (err != null) try { Gif.Sync.BeginInvoke((MethodInvoker)delegate { Overlay.Warn(err); }); } catch { }
+        });
+        if (Cfg.CloseAfter) Finish(t, L.GifBusy); else { SelectAll(false); Toast.Popup(Bounds, L.GifBusy, false); }
+    }
+
+    // Leicht versetzt in der Bildschirmmitte, Grosses verkleinert
+    void PinAll(List<Item> t)
+    {
+        Rectangle wa = Screen.FromControl(this).WorkingArea;
+        for (int i = 0; i < t.Count; i++)
+        {
+            PinForm p = new PinForm(LoadBitmap(t[i].Path), wa.Location);
+            p.Place(wa, i * 2 * f);
+            p.Show();
+        }
+        Finish(t, L.Pinned);
+    }
+
+    void SaveAll(List<Item> t)
+    {
+        Directory.CreateDirectory(Cfg.SaveDir);
+        foreach (Item it in t)
+        {
+            string to = Path.Combine(Cfg.SaveDir, "Snipshot_" + Path.GetFileName(it.Path));
+            if (!File.Exists(to)) File.Copy(it.Path, to);         // schon gespeichert: dieselbe Aufnahme
+        }
+        Finish(t, L.SavedTo);
+    }
+
+    void Delete(List<Item> t)
+    {
+        if (t.Count > 1 && MessageBox.Show(this, L.RecycleAsk(t.Count), "Snipshot", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
+        History.Recycle(Paths(t));
+        int n = t.FindAll(delegate(Item it) { return !File.Exists(it.Path); }).Count, at = cur;
+        Reload();
+        if (at >= 0 && items.Count > 0) cur = Math.Min(at, items.Count - 1);
+        if (n > 0) Toast.Popup(Bounds, L.Recycled(n));
+    }
+
+    // ---- Kategorien ----
+    void MoveTo(List<Item> t, string cat)
+    {
+        try { History.Assign(Paths(t), cat); }
+        catch (Exception ex) { Fail(L.Error(ex.Message)); return; }
+        foreach (Item it in all) it.Sel = false;
+        Reload();
+        if (cat != null) Toast.Popup(Bounds, L.MovedTo(cat));
+    }
+
+    // Namen erfragen; null: abgebrochen
+    string AskName(string title, string old)
+    {
+        using (NameForm d = new NameForm(title, old))
+            return d.ShowDialog(this) == DialogResult.OK ? History.SafeName(d.Value) : null;
+    }
+
+    void NewCat(List<Item> t)
+    {
+        string c = AskName(L.NewCategory, "");
+        if (c == null) return;
+        try { History.AddCategory(c); }
+        catch (Exception ex) { Fail(L.Error(ex.Message)); return; }
+        if (t != null && t.Count > 0) MoveTo(t, c);
+        else { Reload(); SetTab("c" + c); }
+    }
+
+    // Gibt es den neuen Namen schon, kommen beide zusammen. to null: aufloesen, die Bilder bleiben im Verlauf
+    void ChangeCat(string old, string to)
+    {
+        try { History.RenameCategory(old, to); }
+        catch (Exception ex) { Fail(L.Error(ex.Message)); return; }
+        if (tab == "c" + old) tab = to == null ? "" : "c" + History.SafeName(to);
+        Reload();
+    }
+
+    void RenameCat(string old)
+    {
+        string c = AskName(L.Rename, old);
+        if (c != null && c != old) ChangeCat(old, c);
+    }
+
+    void DissolveCat(string c)
+    {
+        if (MessageBox.Show(this, L.Dissolve(c), "Snipshot", MessageBoxButtons.OKCancel) == DialogResult.OK) ChangeCat(c, null);
+    }
+
+    // ---- Menues ----
+    ContextMenuStrip NewMenu()
+    {
         ContextMenuStrip m = new ContextMenuStrip();
         m.Renderer = new DarkRenderer();
-        m.Items.Add(L.Copy, null, delegate { CopyIdx(items.IndexOf(it)); });
-        m.Items.Add(L.Open, null, delegate { try { Process.Start(path); } catch { } });
-        m.Items.Add(L.ShowInFolder, null, delegate { try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { } });
-        m.Items.Add(L.Delete, null, delegate { DeleteIdx(items.IndexOf(it)); });
         m.Closed += delegate { try { BeginInvoke((MethodInvoker)m.Dispose); } catch { } };
+        return m;
+    }
+
+    static void AddItem(ToolStripItemCollection to, string text, string keys, MethodInvoker run)
+    {
+        ToolStripMenuItem i = new ToolStripMenuItem(text.Replace("&", "&&"));
+        i.ShortcutKeyDisplayString = keys;
+        i.Click += delegate { run(); };
+        to.Add(i);
+    }
+
+    void AddRun(ToolStripItemCollection to, string text, string keys, int a, List<Item> t, bool shift)
+    {
+        AddItem(to, text, keys, delegate { Run(a, t, shift); });
+        to[to.Count - 1].Enabled = Can(a, t);
+    }
+
+    void FillCats(ToolStripItemCollection to, List<Item> t)
+    {
+        foreach (string c in History.Categories())
+        {
+            string cat = c;
+            AddItem(to, c, null, delegate { MoveTo(t, cat); });
+            ((ToolStripMenuItem)to[to.Count - 1]).Checked = t.TrueForAll(delegate(Item it) { return it.Cat == cat; });
+        }
+        if (to.Count > 0) to.Add(new ToolStripSeparator());
+        if (t.Exists(delegate(Item it) { return it.Cat != null; })) AddItem(to, L.NoCategory, null, delegate { MoveTo(t, null); });
+        AddItem(to, L.NewCategory + " …", null, delegate { NewCat(t); });
+    }
+
+    // Auf einer ausgewaehlten Kachel gilt das Menue fuer die ganze Auswahl
+    void ShowMenu(int i, Point at)
+    {
+        List<Item> t = new List<Item>();
+        if (items[i].Sel) t = Picked(); else t.Add(items[i]);
+        string path = t[0].Path, ctrl = L.KeyCtrl + "+", shift = L.KeyShift + "+";
+        ContextMenuStrip m = NewMenu();
+        if (Can(AGif, t)) AddRun(m.Items, L.MakeGif, "G", AGif, t, false);
+        AddRun(m.Items, L.Copy, ctrl + "C", ACopy, t, false);
+        AddRun(m.Items, L.AddClip, ctrl + shift + "C", AAdd, t, false);
+        AddRun(m.Items, L.ReadText, "T", AText, t, false);
+        AddRun(m.Items, L.AddText, shift + "T", AText, t, true);
+        AddRun(m.Items, L.Pin, "P", APin, t, false);
+        AddRun(m.Items, L.SaveTo, ctrl + "S", ASave, t, false);
+        AddRun(m.Items, L.Share, "S", AShare, t, false);
+        m.Items.Add(new ToolStripSeparator());
+        ToolStripMenuItem cats = new ToolStripMenuItem(L.Category);
+        ((ToolStripDropDownMenu)cats.DropDown).Renderer = m.Renderer;
+        FillCats(cats.DropDownItems, t);
+        m.Items.Add(cats);
+        m.Items.Add(new ToolStripSeparator());
+        if (t.Count == 1)
+        {
+            AddRun(m.Items, L.Edit, null, AEdit, t, false);
+            AddItem(m.Items, L.Open, null, delegate { try { Process.Start(path); } catch { } });
+            AddItem(m.Items, L.ShowInFolder, null, delegate { try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { } });
+        }
+        AddRun(m.Items, L.Delete, L.KeyDel, ADelete, t, false);
         m.Show(this, at);
     }
 
-    void MoveCur(int d)
+    void ShowTabMenu(string cat, Point at)
+    {
+        ContextMenuStrip m = NewMenu();
+        AddItem(m.Items, L.Rename + " …", null, delegate { RenameCat(cat); });
+        AddItem(m.Items, L.DissolveItem + " …", null, delegate { DissolveCat(cat); });
+        m.Show(this, at);
+    }
+
+    void MoveCur(int d, bool select)
     {
         if (items.Count == 0) return;
         if (cur < 0) cur = hot >= 0 ? hot : 0;
         else cur = Ui.Clamp(cur + d, 0, items.Count - 1);
+        if (select) SelectTo(cur); else anchor = cur;
         Rectangle r = CardRect(cur);
-        int ch = ClientSize.Height;
+        int bottom = View;
         if (r.Y < headH + u) scroll = Ui.Clamp(scroll - (headH + f - r.Y), 0, MaxScroll());
-        else if (r.Bottom > ch - u) scroll = Ui.Clamp(scroll + r.Bottom - ch + f, 0, MaxScroll());
+        else if (r.Bottom > bottom - u) scroll = Ui.Clamp(scroll + r.Bottom - bottom + f, 0, MaxScroll());
         Invalidate();
     }
 
@@ -3259,41 +5707,78 @@ sealed class HistoryForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if (thumbDrag) { ScrollToThumb(e.Y); return; }
-        int h = CardAt(e.Location);
-        if (h != hot)
+        if (banding) { BandTo(e.Location); return; }
+        // Kacheln auf einen Reiter ziehen
+        if (downIdx >= 0 && !cardDrag && Math.Abs(e.X - downAt.X) + Math.Abs(e.Y - downAt.Y) > f) cardDrag = true;
+        int h = cardDrag ? hot : CardAt(e.Location), t = TabAt(e.Location), b = cardDrag ? -1 : BarAt(e.Location);
+        if (cardDrag && t >= 0 && tabs[t].Key != "+" && !tabs[t].Key.StartsWith("c")) t = -1;
+        bool ring = h >= 0 && RingRect(CardRect(h)).Contains(e.Location);
+        if (h != hot || ring != onRing)
         {
             InvCard(hot);
             hot = h;
+            onRing = ring;
             InvCard(hot);
         }
-        Cursor c = h >= 0 ? Cursors.Hand : Cursors.Default;
+        if (t != hotTab || b != hotBar)
+        {
+            hotTab = t;
+            hotBar = b;
+            Invalidate(new Rectangle(0, 0, ClientSize.Width, headH));
+            Invalidate(new Rectangle(0, View - 3 * f, ClientSize.Width, footH + 3 * f));
+        }
+        Cursor c = cardDrag ? (t >= 0 ? Cursors.Hand : Cursors.SizeAll) : h >= 0 || t >= 0 || b >= 0 || tickRect.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
         if (Cursor != c) Cursor = c;
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        if (hot >= 0) { InvCard(hot); hot = -1; }
+        if (hot < 0 && hotTab < 0 && hotBar < 0) return;
+        hot = hotTab = hotBar = -1;
+        Invalidate();
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (flash >= 0) return;
+        downIdx = downBar = -1;
+        downNew = cardDrag = false;
+        if (find.Focused) LeaveFind();
+        int i = CardAt(e.Location), t = TabAt(e.Location);
         if (e.Button == MouseButtons.Left)
         {
-            Rectangle t = ThumbRect();
-            if (!t.IsEmpty && e.X >= ClientSize.Width - 2 * u - 4 && e.Y >= headH)
+            Rectangle r = ThumbRect();
+            if (!r.IsEmpty && e.X >= ClientSize.Width - 2 * u - 4 && e.Y >= headH)
             {
                 thumbDrag = true;
-                thumbGrab = t.Contains(e.Location) ? e.Y - t.Y : t.Height / 2;
+                thumbGrab = r.Contains(e.Location) ? e.Y - r.Y : r.Height / 2;
                 ScrollToThumb(e.Y);
                 return;
             }
-            downIdx = CardAt(e.Location);
+            downIdx = i;
+            downAt = e.Location;
+            downBar = BarAt(e.Location);
+            downNew = t >= 0 && tabs[t].Key == "+";                // beides wirkt erst beim Loslassen
+            if (downNew) return;
+            if (t >= 0) SetTab(tabs[t].Key);
+            else if (tickRect.Contains(e.Location))
+            {
+                Cfg.CloseAfter = !Cfg.CloseAfter;
+                Cfg.Save();
+                Invalidate();
+            }
+            else if (i < 0 && e.Y >= headH && e.Y < View)
+            {
+                // freie Flaeche: Rahmen aufziehen; ohne Strg faengt die Auswahl neu an
+                keep = (ModifierKeys & Keys.Control) != 0 ? Picked() : new List<Item>();
+                bandFrom = new Point(e.X, e.Y + scroll);
+                banding = true;
+                BandTo(e.Location);
+            }
         }
         else if (e.Button == MouseButtons.Right)
         {
-            int i = CardAt(e.Location);
+            if (t >= 0 && tabs[t].Key.StartsWith("c")) ShowTabMenu(tabs[t].Key.Substring(1), e.Location);
             if (i < 0) return;
             cur = i;
             Invalidate();
@@ -3305,9 +5790,33 @@ sealed class HistoryForm : Form
     {
         if (e.Button != MouseButtons.Left) return;
         if (thumbDrag) { thumbDrag = false; Invalidate(); return; }
-        int i = CardAt(e.Location);
-        if (i >= 0 && i == downIdx) CopyIdx(i);
+        if (banding) { banding = false; Invalidate(); return; }
+        int i = downIdx, t = TabAt(e.Location);
+        bool dragged = cardDrag;
         downIdx = -1;
+        cardDrag = false;
+        int b = downBar;
+        bool add = downNew && t >= 0 && tabs[t].Key == "+";
+        downBar = -1;
+        downNew = false;
+        if (add) { NewCat(null); return; }
+        if (b >= 0) { if (BarAt(e.Location) == b) Run(b, Targets(), (ModifierKeys & Keys.Shift) != 0); return; }
+        if (i < 0 || i >= items.Count) return;
+        List<Item> one = new List<Item>();
+        one.Add(items[i]);
+        if (dragged)
+        {
+            if (t < 0) return;
+            if (items[i].Sel) one = Picked();
+            if (tabs[t].Key == "+") NewCat(one);
+            else if (tabs[t].Key.StartsWith("c")) MoveTo(one, tabs[t].Key.Substring(1));
+            return;
+        }
+        if (CardAt(e.Location) != i) return;
+        // Ist schon etwas ausgewaehlt, waehlt jeder Klick weiter aus; sonst kopiert er wie bisher
+        if ((ModifierKeys & Keys.Shift) != 0) SelectTo(i);
+        else if ((ModifierKeys & Keys.Control) != 0 || picked > 0 || RingRect(CardRect(i)).Contains(e.Location)) Toggle(i);
+        else Run(ACopy, one, false);
     }
 
     protected override void OnMouseWheel(MouseEventArgs e)
@@ -3318,42 +5827,94 @@ sealed class HistoryForm : Form
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         Keys k = keyData & Keys.KeyCode;
-        if (k == Keys.Escape) { Close(); return true; }
-        if (flash >= 0) return true;
-        if (k == Keys.Left) { MoveCur(-1); return true; }
-        if (k == Keys.Right) { MoveCur(1); return true; }
-        if (k == Keys.Up) { MoveCur(-cols); return true; }
-        if (k == Keys.Down) { MoveCur(cols); return true; }
-        if (k == Keys.Return) { if (cur >= 0) CopyIdx(cur); return true; }
-        if (k == Keys.Delete) { DeleteIdx(cur >= 0 ? cur : hot); return true; }
-        if (k == Keys.PageUp) { ScrollTo(scroll - (ClientSize.Height - headH)); return true; }
-        if (k == Keys.PageDown) { ScrollTo(scroll + (ClientSize.Height - headH)); return true; }
-        if (k == Keys.Home) { ScrollTo(0); return true; }
-        if (k == Keys.End) { ScrollTo(MaxScroll()); return true; }
-        return base.ProcessCmdKey(ref msg, keyData);
+        bool shift = (keyData & Keys.Shift) != 0;
+        if ((keyData & Keys.Alt) != 0) return base.ProcessCmdKey(ref msg, keyData);
+        if (find.Focused)                    // beim Suchen gehoeren die Tasten dem Feld
+        {
+            if (k == Keys.Escape) ShowFind(false);
+            else if (k == Keys.Return || k == Keys.Down) { LeaveFind(); MoveCur(0, false); }
+            else return base.ProcessCmdKey(ref msg, keyData);
+            return true;
+        }
+        if ((keyData & Keys.Control) != 0)
+        {
+            if (k == Keys.F) ShowFind(true);
+            else if (k == Keys.C) Run(shift ? AAdd : ACopy, Targets(), false);
+            else if (k == Keys.S) Run(ASave, Targets(), false);
+            else if (k == Keys.A) SelectAll(true);
+            else if (k == Keys.Tab)
+            {
+                int n = tabs.Count - 1, i = tabs.FindIndex(delegate(Tab t) { return t.Key == tab; });
+                SetTab(tabs[(i + (shift ? n - 1 : 1)) % n].Key);
+            }
+            else return base.ProcessCmdKey(ref msg, keyData);
+            return true;
+        }
+        if (k == Keys.Escape) { if (picked > 0) SelectAll(false); else if (find.Visible) ShowFind(false); else Close(); }
+        else if (k == Keys.Left) MoveCur(-1, shift);
+        else if (k == Keys.Right) MoveCur(1, shift);
+        else if (k == Keys.Up) MoveCur(-cols, shift);
+        else if (k == Keys.Down) MoveCur(cols, shift);
+        else if (k == Keys.Space) { if (cur >= 0) Toggle(cur); }
+        else if (k == Keys.Return) { if (cur >= 0 || picked > 0) Run(ACopy, Targets(), false); }
+        else if (k == Keys.T) Run(AText, Targets(), shift);
+        else if (k == Keys.G) Run(AGif, Targets(), false);
+        else if (k == Keys.P) Run(APin, Targets(), false);
+        else if (k == Keys.S) Run(AShare, Targets(), false);
+        else if (k == Keys.Delete) Run(ADelete, Targets(), false);
+        else if (k == Keys.PageUp) ScrollTo(scroll - (View - headH));
+        else if (k == Keys.PageDown) ScrollTo(scroll + (View - headH));
+        else if (k == Keys.Home) ScrollTo(0);
+        else if (k == Keys.End) ScrollTo(MaxScroll());
+        else return base.ProcessCmdKey(ref msg, keyData);
+        return true;
     }
 
     // ---- Zeichnen ----
     void DrawCard(Graphics g, int i, Rectangle r)
     {
         Item it = items[i];
-        bool isHot = i == hot;
-        using (GraphicsPath p = Ui.Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), f * 0.5f))
-        {
-            using (SolidBrush b = new SolidBrush(isHot ? Ui.CardHot : Ui.Card)) g.FillPath(b, p);
-            if (i == flash) { using (Pen pen = new Pen(Ui.Green, 2)) g.DrawPath(pen, p); }
-            else if (i == cur) { using (Pen pen = new Pen(Ui.Accent, 2)) g.DrawPath(pen, p); }
-            else if (isHot) { using (Pen pen = new Pen(Color.FromArgb(130, Ui.Accent), 1)) g.DrawPath(pen, p); }
-        }
+        it.Seen = paints;
+        bool isHot = i == hot, green = flashed.Contains(it);
+        Ui.FillRound(g, isHot || it.Sel ? Ui.CardHot : Ui.Card, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), f * 0.5f);
+        if (green || it.Sel || i == cur) Ui.EdgeRound(g, green ? Ui.Green : Ui.Accent, 2, r, f * 0.5f);
+        else if (isHot) Ui.EdgeRound(g, Color.FromArgb(130, Ui.Accent), 1, r, f * 0.5f);
         Rectangle ta = new Rectangle(r.X + u, r.Y + u, tw, th);
-        using (SolidBrush b = new SolidBrush(Color.FromArgb(18, 18, 20))) g.FillRectangle(b, ta);
-        if (it.Thumb != null)
+        Ui.Box(g, Color.FromArgb(18, 18, 20), ta);
+        if (IsText(it))
+        {
+            string text = TextOf(it);
+            it.Dim = L.Chars(text.Length);
+            if (text.Length > 600) text = text.Substring(0, 600);
+            using (SolidBrush b = new SolidBrush(Ui.Text))
+            using (StringFormat sf = new StringFormat(StringFormatFlags.LineLimit))
+            {
+                sf.Trimming = StringTrimming.EllipsisWord;
+                g.DrawString(text, fontCap, b, new RectangleF(ta.X + 2 * f, ta.Y + u / 2f, tw - 2 * f - u, th - u), sf);
+            }
+        }
+        else if (it.Thumb == null) Ask(it);
+        else
         {
             Bitmap t = it.Thumb;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.DrawImage(t, new Rectangle(ta.X + (tw - t.Width) / 2, ta.Y + (th - t.Height) / 2, t.Width, t.Height), 0, 0, t.Width, t.Height, GraphicsUnit.Pixel);
             g.PixelOffsetMode = PixelOffsetMode.Default;
+        }
+        if (it.Cat != null && !tab.StartsWith("c"))                           // Kategorie als kleines Schild
+        {
+            string c = it.Cat.Length > 20 ? it.Cat.Substring(0, 19) + "…" : it.Cat;
+            RectangleF p = new RectangleF(ta.X + 4, ta.Bottom - capH - 4, TextW(c, fontCap) + f, capH);
+            Ui.FillRound(g, Ui.Black(190), p, capH / 2f);
+            Ui.StrC(g, c, fontCap, Ui.Text, p);
+        }
+        if (isHot || it.Sel || picked > 0)
+        {
+            RectangleF c = RectangleF.Inflate(RingRect(r), -f * 0.35f, -f * 0.35f);
+            Ui.Dot(g, it.Sel ? Ui.Accent : Ui.Black(isHot && onRing ? 200 : 130), c.X, c.Y, c.Width);
+            Ui.Ring(g, Ui.White(isHot && onRing || it.Sel ? 255 : 170), 1.5f, c.X, c.Y, c.Width);
+            if (it.Sel) Ui.Tick(g, Color.White, Math.Max(1.6f, f / 8f), c);
         }
         int ty = ta.Bottom, hgt = r.Bottom - ta.Bottom;
         if (it.HasWhen) Ui.Str(g, L.Stamp(it.When), font, Ui.Text, ta.X, ty, hgt);
@@ -3366,7 +5927,7 @@ sealed class HistoryForm : Form
     {
         float lw = (float)Math.Ceiling(Ui.TextW(g, label, font));
         int cw = Ui.CapW(g, fontCap, cap, capH);
-        float x = (float)Math.Round(right - lw - u - cw), y = (headH - capH) / 2;
+        float x = (float)Math.Round(right - lw - u - cw), y = (titleH - capH) / 2;
         Ui.Cap(g, fontCap, cap, new RectangleF(x, y, cw, capH));
         Ui.Str(g, label, font, Ui.Sub, x + cw + u, y, capH);
         return x - f * 1.4f;
@@ -3377,59 +5938,107 @@ sealed class HistoryForm : Form
         return (float)Math.Ceiling(Ui.TextW(g, label, font)) + u + Ui.CapW(g, fontCap, cap, capH) + f * 1.4f;
     }
 
+    void DrawHead(Graphics g, int cw)
+    {
+        Ui.Box(g, Ui.Panel, new RectangleF(0, 0, cw, headH));
+        using (Pen line = new Pen(Color.FromArgb(48, 48, 54), 1)) g.DrawLine(line, 0, headH - 0.5f, cw, headH - 0.5f);
+        string head = L.History;
+        Ui.Str(g, head, fontTitle, Ui.Text, f, 0, titleH);
+        float left = f + (float)Math.Ceiling(Ui.TextW(g, head, fontTitle)) + 2 * f;
+
+        float right = cw - f;
+        string[] caps = new string[] { L.KeyEsc, L.CapRightClick, L.KeyCtrl + " + " + L.CapClick, L.CapClick, L.KeyCtrl + " + F" };
+        string[] labels = new string[] { L.Close, L.Menu, L.Select, L.Copy, L.Find };
+        for (int i = 0; i < caps.Length && !find.Visible; i++)
+        {
+            if (right - HintW(g, caps[i], labels[i]) + f * 1.4f < left) break;     // kein Platz mehr: Rest weglassen
+            right = DrawHintRight(g, right, caps[i], labels[i]);
+        }
+
+        for (int i = 0; i < tabs.Count; i++)
+        {
+            Tab t = tabs[i];
+            bool on = t.Key == tab;
+            Color back = on ? Color.FromArgb(64, Ui.Accent) : i == hotTab ? Ui.CardHot : Ui.Card;
+            if (cardDrag && i == hotTab) back = Ui.Accent;                         // hier fallen lassen
+            Ui.FillRound(g, back, t.R, f * 0.5f);
+            Ui.StrC(g, t.Name, font, on || i == hotTab ? Ui.Text : Ui.Sub, t.R);
+        }
+    }
+
+    void DrawFoot(Graphics g, int cw)
+    {
+        Ui.Box(g, Ui.Panel, new RectangleF(0, View, cw, footH));
+        using (Pen line = new Pen(Color.FromArgb(48, 48, 54), 1)) g.DrawLine(line, 0, View + 0.5f, cw, View + 0.5f);
+        if (picked > 0 && bar[0].X > f + TextW(L.Selected(picked), font)) Ui.Str(g, L.Selected(picked), font, Ui.Text, f, View, footH);
+        List<Item> t = Picked();
+        if (t.Count == 0 && cur >= 0 && cur < items.Count) t.Add(items[cur]);
+        float pw = Math.Max(1.5f, f / 8f), s = f;
+        for (int a = 0; a < ActCount; a++)
+        {
+            Rectangle r = bar[a];
+            bool can = Can(a, t);
+            RectangleF b = new RectangleF(r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
+            if (a == ACopy) Ui.FillRound(g, can ? Ui.Accent : Color.FromArgb(70, Ui.Accent), b, f * 0.35f);
+            if (a == hotBar && can) Ui.FillRound(g, Ui.White(28), b, f * 0.35f);
+            Color c = can ? (a == ACopy ? Color.White : Ui.Text) : Color.FromArgb(80, Ui.Text);
+            float x = r.X + (r.Width - s) / 2f, y = r.Y + (r.Height - s) / 2f;
+            Ui.Icon(g, Icons[a], c, pw, x, y, s);
+            if (a == AGif) Ui.IconGif(g, c, x, y, s);
+        }
+        Ui.CheckBox(g, Cfg.CloseAfter, Ui.Text, pw, new RectangleF(tickRect.X, tickRect.Y + (tickRect.Height - s) / 2f, s, s));
+        Ui.Str(g, L.CloseAfter, fontCap, Ui.Text, tickRect.X + f * 1.5f, tickRect.Y, tickRect.Height);
+        if (hotBar < 0) return;
+        string tip = BarName(hotBar);
+        int w = TextW(tip, font) + 2 * f;
+        Rectangle tr = new Rectangle(Ui.Clamp(bar[hotBar].X + bar[hotBar].Width / 2 - w / 2, 4, Math.Max(4, cw - w - 4)), View - 2 * f - u, w, 2 * f);
+        Ui.PanelBg(g, tr, f * 0.45f);
+        Ui.StrC(g, tip, font, Ui.Text, tr);
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         Graphics g = e.Graphics;
-        int cw = ClientSize.Width, ch = ClientSize.Height;
+        int cw = ClientSize.Width, ch = View;
+        paints++;
         g.Clear(Ui.Panel);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
         if (items.Count == 0)
         {
-            string s = L.NoCaptures, l = L.StartCapture, key = L.KeyPrt;
             float cy = headH + (ch - headH) / 2f;
-            Ui.StrC(g, s, fontTitle, Ui.Sub, new RectangleF(0, cy - f * 2.4f, cw, f * 2));
-            int kw = Ui.CapW(g, fontCap, key, capH);
-            float lw = (float)Math.Ceiling(Ui.TextW(g, l, font));
-            float x = (float)Math.Round((cw - kw - u - lw) / 2f), y = (float)Math.Round(cy + f * 0.2f);
-            Ui.Cap(g, fontCap, key, new RectangleF(x, y, kw, capH));
-            Ui.Str(g, l, font, Ui.Sub, x + kw + u, y, capH);
+            Ui.StrC(g, all.Count == 0 ? L.NoCaptures : find.TextLength > 0 ? L.NotFound : L.EmptyTab, fontTitle, Ui.Sub, new RectangleF(0, cy - f * 2.4f, cw, f * 2));
+            if (all.Count == 0)
+            {
+                string l = L.StartCapture, key = Hot.Name;
+                int kw = Ui.CapW(g, fontCap, key, capH);
+                float lw = (float)Math.Ceiling(Ui.TextW(g, l, font));
+                float x = (float)Math.Round((cw - kw - u - lw) / 2f), y = (float)Math.Round(cy + f * 0.2f);
+                Ui.Cap(g, fontCap, key, new RectangleF(x, y, kw, capH));
+                Ui.Str(g, l, font, Ui.Sub, x + kw + u, y, capH);
+            }
+            else if (tab.StartsWith("c") && find.TextLength == 0) Ui.StrC(g, L.DropHere, font, Ui.Sub, new RectangleF(0, cy, cw, f * 2));
         }
         for (int i = 0; i < items.Count; i++)
         {
             Rectangle r = CardRect(i);
-            if (r.Bottom < headH || r.Y > ch) continue;
+            if (r.Bottom < headH || r.Y > View) continue;
             if (!Rectangle.Inflate(r, 3, 3).IntersectsWith(e.ClipRectangle)) continue;
             DrawCard(g, i, r);
         }
-
-        // Kopfzeile (liegt ueber den gerollten Kacheln)
-        using (SolidBrush b = new SolidBrush(Ui.Panel)) g.FillRectangle(b, 0, 0, cw, headH);
-        using (Pen line = new Pen(Color.FromArgb(48, 48, 54), 1)) g.DrawLine(line, 0, headH - 0.5f, cw, headH - 0.5f);
-        string head = L.History;
-        Ui.Str(g, head, fontTitle, Ui.Text, f, 0, headH);
-        float left = f + (float)Math.Ceiling(Ui.TextW(g, head, fontTitle)) + f * 0.8f;
-        if (items.Count > 0)
+        if (banding && band.Width + band.Height > 6)
         {
-            string cnt = L.Captures(items.Count);
-            Ui.Str(g, cnt, font, Ui.Sub, left, 2, headH);
-            left += (float)Math.Ceiling(Ui.TextW(g, cnt, font)) + f;
+            Ui.Box(g, Color.FromArgb(40, Ui.Accent), band);
+            Ui.Frame(g, Ui.Accent, 1, band.X, band.Y, band.Width - 1, band.Height - 1);
         }
-        float right = cw - f;
-        string[] caps = new string[] { L.KeyEsc, L.KeyDel, L.CapRightClick, L.CapClick };
-        string[] labels = new string[] { L.Close, L.Delete, L.Menu, L.Copy };
-        for (int i = 0; i < caps.Length; i++)
-        {
-            if (right - HintW(g, caps[i], labels[i]) + f * 1.4f < left) break;     // kein Platz mehr: Rest weglassen
-            right = DrawHintRight(g, right, caps[i], labels[i]);
-        }
+        DrawHead(g, cw);                                         // liegt ueber den gerollten Kacheln
+        DrawFoot(g, cw);
 
         Rectangle tr = ThumbRect();
         if (!tr.IsEmpty)
         {
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(thumbDrag ? 110 : 60, 255, 255, 255)))
-                Ui.FillRound(g, b, tr, tr.Width / 2f);
+            Ui.FillRound(g, Color.FromArgb(thumbDrag ? 110 : 60, 255, 255, 255), tr, tr.Width / 2f);
         }
     }
 
@@ -3438,10 +6047,258 @@ sealed class HistoryForm : Form
         closed = true;
         base.OnFormClosed(e);
         flashTimer.Dispose();
-        foreach (Item it in items) if (it.Thumb != null) { it.Thumb.Dispose(); it.Thumb = null; }
+        History.Changed = null;
+        foreach (Item it in all) Drop(it);
+        mg.Dispose();
+        mbmp.Dispose();
         font.Dispose();
         fontCap.Dispose();
         fontTitle.Dispose();
+    }
+}
+
+// Angehefteter Ausschnitt: randloses Fenster, immer vorn. Ziehen verschiebt, Mausrad vergroessert, Strg+C kopiert,
+// Doppelklick, Rechtsklick oder Esc schliesst. Solange es nur dasteht, laeuft nichts.
+sealed class PinForm : Form
+{
+    readonly Bitmap bmp;
+    double scale = 1;
+    int wheelAcc;
+    bool moving;
+    Point grab;
+
+    // bmp gehoert ab hier dem Fenster
+    public PinForm(Bitmap bmp, Point at)
+    {
+        this.bmp = bmp;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        ShowInTaskbar = false;
+        TopMost = true;
+        DoubleBuffered = true;
+        Text = "Snipshot";
+        Cursor = Cursors.SizeAll;
+        Bounds = new Rectangle(at, bmp.Size);
+    }
+
+    // Aus dem Verlauf: mittig, hoechstens gut halb so gross wie der Bildschirm
+    public void Place(Rectangle wa, int offset)
+    {
+        scale = Math.Min(1.0, Math.Min(wa.Width * 0.6 / bmp.Width, wa.Height * 0.6 / bmp.Height));
+        int w = Math.Max(1, (int)(bmp.Width * scale)), h = Math.Max(1, (int)(bmp.Height * scale));
+        offset %= Math.Max(1, wa.Height / 5);
+        Bounds = new Rectangle(wa.X + (wa.Width - w) / 2 + offset, wa.Y + (wa.Height - h) / 2 + offset, w, h);
+    }
+
+    protected override bool ShowWithoutActivation { get { return true; } }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            CreateParams cp = base.CreateParams;
+            cp.ExStyle |= 0x80; // TOOLWINDOW: nicht in Alt+Tab
+            return cp;
+        }
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Right) { Close(); return; }
+        if (e.Button != MouseButtons.Left) return;
+        if (e.Clicks == 2) { Close(); return; }
+        moving = true;
+        grab = e.Location;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (moving) Location = new Point(Left + e.X - grab.X, Top + e.Y - grab.Y);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e) { moving = false; }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        wheelAcc += e.Delta;
+        int n = wheelAcc / 120;
+        wheelAcc -= n * 120;
+        if (n == 0) return;
+        double big = Math.Max(bmp.Width, bmp.Height);
+        double s = scale * Math.Pow(1.1, n);
+        s = Math.Max(Math.Min(1, 48 / big), Math.Min(Math.Max(1, Math.Min(8, 6000 / big)), s));
+        if (Math.Abs(s - 1) < 0.04) s = 1;             // bei 100 % einrasten
+        int w = Math.Max(1, (int)Math.Round(bmp.Width * s)), h = Math.Max(1, (int)Math.Round(bmp.Height * s));
+        // der Punkt unter dem Mauszeiger bleibt stehen
+        int x = Left + e.X - (int)Math.Round((double)e.X * w / Width), y = Top + e.Y - (int)Math.Round((double)e.Y * h / Height);
+        scale = s;
+        Bounds = new Rectangle(x, y, w, h);
+        Invalidate();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Close(); return true; }
+        if (keyData == (Keys.Control | Keys.C))
+        {
+            try
+            {
+                Clip.SetImage(bmp, null);
+                Toast.Popup(Screen.FromControl(this).Bounds, L.Copied);
+            }
+            catch (Exception ex) { MessageBox.Show(L.CopyFailed(ex.Message), "Snipshot"); }
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        int w = ClientSize.Width, h = ClientSize.Height;
+        Ui.Scale(g, bmp, new Rectangle(0, 0, w, h), new Rectangle(0, 0, bmp.Width, bmp.Height), scale == 1 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear);
+            g.PixelOffsetMode = PixelOffsetMode.Default;
+        Ui.Frame(g, Ui.Accent, 1, 0, 0, w - 1, h - 1);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        base.OnFormClosed(e);
+        bmp.Dispose();
+        if (Gif.Sync != null) try { Gif.Sync.BeginInvoke((MethodInvoker)App.Trim); } catch { }
+    }
+}
+// Kleines dunkles Fenster fuer eine Eingabe
+class DarkDialog : Form
+{
+    protected readonly int f, w, bh, bw;
+    protected readonly Font font, big;
+
+    protected DarkDialog(string title, float lines)
+    {
+        Rectangle wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+        f = Math.Max(13, Math.Min(wa.Width, wa.Height) / 88);
+        font = new Font("Segoe UI", f, FontStyle.Regular, GraphicsUnit.Pixel);
+        big = new Font("Segoe UI Semibold", f * 1.25f, FontStyle.Regular, GraphicsUnit.Pixel);
+        AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.Manual;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        ShowIcon = false;
+        TopMost = true;
+        BackColor = Ui.Panel;
+        ForeColor = Ui.Text;
+        Font = font;
+        Text = title;
+        w = f * 30;
+        bh = (int)(f * 2.4f);
+        bw = f * 11;
+        ClientSize = new Size(w, (int)(f * lines) + bh);
+        Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
+    }
+
+    protected Label MakeLabel(string text, Font ft, Color c, int y, int h, int w)
+    {
+        Label l = new Label();
+        l.Text = text;
+        l.Font = ft;
+        l.ForeColor = c;
+        l.TextAlign = ContentAlignment.MiddleCenter;
+        l.UseMnemonic = false;
+        l.Bounds = new Rectangle(0, y, w, h);
+        Controls.Add(l);
+        return l;
+    }
+
+    protected Button MakeButton(string text, int x, int y, int w, int h)
+    {
+        Button b = new Button();
+        b.Text = text;
+        b.FlatStyle = FlatStyle.Flat;
+        b.FlatAppearance.BorderColor = Color.FromArgb(76, 76, 84);
+        b.FlatAppearance.MouseOverBackColor = Ui.Key;
+        b.BackColor = Ui.Card;
+        b.Bounds = new Rectangle(x, y, w, h);
+        Controls.Add(b);
+        return b;
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Ui.DarkTitle(Handle);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        base.OnFormClosed(e);
+        font.Dispose();
+        big.Dispose();
+    }
+}
+
+// Name einer Kategorie
+sealed class NameForm : DarkDialog
+{
+    readonly TextBox box = new TextBox();
+    public string Value { get { return box.Text; } }
+
+    public NameForm(string title, string old) : base("Snipshot", 8)
+    {
+        MakeLabel(title, big, Ui.Text, f, f * 2, w);
+        box.Text = old;
+        box.MaxLength = 30;
+        box.BorderStyle = BorderStyle.FixedSingle;
+        box.BackColor = Ui.Card;
+        box.ForeColor = Ui.Text;
+        box.Bounds = new Rectangle(f * 3, f * 4, w - f * 6, f * 2);
+        Controls.Add(box);
+        box.SelectAll();
+        AcceptButton = MakeButton("OK", w / 2 - bw - f / 2, f * 7, bw, bh);
+        CancelButton = MakeButton(L.Cancel, w / 2 + f / 2, f * 7, bw, bh);
+        ((Button)AcceptButton).DialogResult = DialogResult.OK;
+    }
+}
+
+// "Taste aendern": die naechste Taste oder Kombination wird zur Aufnahme-Taste. Die Tasten liefert der Hook (App.HookCb).
+sealed class HotkeyForm : DarkDialog
+{
+    public Action Changed;
+    readonly Label now, hint;
+
+    public HotkeyForm() : base(L.KeyTitle, 12)
+    {
+        MakeLabel(L.KeyPress, big, Ui.Text, f * 2, f * 2, w);
+        now = MakeLabel(L.KeyNow, font, Ui.Sub, f * 5, f * 2, w);
+        hint = MakeLabel("", font, Color.FromArgb(255, 170, 80), f * 15 / 2, f * 2, w);
+        Button reset = MakeButton(L.KeyReset, w / 2 - bw - f / 2, f * 21 / 2, bw, bh);
+        reset.Click += delegate { Take(Hot.Prt, 0); };
+        Button cancel = MakeButton(L.Cancel, w / 2 + f / 2, f * 21 / 2, bw, bh);
+        cancel.Click += delegate { Close(); };
+        CancelButton = cancel;
+    }
+
+    public void Got(int vk, int mods)
+    {
+        if (IsDisposed) return;
+        int bad = Hot.Check(vk, mods);
+        if (bad == 0) Take(vk, mods);
+        else hint.Text = bad == 1 ? L.KeyNeedsMod : L.KeyTaken;
+    }
+
+    void Take(int vk, int mods)
+    {
+        Hot.Vk = vk;
+        Hot.Mods = mods;
+        Cfg.Save();
+        if (Changed != null) Changed();
+        Rectangle screen = Screen.FromControl(this).Bounds;
+        Close();
+        Toast.Popup(screen, L.KeySet);
     }
 }
 
@@ -3456,6 +6313,7 @@ sealed class App : ApplicationContext
         if (history != null) { history.Activate(); return; }
         History.WaitPending(1500);                           // gerade kopierte Bilder sollen schon in der Liste stehen
         history = new HistoryForm();
+        history.Edit = delegate(string p) { sync.BeginInvoke((MethodInvoker)delegate { OpenImage(p); }); };
         history.FormClosed += delegate
         {
             HistoryForm hf = history;
@@ -3474,7 +6332,9 @@ sealed class App : ApplicationContext
     readonly Native.WinEventProc deskProc;
     readonly uint ownPid;
     IntPtr hook, deskHook;
-    bool snapDown, peeking;
+    bool peeking, picking;
+    int eatVk, typedVk;                // geschluckte Taste bis zum Loslassen; zuletzt beim Schreiben gedrueckte Taste
+    HotkeyForm hotDlg;
     volatile bool recording, stopReq;
     Overlay overlay;
     Indicator indicator;
@@ -3483,13 +6343,14 @@ sealed class App : ApplicationContext
     public App()
     {
         IntPtr h = sync.Handle; // Handle auf dem UI-Thread anlegen
+        Gif.Sync = sync;
         using (Process me = Process.GetCurrentProcess()) ownPid = (uint)me.Id;
         deskProc = OnDeskSwitch;
         hookProc = HookCb;
         hook = Native.SetWindowsHookEx(13, hookProc, Native.GetModuleHandle(null), 0);
 
         tray.Icon = MakeIcon();
-        tray.Text = L.TrayTip;
+        SetTip();
         tray.Visible = true;
         tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowHistory(); };
         tray.ContextMenuStrip = new ContextMenuStrip();
@@ -3508,11 +6369,9 @@ sealed class App : ApplicationContext
             {
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (SolidBrush bg = new SolidBrush(Color.FromArgb(46, 120, 230)))
-                    Ui.FillRound(g, bg, new RectangleF(1, 1, 30, 30), 7);
-                using (Pen p = new Pen(Color.White, 3))
+                Ui.FillRound(g, Color.FromArgb(46, 120, 230), new RectangleF(1, 1, 30, 30), 7);
+                using (Pen p = Ui.RoundPen(Color.White, 3))
                 {
-                    p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
                     g.DrawLines(p, new Point[] { new Point(8, 15), new Point(8, 8), new Point(15, 8) });
                     g.DrawLines(p, new Point[] { new Point(24, 17), new Point(24, 24), new Point(17, 24) });
                 }
@@ -3524,12 +6383,27 @@ sealed class App : ApplicationContext
         }
     }
 
+    // Schalter: was in den Verlauf kommt. Schon Gespeichertes bleibt.
+    static void AddKeep(ToolStripMenuItem to, string text, bool on, MethodInvoker flip)
+    {
+        ToolStripMenuItem it = new ToolStripMenuItem(text);
+        it.Checked = on;
+        it.Click += delegate
+        {
+            flip();
+            Cfg.Save();
+            if (History.Changed != null) History.Changed();
+        };
+        to.DropDownItems.Add(it);
+    }
+
     void BuildMenu()
     {
         ContextMenuStrip m = tray.ContextMenuStrip;
         m.Items.Clear();
         m.Items.Add(L.CaptureNow, null, delegate { OnSnap(); });
         m.Items.Add(L.HistoryMenu, null, delegate { ShowHistory(); });
+        m.Items.Add(L.OpenImage, null, delegate { PickImage(); });
         m.Items.Add(new ToolStripSeparator());
 
         ToolStripMenuItem dur = new ToolStripMenuItem(L.Duration);
@@ -3553,6 +6427,17 @@ sealed class App : ApplicationContext
             fps.DropDownItems.Add(it);
         }
         m.Items.Add(fps);
+
+        ToolStripMenuItem ptr = new ToolStripMenuItem(L.WithCursor);
+        ptr.Checked = Cfg.Cursor;
+        ptr.Click += delegate { Cfg.Cursor = !Cfg.Cursor; Cfg.Save(); };
+        m.Items.Add(ptr);
+        ToolStripMenuItem keep = new ToolStripMenuItem(L.KeepIn);
+        AddKeep(keep, L.ImageFiles, Cfg.KeepImages, delegate { Cfg.KeepImages = !Cfg.KeepImages; });
+        AddKeep(keep, "GIFs", Cfg.KeepGifs, delegate { Cfg.KeepGifs = !Cfg.KeepGifs; });
+        AddKeep(keep, L.TextFiles, Cfg.KeepTexts, delegate { Cfg.KeepTexts = !Cfg.KeepTexts; });
+        m.Items.Add(keep);
+        m.Items.Add(L.ChangeKey, null, delegate { ChangeKey(); });
 
         ToolStripMenuItem auto = new ToolStripMenuItem(L.Autostart);
         auto.Checked = AutostartOn();
@@ -3589,11 +6474,87 @@ sealed class App : ApplicationContext
             Cfg.Save();
         }
         L.Use(code);
-        tray.Text = L.TrayTip;
+        SetTip();
         Overlay o = overlay;
         if (o != null) o.LangChanged();
         HistoryForm hf = history;
         if (hf != null) hf.LangChanged();
+    }
+
+    void SetTip()
+    {
+        string t = L.TrayTip;
+        tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;      // laenger erlaubt Windows nicht
+    }
+
+    // ---- Taste frei belegen ----
+    void ChangeKey()
+    {
+        if (hotDlg != null) { hotDlg.Activate(); return; }
+        hotDlg = new HotkeyForm();
+        hotDlg.Changed = delegate { SetTip(); if (history != null) history.Invalidate(); };
+        hotDlg.FormClosed += delegate { hotDlg = null; };
+        hotDlg.Show();
+        hotDlg.Activate();
+        Native.SetForegroundWindow(hotDlg.Handle);
+    }
+
+    // ---- Vorhandenes Bild oeffnen ----
+    void PickImage()
+    {
+        if (overlay != null || recording || picking) return;
+        string path = null;
+        picking = true;
+        try
+        {
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Title = "Snipshot";
+                d.Filter = L.ImageFiles + "|*.png;*.jpg;*.jpeg;*.bmp;*.gif";
+                if (d.ShowDialog() == DialogResult.OK) path = d.FileName;
+            }
+        }
+        catch (Exception ex) { MessageBox.Show(L.OpenFailed(ex.Message), "Snipshot"); }
+        finally { picking = false; }
+        if (path != null) OpenImage(path);
+    }
+
+    void OpenImage(string path)
+    {
+        if (overlay != null || recording) return;
+        Recording rec = null;
+        Rectangle at;
+        try
+        {
+            using (MemoryStream ms = new MemoryStream(HistoryForm.ReadShared(path)))
+            using (Image img = Image.FromStream(ms))
+            {
+                Upright(img);
+                rec = Recording.FromImage(Screen.FromPoint(Cursor.Position).Bounds, img, out at);
+            }
+        }
+        catch (Exception ex)
+        {
+            // GDI+ meldet kaputte Bilder als "Nicht genuegend Speicher" oder "Ungueltiger Parameter": Dateiname dazu
+            MessageBox.Show(L.OpenFailed(Path.GetFileName(path) + "\n" + ex.Message), "Snipshot");
+            Trim();
+            return;
+        }
+        ShowMask(rec, null, at);
+    }
+
+    // Handyfotos liegen oft quer in der Datei und tragen nur einen Vermerk zur Drehung
+    static void Upright(Image img)
+    {
+        try
+        {
+            if (Array.IndexOf(img.PropertyIdList, 0x0112) < 0) return;
+            int o = img.GetPropertyItem(0x0112).Value[0];
+            if (o == 3) img.RotateFlip(RotateFlipType.Rotate180FlipNone);
+            else if (o == 6) img.RotateFlip(RotateFlipType.Rotate90FlipNone);
+            else if (o == 8) img.RotateFlip(RotateFlipType.Rotate270FlipNone);
+        }
+        catch { }
     }
 
     static bool AutostartOn()
@@ -3628,27 +6589,48 @@ sealed class App : ApplicationContext
             bool down = msg == 0x100 || msg == 0x104;
             bool up = msg == 0x101 || msg == 0x105;
             bool ctrl = Native.Down(0x11);
-            if (vk == 0x2C && ctrl && !Native.Down(0x12) && !Native.Down(0x10) && !Native.Down(0x5B) && !Native.Down(0x5C))
+            // Eine geschluckte Taste bleibt geschluckt, bis sie losgelassen wird (Wiederholungen, frueher geloestes Strg)
+            if (vk == eatVk)
             {
-                // Strg+Druck: Verlauf
-                if (down)
-                {
-                    if (!snapDown) { snapDown = true; sync.BeginInvoke((MethodInvoker)ShowHistory); }
-                }
-                else if (up) snapDown = false;
+                if (up) eatVk = 0;
                 return (IntPtr)1;
             }
-            if (vk == 0x2C && !ctrl && !Native.Down(0x12) && !Native.Down(0x10) && !Native.Down(0x5B) && !Native.Down(0x5C))
+            HotkeyForm dlg = hotDlg;
+            if (dlg != null && down && !Hot.IsModifier(vk) && Native.GetForegroundWindow() == dlg.Handle)
             {
-                if (down)
+                // Fenster "Taste aendern": die naechste Taste gehoert ihm. Esc, Tab, Enter und Leertaste allein bedienen das Fenster.
+                int m = Hot.ModsDown();
+                if ((m & ~Hot.Shift) != 0 || (vk != 0x1B && vk != 0x09 && vk != 0x0D && vk != 0x20))
                 {
-                    if (!snapDown) { snapDown = true; sync.BeginInvoke((MethodInvoker)OnSnap); }
+                    eatVk = vk;
+                    sync.BeginInvoke((MethodInvoker)delegate { CalmMods(m); dlg.Got(vk, m); });
+                    return (IntPtr)1;
                 }
-                else if (up) snapDown = false;
-                return (IntPtr)1;
             }
-            if (vk == 0x2C && up) snapDown = false;
+            else if (down && vk == Hot.Vk)
+            {
+                int m = Hot.ModsDown();
+                bool snap = m == Hot.Mods, hist = Hot.HistoryKey && m == (Hot.Mods | Hot.Ctrl);
+                if (snap || hist)
+                {
+                    eatVk = vk;
+                    sync.BeginInvoke((MethodInvoker)delegate { CalmMods(m); if (snap) OnSnap(); else ShowHistory(); });
+                    return (IntPtr)1;
+                }
+            }
             Overlay ov = overlay;
+            if (ov != null && ov.Typing)
+            {
+                // Text wird geschrieben: alle Tasten gehen ganz normal an die Maske (auch ´ + e, AltGr, Rueck)
+                if (down) typedVk = vk;
+                return Native.CallNextHookEx(hook, code, w, l);
+            }
+            if (vk == typedVk)
+            {
+                // Enter oder Esc hat den Text beendet und ist noch gedrueckt: Wiederholungen duerfen die Maske nicht schliessen
+                if (up) typedVk = 0;
+                else if (ov != null && down) return (IntPtr)1;
+            }
             if (ov != null && vk == 0x20 && peeking)
             {
                 // Leertaste wird gehalten: Wiederholungen schlucken; das Loslassen beendet das Verstecken immer
@@ -3665,7 +6647,7 @@ sealed class App : ApplicationContext
             {
                 if (vk == 0x20)
                 {
-                    if (!ctrl && MaskInput(ov))
+                    if (!ctrl && ov.CanPeek && MaskInput(ov))
                     {
                         SetPeeking(true);
                         sync.BeginInvoke((MethodInvoker)ov.BeginPeek);
@@ -3675,12 +6657,22 @@ sealed class App : ApplicationContext
                 else if (Overlay.WantsKey((Keys)vk, ctrl) && MaskInput(ov))
                 {
                     Keys k = (Keys)vk;
-                    sync.BeginInvoke((MethodInvoker)delegate { ov.HandleKey(k, ctrl); });
+                    bool shift = Native.Down(0x10);
+                    sync.BeginInvoke((MethodInvoker)delegate { ov.HandleKey(k, ctrl, shift); });
                     return (IntPtr)1;
                 }
             }
         }
         return Native.CallNextHookEx(hook, code, w, l);
+    }
+
+    // Wird eine Taste zu Alt oder Win geschluckt, sieht Windows nur Alt bzw. Win allein und oeffnet beim Loslassen
+    // die Menueleiste oder das Startmenue. Eine unbelegte Taste dazwischen verhindert das.
+    static void CalmMods(int m)
+    {
+        if ((m & (Hot.Alt | Hot.Win)) == 0) return;
+        Native.keybd_event(0xE8, 0, 0, UIntPtr.Zero);
+        Native.keybd_event(0xE8, 0, 2, UIntPtr.Zero);
     }
 
     // Die Maske deckt nur einen Monitor ab: Tasten gelten ihr, wenn der Mauszeiger dort steht
@@ -3741,6 +6733,7 @@ sealed class App : ApplicationContext
         Rectangle b = Screen.FromPoint(Cursor.Position).Bounds;
         double secs = Cfg.Seconds;
         int fps = Cfg.Fps;
+        bool pointer = Cfg.Cursor;
         if (secs >= 0.5)
         {
             indicator = new Indicator(b, secs);
@@ -3750,7 +6743,7 @@ sealed class App : ApplicationContext
         {
             Recording rec = null;
             Exception err = null;
-            try { rec = Recording.Capture(b, secs, fps, delegate { return stopReq; }); }
+            try { rec = Recording.Capture(b, secs, fps, pointer, delegate { return stopReq; }); }
             catch (Exception ex) { err = ex; }
             sync.BeginInvoke((MethodInvoker)delegate { Done(rec, err); });
         });
@@ -3767,13 +6760,15 @@ sealed class App : ApplicationContext
             Trim();
             return;
         }
-        try
-        {
-            // Fensterliste fuer den Modus "Fenster": direkt vor dem Zeigen der Maske (passt zum letzten Bild)
-            WinInfo[] wins = null;
-            try { wins = WinList.Capture(rec.Bounds); } catch { }
-            overlay = new Overlay(rec, wins);
-        }
+        // Fensterliste fuer den Modus "Fenster": direkt vor dem Zeigen der Maske (passt zum letzten Bild)
+        WinInfo[] wins = null;
+        try { wins = WinList.Capture(rec.Bounds); } catch { }
+        ShowMask(rec, wins, Rectangle.Empty);
+    }
+
+    void ShowMask(Recording rec, WinInfo[] wins, Rectangle still)
+    {
+        try { overlay = new Overlay(rec, wins, still); }
         catch (Exception ex)
         {
             rec.Dispose();
@@ -3787,7 +6782,7 @@ sealed class App : ApplicationContext
             Overlay o = overlay;
             overlay = null;
             SetPeeking(false);
-            rec.Dispose();
+            rec.Dispose();                     // liest ein GIF noch daraus, bleibt sie bis dahin
             if (o != null) o.Dispose();
             sync.BeginInvoke((MethodInvoker)Trim); // erst wenn das Fenster wirklich weg ist
         };
@@ -3795,7 +6790,7 @@ sealed class App : ApplicationContext
     }
 
     // Speicher nach jeder Aufnahme wieder freigeben
-    static void Trim()
+    public static void Trim()
     {
         System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect();
@@ -3835,6 +6830,7 @@ static class Program
             Application.SetCompatibleTextRenderingDefault(false);
             Cfg.Load();
             L.Use(Cfg.Language);
+            History.CleanTemp();
             Application.Run(new App());
             Trim0(mx);
         }

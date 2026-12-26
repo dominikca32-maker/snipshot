@@ -22,8 +22,14 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 - **Mehrere Screenshots aus einer Aufnahme.** Klicke bei jedem Bild, das du behalten willst, auf das Mausrad und füge dann alle auf einmal ein.
 - **Fenster wechseln, ohne abzubrechen.** Leertaste halten, Fenster wechseln, loslassen.
 - **Bereich, Fenster oder Vollbild**, wie im Snipping Tool von Windows.
-- **Markieren.** Stift, Pfeil, Ellipse, Textmarker, nummerierte Schritte und Verpixeln, um Namen zu verbergen.
-- **Verlauf.** Deine letzten 100 Screenshots sind einen Tastendruck entfernt.
+- **Markieren.** Stift, Pfeil, Ellipse, Textmarker, Text, nummerierte Schritte sowie Verpixeln oder Weichzeichnen, um Namen zu verbergen.
+- **Als GIF kopieren.** Die Bilder sind schon aufgenommen; eine Taste macht daraus ein kleines GIF für Chats.
+- **Text aus dem Bild kopieren.** Nutzt die in Windows eingebaute Texterkennung, auf deinem PC und offline. Verpixelte oder weichgezeichnete Stellen bleiben außen vor.
+- **Offen lassen, mehr sammeln.** Ohne den Haken bei „Nach Aktion schließen“ bleibt die Aufnahme nach dem Kopieren, Speichern usw. offen. „Zur Zwischenablage hinzufügen“ legt weitere Bilder und Texte zu dem, was schon darin liegt.
+- **Anheften.** Ein Ausschnitt bleibt über deinen anderen Fenstern sichtbar.
+- **Teilen.** `S` öffnet das Teilen-Fenster von Windows mit deinem Ausschnitt. Welche Apps und Geräte dort stehen, hängt davon ab, was installiert ist. Snipshot selbst verschickt nichts, das übernimmt die gewählte App.
+- **Ein vorhandenes Bild öffnen** und genauso markieren.
+- **Verlauf.** Deine letzten 100 Screenshots sind einen Tastendruck entfernt. Wähle mehrere aus (Kreis, Strg oder Umschalt + Klick oder einen Rahmen ziehen), um sie zu kopieren, ihren Text zu lesen, sie anzuheften, zu teilen, zu speichern, zu löschen oder ein GIF daraus zu machen. Sortiere sie in eigene Kategorien: Diese Bilder bleiben auch über die 100 hinaus. Erkannter Text bekommt eine eigene Karte (die letzten 100), und `Strg` + `F` durchsucht ihn. Bilder, GIFs und Texte lassen sich im Tray-Menü einzeln vom Verlauf ausnehmen.
 
 ![Der Fenster-Modus hebt das Fenster unter der Maus hervor](docs/window.png)
 
@@ -31,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine exe unter 100 KB. Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 175 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Eine einzige C#-Datei, die sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -48,6 +54,9 @@ Rechtsklick auf das Tray-Symbol:
 
 - **Aufnahmedauer**: sofort (ein einzelnes Bild) oder 1, 2, 3, 5 oder 10 Sekunden
 - **Bilder pro Sekunde**: 5, 10, 15 oder 20
+- **Mauszeiger mit aufnehmen**: zuerst aus
+- **Im Verlauf speichern**: Bilder, GIFs und Texte, jeweils an oder aus
+- **Taste ändern**: jede Taste oder Kombination statt der Druck-Taste
 - **Sprache**: automatisch, Deutsch, Englisch oder Spanisch
 - **Mit Windows starten**
 - **Bilderordner öffnen**
@@ -58,10 +67,18 @@ Die Einstellungen stehen in `snipshot.ini` neben der exe, das Tool bleibt also p
 Seconds=3
 Fps=10
 Language=auto
+Cursor=0
+CloseAfter=1
+KeepImages=1
+KeepGifs=1
+KeepTexts=1
+Hotkey=PrintScreen
 SaveDir=C:\Users\you\Pictures\Snipshot
 ```
 
-Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\Verlauf`.
+Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\Verlauf`. Die Kategorien stehen dort in `Kategorien.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
+
+Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du das nicht willst, nimm im Tray-Menü unter **Im Verlauf speichern** den Haken bei **Texte** weg.
 
 ## Tasten
 
@@ -72,13 +89,21 @@ Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures
 | Mausrad, `←` `→` | Vorheriges / nächstes Bild |
 | Ziehen | Bereich auswählen |
 | `R`, `F`, `V` | Bereich, Fenster, Vollbild |
-| `1` bis `8` | Auswahl, Stift, Ellipse, Rechteck, Pfeil, Textmarker, Verpixeln, Nummer |
+| `1` bis `9`, `0` | Auswahl, Stift, Ellipse, Rechteck, Pfeil, Textmarker, Verpixeln, Nummer, Text, Weichzeichnen |
+| Beim Schreiben von Text | `Enter` schließt ab, `Umschalt` + `Enter` neue Zeile, Mausrad ändert die Größe, `Esc` verwirft |
 | `Strg` + `Z`, `Strg` + `Y` | Zurück, Wiederholen |
 | Klick auf das Mausrad | Dieses Bild merken und weitermachen |
 | `Leertaste` halten | Maske ausblenden, um das Fenster zu wechseln |
 | `Strg` + `C`, `Enter`, Doppelklick | Kopieren und schließen |
 | `Strg` + `S` | Als PNG speichern, kopieren und schließen |
+| `T` | Text in der Auswahl (oder auf dem ganzen Bildschirm) erkennen und kopieren |
+| `Strg+Umschalt+C` / `Umschalt+T` | Bild / erkannten Text zur Zwischenablage hinzufügen, statt sie zu ersetzen |
+| `G` | Alle Bilder als GIF kopieren (oder die zwischen dem ersten und letzten gemerkten Bild) |
+| `P` | Ausschnitt anheften; Ziehen verschiebt, Mausrad zoomt, Rechtsklick schließt |
+| `S` | Ausschnitt und alle gemerkten Bilder über Windows teilen |
 | `Esc`, Rechtsklick | Schließen |
+
+Im Verlauf gelten `T`, `G`, `P`, `S`, `Strg` + `C`, `Strg` + `S` und `Entf` für die Auswahl, `Strg` + `A` wählt alles aus und `Strg` + `F` durchsucht die Texte.
 
 `Alt` + `Druck` und `Win` + `Druck` bleiben Windows überlassen.
 

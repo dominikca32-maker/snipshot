@@ -22,8 +22,14 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 - **Varias capturas de una sola grabación.** Haz clic con la rueda en cada imagen que quieras conservar y pégalas todas a la vez.
 - **Cambia de ventana sin salir.** Mantén pulsado Espacio, cambia de ventana y suelta.
 - **Región, ventana o pantalla completa**, como en la herramienta Recortes de Windows.
-- **Anota.** Lápiz, flecha, elipse, resaltador, pasos numerados y pixelado para ocultar nombres.
-- **Historial.** Tus últimas 100 capturas están a una tecla de distancia.
+- **Anota.** Lápiz, flecha, elipse, resaltador, texto, pasos numerados y pixelado o desenfoque para ocultar nombres.
+- **Copia como GIF.** Las imágenes ya están grabadas; una tecla las convierte en un GIF pequeño para chats.
+- **Copia el texto de la imagen.** Usa el reconocimiento de texto integrado en Windows, en tu PC y sin conexión. Las partes pixeladas o desenfocadas quedan fuera.
+- **Déjala abierta y reúne más.** Si desmarcas «Cerrar tras la acción», la captura sigue abierta después de copiar, guardar, etc. «Añadir al portapapeles» suma más imágenes y texto a lo que ya contiene.
+- **Fija en pantalla.** Un recorte queda flotando sobre las demás ventanas.
+- **Comparte.** `S` abre la ventana Compartir de Windows con tu recorte. Las aplicaciones y los dispositivos que ofrece dependen de lo que tengas instalado. Snipshot no envía nada; de eso se encarga la aplicación que elijas.
+- **Abre una imagen existente** y anótala de la misma forma.
+- **Historial.** Tus últimas 100 capturas están a una tecla de distancia. Selecciona varias (círculo, Ctrl o Mayús + clic, o arrastrando un marco) para copiarlas, leer su texto, fijarlas, compartirlas, guardarlas, eliminarlas o convertirlas en un GIF. Ordénalas en tus propias categorías: esas se conservan más allá de las 100. El texto leído de la pantalla tiene su propia tarjeta (los últimos 100) y `Ctrl` + `F` lo busca. Las imágenes, los GIF y los textos se pueden excluir del historial por separado en el menú de la bandeja.
 
 ![El modo ventana resalta la ventana bajo el ratón](docs/window.png)
 
@@ -31,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe de menos de 100 KB. Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 175 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un único archivo de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -48,6 +54,9 @@ Haz clic derecho en el icono de la bandeja:
 
 - **Duración de la captura**: inmediata (una sola imagen) o 1, 2, 3, 5 o 10 segundos
 - **Imágenes por segundo**: 5, 10, 15 o 20
+- **Incluir el puntero del ratón**: desactivado al principio
+- **Guardar en el historial**: imágenes, GIF y textos, cada uno activado o no
+- **Cambiar tecla**: cualquier tecla o combinación en lugar de Impr Pant
 - **Idioma**: automático, español, inglés o alemán
 - **Iniciar con Windows**
 - **Abrir carpeta de imágenes**
@@ -58,10 +67,18 @@ Los ajustes se guardan en `snipshot.ini`, junto al exe, así que la herramienta 
 Seconds=3
 Fps=10
 Language=auto
+Cursor=0
+CloseAfter=1
+KeepImages=1
+KeepGifs=1
+KeepTexts=1
+Hotkey=PrintScreen
 SaveDir=C:\Users\you\Pictures\Snipshot
 ```
 
-Las capturas guardadas van a `Pictures\Snipshot` y el historial a `Pictures\Snipshot\Verlauf`.
+Las capturas guardadas van a `Pictures\Snipshot` y el historial a `Pictures\Snipshot\Verlauf`. Las categorías están en `Kategorien.txt`, en esa carpeta; las imágenes nunca se mueven. Las capturas eliminadas van a la papelera de reciclaje.
+
+El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. Para evitarlo, desmarca **Textos** en **Guardar en el historial**, en el menú de la bandeja.
 
 ## Teclas
 
@@ -72,13 +89,21 @@ Las capturas guardadas van a `Pictures\Snipshot` y el historial a `Pictures\Snip
 | Rueda del ratón, `←` `→` | Imagen anterior / siguiente |
 | Arrastrar | Seleccionar una región |
 | `R`, `F`, `V` | Región, ventana, pantalla completa |
-| `1` a `8` | Selección, lápiz, elipse, rectángulo, flecha, resaltador, pixelar, número |
+| `1` a `9`, `0` | Selección, lápiz, elipse, rectángulo, flecha, resaltador, pixelar, número, texto, desenfocar |
+| Al escribir texto | `Intro` termina, `Mayús` + `Intro` nueva línea, la rueda cambia el tamaño, `Esc` descarta |
 | `Ctrl` + `Z`, `Ctrl` + `Y` | Deshacer, rehacer |
 | Clic con la rueda | Marcar esta imagen y continuar |
 | Mantener `Espacio` | Ocultar la captura para cambiar de ventana |
 | `Ctrl` + `C`, `Intro`, doble clic | Copiar y cerrar |
 | `Ctrl` + `S` | Guardar como PNG, copiar y cerrar |
+| `T` | Leer el texto de la selección (o de toda la pantalla) y copiarlo |
+| `Ctrl+Mayús+C` / `Mayús+T` | Añadir la imagen / el texto reconocido al portapapeles en lugar de reemplazarlo |
+| `G` | Copiar todas las imágenes como GIF (o las que hay entre la primera y la última marcada) |
+| `P` | Fijar el recorte en pantalla; arrastrar lo mueve, la rueda hace zoom, clic derecho cierra |
+| `S` | Compartir el recorte y todas las imágenes marcadas a través de Windows |
 | `Esc`, clic derecho | Cerrar |
+
+En el historial, `T`, `G`, `P`, `S`, `Ctrl` + `C`, `Ctrl` + `S` y `Supr` actúan sobre la selección, `Ctrl` + `A` selecciona todo y `Ctrl` + `F` busca en los textos.
 
 `Alt` + `Impr Pant` y `Win` + `Impr Pant` se dejan a Windows.
 
