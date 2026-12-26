@@ -1,5 +1,7 @@
 # Snipshot
 
+**English** · [Deutsch](README.de.md) · [Español](README.es.md)
+
 **A lightweight, better screenshot tool for Windows.**
 
 Press Print Screen, scroll to the exact moment, copy. No countdown.
@@ -89,3 +91,7 @@ No Visual Studio needed. In PowerShell, inside the repository folder:
 ```
 
 It uses the C# compiler that ships with Windows and writes `Snipshot.exe` next to the source.
+
+## License
+
+[MIT](LICENSE)
