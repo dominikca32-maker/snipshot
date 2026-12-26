@@ -85,7 +85,7 @@ Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du 
 
 ## Einrichtung und Extras
 
-Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Zum Schluss kommen, wenn du willst, die Extras, und auf der letzten Seite kannst du Snipshot mit Windows starten lassen. Im Tray-Menü öffnet **Einrichtung** es wieder.
+Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Zum Schluss kommen, wenn du willst, die Extras, und auf der letzten Seite ist **Mit Windows starten** schon angehakt. Nimm den Haken weg, wenn du das nicht willst. Im Tray-Menü öffnet **Einrichtung** es wieder.
 
 - **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung.
 - **Für Discord verkleinern** (83 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.

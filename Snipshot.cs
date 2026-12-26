@@ -7387,6 +7387,10 @@ sealed class SetupForm : Form
     public Action<Theme> Pick;                     // Design gewaehlt
     readonly List<Spot> spots = new List<Spot>();
     readonly bool[] want = new bool[Packs.All.Length], old = new bool[Packs.All.Length], renew = new bool[Packs.All.Length];
+    readonly bool first = !Cfg.Setup;    // erste Einrichtung
+    bool? auto;                          // Haken "Mit Windows starten", sobald ihn jemand anfasst
+    // Beim ersten Mal vorausgewaehlt, spaeter der wirkliche Stand. Eingetragen wird erst mit "Fertig".
+    bool Auto { get { return auto ?? (first || App.AutostartOn()); } }
     int keyVk = 0x56, keyMods = Hot.Win; // Taste fuer den Zwischenablage-Verlauf
     readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
     readonly int f, w, h, pad;
@@ -7538,8 +7542,8 @@ sealed class SetupForm : Form
         }
         RectangleF a = new RectangleF(pad, f * 22.8f, w - 2 * pad, f * 5.4f);
         float my = a.Y + a.Height / 2, ax = a.X + f * 15.4f;
-        bool on = App.AutostartOn();
-        Card(g, a, "auto", on, delegate { App.SetAutostart(!App.AutostartOn()); });
+        bool on = Auto;
+        Card(g, a, "auto", on, delegate { auto = !Auto; });
         Ui.CheckBox(g, on, Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(a.X + f * 2.45f, my - f * 0.75f, f * 1.5f, f * 1.5f));
         Ui.Str(g, L.Autostart, strong, Ui.Text, ax, my - f * 1.9f, f * 2);
         Ui.Str(g, L.EndAuto, small, Ui.Sub, ax, my + f * 0.1f, f * 1.6f);
@@ -8123,7 +8127,12 @@ sealed class SetupForm : Form
         if (page == 2) { Way(guided); return; }
         if (page == 3 && part < 5 && (part > 0 || At == 4)) { part++; Go(3); return; }        // wer gleich die erste Uebung ueberspringt, ueberspringt alles
         if (page < 4) { Go(page + 1); return; }
-        if (page == 5) { Close(); return; }
+        if (page == 5)
+        {
+            if (Auto != App.AutostartOn()) App.SetAutostart(Auto);       // ein vorhandener Eintrag bleibt, wie er ist, auch fuer eine andere exe
+            Close();
+            return;
+        }
         error = null;
         List<Pack> load = new List<Pack>();
         for (int i = 0; i < want.Length; i++)
@@ -8516,9 +8525,9 @@ sealed class App : ApplicationContext
     }
 
 #if TEST
-    static bool testAuto;                      // Tests fassen den Autostart des PCs nicht an
+    public static int Writes; static bool testAuto;      // Tests fassen den Autostart des PCs nicht an
     public static bool AutostartOn() { return testAuto; }
-    public static void SetAutostart(bool on) { testAuto = on; }
+    public static void SetAutostart(bool on) { testAuto = on; Writes++; }
 #else
     public static bool AutostartOn()
     {
