@@ -52,7 +52,7 @@ One exe, about 284 KB, nothing to install. Windows 10 (2004 or later) or Windows
 
 🟢 yes · 🟡 partly · 🔴 no, or not documented
 
-<sub>As of December 26, 2026: Snipshot 1.3.0, Snipping Tool on Windows 11, Greenshot 1.3.328. Compared from the documentation and, for Greenshot, the source code, not in a side-by-side test. Sources: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [Greenshot help](https://getgreenshot.org/help/), [Greenshot source code](https://github.com/greenshot/greenshot/tree/v1.3.328). Something wrong or out of date? [Tell us](../../issues).</sub>
+<sub>As of December 26, 2026: Snipshot 1.3.1, Snipping Tool on Windows 11, Greenshot 1.3.328. Compared from the documentation and, for Greenshot, the source code, not in a side-by-side test. Sources: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [Greenshot help](https://getgreenshot.org/help/), [Greenshot source code](https://github.com/greenshot/greenshot/tree/v1.3.328). Something wrong or out of date? [Tell us](../../issues).</sub>
 
 ## The first start, in 40 seconds
 

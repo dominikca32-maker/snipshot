@@ -52,7 +52,7 @@ Un solo exe de unos 284 KB, sin instalación. Windows 10 (2004 o posterior) o Wi
 
 🟢 sí · 🟡 en parte · 🔴 no, o no documentado
 
-<sub>A 26 de diciembre de 2026: Snipshot 1.3.0, Recortes en Windows 11, Greenshot 1.3.328. Comparado a partir de la documentación y, en Greenshot, también del código fuente, no en una prueba directa. Fuentes: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [ayuda de Greenshot](https://getgreenshot.org/help/), [código fuente de Greenshot](https://github.com/greenshot/greenshot/tree/v1.3.328). ¿Algo no es correcto o está anticuado? [Avísanos](../../issues).</sub>
+<sub>A 26 de diciembre de 2026: Snipshot 1.3.1, Recortes en Windows 11, Greenshot 1.3.328. Comparado a partir de la documentación y, en Greenshot, también del código fuente, no en una prueba directa. Fuentes: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [ayuda de Greenshot](https://getgreenshot.org/help/), [código fuente de Greenshot](https://github.com/greenshot/greenshot/tree/v1.3.328). ¿Algo no es correcto o está anticuado? [Avísanos](../../issues).</sub>
 
 ## El primer inicio, en 40 segundos
 
