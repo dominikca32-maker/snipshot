@@ -37,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe pequeño (unos 256 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 263 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un pequeño proyecto de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -90,7 +90,7 @@ En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueb
 - **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial.
 - **Reducir para Discord** (83 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.
 
-Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en GitHub, y solo acepta archivos cuya suma de comprobación (SHA-256) está incluida en el exe. Por lo demás, nunca usa internet. Los extras están en la carpeta `Addons`, junto al exe.
+Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en GitHub, y solo acepta archivos cuya suma de comprobación (SHA-256) está incluida en el exe. Por lo demás, nunca usa internet. Los extras están en la carpeta `Addons`, junto al exe. Si un Snipshot más nuevo trae extras más nuevos, te avisa una vez y solo los reemplaza si pulsas **Actualizar**.
 
 **Ayuda e ideas** en el menú de la bandeja abre esta guía, un informe de problema o una petición de función en GitHub, para Snipshot y para cada extra. La página se abre en tu navegador; para informar necesitas una cuenta de GitHub.
 

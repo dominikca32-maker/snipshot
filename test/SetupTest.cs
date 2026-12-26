@@ -25,6 +25,21 @@ static class SetupTest {
     log.WriteLine("Fehler: " + bad); log.Close(); return bad;
   }
   static void Click(SetupForm f, string id) { Pump(50); foreach (object o in Get<System.Collections.IList>(f, "spots")) if (Get<string>(o, "Id") == id) { RectangleF q = Get<RectangleF>(o, "R"); object hit = f.GetType().GetMethod("SpotAt", Any).Invoke(f, new object[] { Point.Round(new PointF(q.X + q.Width / 2, q.Y + q.Height / 2)) }); Ok(Get<string>(hit, "Id") == id, "Klick trifft " + id); Get<Action>(hit, "Do")(); break; } f.Invalidate(); Pump(50); }
+  // Hinweis auf einem Bildschirm in echter Groesse: nah an der Leiste, nie auf Ball, Auswahl oder Knopfleiste
+  static void Platz(SetupForm f, App app, MethodInfo show) {
+    List<string> big = new List<string>(); Rectangle scr = new Rectangle(0, 0, 2560, 1440); Point was = f.Location; f.Location = new Point(960, 480); bool[] did = Get<bool[]>(f, "did"), save = (bool[])did.Clone();
+    for (int i = 0; i < 2; i++) using (Bitmap b = new Bitmap(2560, 1440)) { using (Graphics g = Graphics.FromImage(b)) { g.Clear(Color.FromArgb(60 + i * 5, 70, 90)); using (Bitmap w = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(w, new Rectangle(0, 0, w.Width, w.Height)); g.DrawImage(w, f.Location); } } string n = Path.Combine(dir, "gross" + i + ".png"); b.Save(n); big.Add(n); }
+    Recording rec = Recording.FromFiles(big); rec.Bounds = scr; show.Invoke(app, new object[] { rec, new WinInfo[0], Rectangle.Empty }); Pump(200); Overlay o = Get<Overlay>(app, "overlay");
+    Rectangle lane = f.RectangleToScreen(Rectangle.Ceiling((RectangleF)f.GetType().GetProperty("Lane", Any).GetValue(f, null)));
+    Rectangle[] sels = { Rectangle.Empty, new Rectangle(1000, 900, 600, 200), new Rectangle(300, 1000, 1900, 330), new Rectangle(0, 0, 2560, 1440) };
+    for (int i = 0; i < sels.Length; i++) {
+      if (i > 0) { o.GetType().GetField("sel", Any).SetValue(o, sels[i]); o.GetType().GetField("hasSel", Any).SetValue(o, true); o.Invalidate(); Tour.Tell(Tour.Area); Pump(80); }
+      Toast t = Get<Toast>(f, "hint"); Rectangle h = t.Bounds, bar = (Rectangle)o.GetType().GetMethod("ToolbarRect", Any).Invoke(o, null), panel = Get<Rectangle>(o, "panel"); bool all = i == 3;
+      Ok(o.Bounds.Size == scr.Size && scr.Contains(h) && (all || !h.IntersectsWith(bar) && !h.IntersectsWith(panel) && !h.IntersectsWith(lane) && !h.IntersectsWith(sels[i])), "Hinweis Lage " + i + ": " + h + ", Leiste " + bar + ", Zeitleiste " + panel);
+      using (Bitmap b = new Bitmap(2560, 1440)) { o.DrawToBitmap(b, scr); using (Graphics g = Graphics.FromImage(b)) g.DrawImage(Get<Bitmap>(t, "bmp"), h.Location); using (Bitmap k = new Bitmap(b, 1280, 720)) k.Save(Path.Combine(dir, "lage" + i + ".png")); }
+    }
+    o.HandleKey(Keys.Escape, false, false); Pump(50); if (Get<Overlay>(app, "overlay") != null) { o.HandleKey(Keys.Escape, false, false); Pump(50); } save.CopyTo(did, 0); f.Location = was; Pump(50);
+  }
   static SetupForm Form(App app) { return Get<SetupForm>(app, "setup"); }
   static void Run(string known) {
     Native.SetProcessDpiAwarenessContext((IntPtr)(-4)); Application.EnableVisualStyles();
@@ -42,7 +57,9 @@ static class SetupTest {
 
     App app = new App(); Ok(Until(delegate { return Form(app) != null; }, 3000), "Erster Start zeigt die Einrichtung");
     SetupForm f = Form(app); Pump(200);
-    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 5; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
+    foreach (ProcessModule pm in Process.GetCurrentProcess().Modules) if (pm.ModuleName.ToLowerInvariant() == "dwmapi.dll") Ok(!pm.FileName.StartsWith(AppDomain.CurrentDomain.BaseDirectory, StringComparison.OrdinalIgnoreCase), "Untergeschobene dwmapi.dll wird nicht geladen: " + pm.FileName);
+    foreach (string lang in new string[] { "de", "en", "es" }) { L.Use(lang); Ok(L.SetupLookSub.Contains(L.Design), "Menuename stimmt: " + L.SetupLookSub); } L.Use("de");
+    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 6; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
     Ok(SendMessage(f.Handle, 0x7F, (IntPtr)0, IntPtr.Zero) == Native.AppIcon(SystemInformation.SmallIconSize.Width) && SendMessage(f.Handle, 0x7F, (IntPtr)1, IntPtr.Zero) == Native.AppIcon(SystemInformation.IconSize.Width), "Fenster hat das Icon");
     // Startseite: Profi geht ueber Design und Tasten gleich zu den Extras
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 0 }); Shot(f, "start");
@@ -61,7 +78,8 @@ static class SetupTest {
     Action snapNow = delegate { Recording rec = Recording.FromFiles(Cfg.Seconds == 0 ? pics.GetRange(0, 1) : pics); rec.Bounds = new Rectangle(Screen.PrimaryScreen.Bounds.Location, rec.Bounds.Size); show.Invoke(app, new object[] { rec, new WinInfo[0], Rectangle.Empty }); }; Func<Overlay> mask = delegate { return Get<Overlay>(app, "overlay"); };
     snapNow(); Ok(Until(delegate { return mask() != null && at() == 1; }, 8000), "Aufnahme erkannt"); Pump(200);
     Ok(Get<Toast>(f, "hint") != null && Get<string>(f, "hintText").Contains("Ring"), "Hinweis ueber der Maske: " + Get<string>(f, "hintText")); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis.png")); Ok(Tour.Now == Tour.Wheel, "Leiste hervorgehoben"); Shot(mask(), "maske-rad");
-    mask().HandleKey(Keys.Escape, false, false); Pump(100); Ok(mask() == null && at() == 1 && Get<Toast>(f, "hint") == null, "Esc mitten drin: Schritt bleibt, Hinweis weg"); Shot(f, "test-weiter"); foreach (string lang in new string[] { "es", "de" }) { L.Use(lang); f.Pick(Theme.All[2]); Shot(f, "test-terminal-" + lang); } f.Pick(Theme.All[0]);
+    mask().HandleKey(Keys.Escape, false, false); Pump(100); Ok(mask() == null && at() == 1 && Get<Toast>(f, "hint") == null, "Esc mitten drin: Schritt bleibt, Hinweis weg"); int turn = (int)f.GetType().GetProperty("Turn", Any).GetValue(f, null); Ok(turn == 0 && Get<bool[]>(f, "did")[0], "Nach Esc: Aufnahme-Zeile dran, Haken bleibt"); Tour.Busy = true; Ok((int)f.GetType().GetProperty("Turn", Any).GetValue(f, null) == -1, "Waehrend der Aufnahme keine Zeile hervorgehoben"); Tour.Began(); Shot(f, "test-aufnahme"); Tour.Busy = false; f.Invalidate(); Shot(f, "test-weiter");
+    Platz(f, app, show); foreach (string lang in new string[] { "es", "de" }) { L.Use(lang); f.Pick(Theme.All[2]); Shot(f, "test-terminal-" + lang); } f.Pick(Theme.All[0]);
     snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(200); Overlay o = mask();
     o.GetType().GetMethod("OnMouseWheel", Any).Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, 120) }); Pump(60); if (at() == 1) o.GetType().GetMethod("OnMouseWheel", Any).Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); Ok(at() == 2, "Mausrad erkannt");
     // Ziehen: die echte Maustaste ist hier nie gedrueckt, darum die Auswahl direkt setzen und das Ende melden
@@ -117,7 +135,7 @@ static class SetupTest {
     f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "x"); snapNow(); Until(delegate { return mask() != null; }, 8000); mask().HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4, "Sofort kopiert: Schritte davor gelten als erledigt"); Cfg.Seconds = 0; f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true });
     snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(100); Ok(at() == 2, "Einzelbild: Mausrad-Schritt entfaellt"); mask().HandleKey(Keys.Escape, false, false); Pump(100); Cfg.Seconds = 3;
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 1 }); Shot(f, "x");
-    foreach (Theme t in Theme.All) { f.Pick(t); Ok(Theme.Now == t && Cfg.Theme == t.Id, "Design " + t.Id); Shot(f, "design-" + t.Id); }
+    foreach (Theme t in Theme.All) { f.Pick(t); double con = (double)typeof(Theme).GetMethod("Ratio", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { Ui.OnAccent, Ui.Accent }); Ok(Theme.Now == t && Cfg.Theme == t.Id && con >= 4.5, "Design " + t.Id + ", Schrift auf Knopf " + con.ToString("0.0") + ":1"); Shot(f, "design-" + t.Id); }
     f.Pick(Theme.All[0]); Pump(50);
     Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Space); Ok(Theme.Now == Theme.All[1], "Tastatur: Tab und Leertaste waehlen ein Design"); f.Pick(Theme.All[0]);
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 4 }); Shot(f, "extras-leer");
@@ -139,9 +157,12 @@ static class SetupTest {
     Packs.Source = delegate(string n) { byte[] x = File.ReadAllBytes(Path.Combine(rel, n)); x[500] ^= 1; return x; };
     Key(f, Keys.Enter); Ok(Until(idle, 5000) && (Get<string>(f, "error") ?? "").StartsWith(L.BadSum("Clipboard.dll")), "Falsche Pruefsumme: Meldung"); Shot(f, "falsche-datei");
 
+    // Veraltetes Extra, noch nicht geladen: wird erkannt und sofort getauscht
+    Directory.CreateDirectory(Packs.Folder); File.WriteAllText(Packs.All[0].Dll, "alt"); Ok(Packs.All[0].Old, "Altes Extra erkannt"); Packs.Source = delegate(string n) { return File.ReadAllBytes(Path.Combine(rel, n)); };
+    Ok(Packs.Get(Packs.All[0], Never) && !Packs.All[0].Old && !Packs.All[0].Waits, "Altes Extra sofort getauscht"); File.WriteAllText(Packs.All[0].Dll + ".new", "fremd"); Packs.SwapAll(); Ok(!Packs.All[0].Waits && !Packs.All[0].Old, "Falsche .new-Datei wird verworfen"); File.Delete(Packs.All[0].Dll);
     Packs.Source = delegate(string n) { Thread.Sleep(300); return File.ReadAllBytes(Path.Combine(rel, n)); };
-    Key(f, Keys.Enter); Pump(100); Shot(f, "laedt"); Ok(Until(delegate { return Form(app) == null; }, 8000), "Laden klappt, Fenster schliesst sich");
-    Ok(File.Exists(Packs.All[0].Dll) && File.Exists(Packs.All[1].Dll) && Count(Packs.Folder) >= 3 && Directory.GetFiles(Packs.Folder, "*.part", SearchOption.AllDirectories).Length == 0, "Dateien liegen da");
+    Key(f, Keys.Enter); Pump(100); Shot(f, "laedt"); Ok(Until(delegate { return Get<int>(f, "page") == 5; }, 8000), "Laden klappt, Schlussseite"); Shot(f, "schluss-tour"); Key(f, Keys.Enter); Ok(Form(app) == null, "Fertig schliesst das Fenster");
+    Ok(File.Exists(Packs.All[0].Dll) && File.Exists(Packs.All[1].Dll) && Count(Packs.Folder) >= 3 && Directory.GetFiles(Packs.Folder, "*.new", SearchOption.AllDirectories).Length == 0, "Dateien liegen da");
     AddonHost clip = Addons.Find(0x56) ?? null; List<AddonHost> all = (List<AddonHost>)typeof(Addons).GetField("all", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
     Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Beide Extras laufen ohne Neustart: " + all[0].Error + all[1].Error); Ok(all[0].Vk == 0x56 && all[0].Mods == Hot.Win && File.ReadAllText(Path.Combine(Packs.Folder, "Clipboard.ini")).Contains("Hotkey="), "Verlauf liegt auf " + all[0].KeyName);
     // Der Tastatur-Hook selbst; auf der unsichtbaren Flaeche ist die Win-Taste nie gedrueckt, darum hier V ohne Win
@@ -154,7 +175,11 @@ static class SetupTest {
     snapNow(); Pump(150); o = mask(); Clipboard.Clear(); o.HandleKey(Keys.S, false, true); Pump(300); Ok(mask() == null && Clipboard.ContainsImage(), "Umschalt+S in der Maske");
     snapNow(); Pump(150); o = mask(); o.GetType().GetMethod("ShareMenu", Any).Invoke(o, null); Pump(100); ContextMenuStrip sm = Get<ContextMenuStrip>(o, "shareMenu"); Ok(sm != null && sm.Items.Count == 2, "Knopf zeigt zwei Wege"); if (sm != null) using (Bitmap mb = new Bitmap(sm.Width, sm.Height)) { sm.DrawToBitmap(mb, new Rectangle(Point.Empty, sm.Size)); mb.Save(Path.Combine(dir, "teilen-menue.png")); }
     o.HandleKey(Keys.Escape, false, false); Pump(100); Ok(mask() != null && Get<ContextMenuStrip>(o, "shareMenu") == null, "Esc schliesst nur das Menue"); o.HandleKey(Keys.Escape, false, false); Pump(100);
-    string ini2 = Path.Combine(Packs.Folder, "Shrink\\shrink.ini"), large = Path.Combine(dir, "gross.png"); File.WriteAllText(ini2, "Target=1"); File.WriteAllBytes(large, new byte[1500000]); two2[1] = large; File.Delete(args); Ok(!Discord.Copy(two2) && Until(delegate { return File.Exists(args); }, 3000), "Zu gross: Verkleinerer startet"); Pump(200); string given = File.ReadAllText(args); Ok(given.Contains(pics[0]) && given.Contains("Snipshot-Discord\\gross.png") && !given.Contains(large), "Grosses als Kopie, Kleines im Original"); File.Delete(Path.Combine(Path.GetTempPath(), "Snipshot-Discord\\gross.png")); File.Delete(ini2);
+    string ini2 = Path.Combine(Packs.Folder, "Shrink\\shrink.ini"), large = Path.Combine(dir, "gross.png"); File.WriteAllText(ini2, "Target=1"); File.WriteAllBytes(large, new byte[1500000]); two2[1] = large; File.Delete(args); Ok(!Discord.Copy(two2) && Until(delegate { return File.Exists(args); }, 3000), "Zu gross: Verkleinerer startet"); Pump(200); string given = File.ReadAllText(args); Ok(given.Contains(pics[0]) && given.Contains("Snipshot-Discord-Test\\gross.png") && !given.Contains(large), "Grosses als Kopie, Kleines im Original"); File.Delete(ini2);
+    // Aufraeumen: was in der Zwischenablage liegt, bleibt, der Rest geht
+    string tmp = Path.Combine(Path.GetTempPath(), "Snipshot-Discord-Test"), kept = Path.Combine(tmp, "bleibt.jpg"); File.WriteAllText(kept, "x"); System.Collections.Specialized.StringCollection drop = new System.Collections.Specialized.StringCollection(); drop.Add(kept); Clipboard.SetFileDropList(drop);
+    bool real; using (Mutex mx = new Mutex(true, "SnipshotShrink", out real)) { Discord.Clean(); Ok(Directory.GetFiles(tmp).Length == 2, "Verkleinerer offen: nichts wird geloescht"); }
+    Discord.Clean(); Ok(Directory.GetFiles(tmp).Length == 1 && File.Exists(kept), "Aufgeraeumt, nur das in der Zwischenablage bleibt"); Clipboard.Clear(); Discord.Clean(); Ok(Directory.GetFiles(tmp).Length == 0, "Danach ist der Ordner leer");
     typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); HistoryForm hf = Get<HistoryForm>(app, "history"); Clipboard.Clear(); hf.GetType().GetField("cur", Any).SetValue(hf, 0); Key(hf, Keys.Shift | Keys.S); Pump(200); Ok(Clipboard.ContainsImage(), "Umschalt+S im Verlauf"); if (Get<HistoryForm>(app, "history") != null) Get<HistoryForm>(app, "history").Close();
     all[1].Turn(false); Ok(!Discord.On, "Extra aus: Eintrag fehlt"); all[1].Turn(true);
     // Hilfe: Snipshot und jedes Extra zeigen auf ihr eigenes Repo
@@ -166,10 +191,15 @@ static class SetupTest {
     foreach (ToolStripItem i in tm.Items) if (i.Text == L.Help) { ToolStripDropDown dd = ((ToolStripMenuItem)i).DropDown; dd.Renderer = tm.Renderer; dd.PerformLayout(); using (Bitmap mb = new Bitmap(dd.PreferredSize.Width, dd.PreferredSize.Height)) { dd.Size = mb.Size; dd.DrawToBitmap(mb, new Rectangle(Point.Empty, mb.Size)); mb.Save(Path.Combine(dir, "hilfe-menue.png")); } }
     // Erneut oeffnen: Haken stimmen, Abwaehlen schaltet ab
     app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 4 }); Shot(f, "extras-da");
-    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key1"); f.GetType().GetMethod("Next", Any).Invoke(f, null); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 4 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
+    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key1"); f.GetType().GetMethod("Next", Any).Invoke(f, null); Key(f, Keys.Enter); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 4 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Shot(f, "schluss"); Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
     all[0].Turn(true); app.GetType().GetMethod("ExitThreadCore", Any).Invoke(app, null);
     // Zweiter Start: kein Fenster, Extras wieder da (all wird dafuer geleert)
     all.Clear(); Cfg.Setup = false; Cfg.Load(); App two = new App(); Pump(400); Ok(Form(two) == null, "Zweiter Start ohne Einrichtung"); Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Zweiter Start laedt die Extras");
+    // Geladenes Extra veraltet: Meldung einmal je Version, Tausch erst beim naechsten Start
+    string sh = Path.Combine(Packs.Folder, "Shrink\\Snipshot-Shrink.exe"); byte[] good = File.ReadAllBytes(sh); using (FileStream fs = new FileStream(sh, FileMode.Append)) fs.WriteByte(0); int told = 0;
+    Addons.Check(delegate { told++; }); Until(delegate { return told > 0; }, 3000); Addons.Check(delegate { told++; }); Pump(500); Ok(told == 1 && all[1].Old && !all[0].Old, "Veraltet: genau eine Meldung");
+    two.GetType().GetMethod("ShowSetup", Any).Invoke(two, null); f = Form(two); f.Extras(); Shot(f, "extras-alt"); f.GetType().GetMethod("Next", Any).Invoke(f, null); Pump(200); Ok(Packs.All[1].Old, "Ohne Klick wird nichts ersetzt"); f.Extras(); Click(f, "new1"); Shot(f, "extras-neu"); Key(f, Keys.Enter); Ok(Until(delegate { return Get<int>(f, "page") == 5; }, 5000) && Packs.All[1].Waits && !all[1].Old, "Geladen, wartet auf den naechsten Start"); f.Extras(); Shot(f, "extras-wartet"); f.Close();
+    Packs.SwapAll(); Ok(Packs.All[1].Waits, "In Benutzung: nichts wird halb getauscht");
     two.GetType().GetMethod("ExitThreadCore", Any).Invoke(two, null);
   }
 }

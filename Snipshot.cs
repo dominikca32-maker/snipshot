@@ -19,6 +19,9 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+// Windows-DLLs nur aus System32, nie aus dem Ordner der exe: dort koennte jemand eine gleichnamige ablegen
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 static class Native
 {
     public delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
@@ -402,7 +405,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -627,19 +630,27 @@ static class L
             S("Alle kopieren", "Copy them all", "Copiar todas"),
             S("Alle gemerkten Bilder landen zusammen in der Zwischenablage.", "All marked images go to the clipboard together.", "Todas las imágenes marcadas van juntas al portapapeles.") };
         SetupLook       = S("Wie soll es aussehen?", "Pick a look", "Elige un diseño");
-        SetupLookSub    = S("Ein Klick wechselt sofort. Später geht das im Tray-Menü unter „Design“.", "A click switches right away. Later you find this in the tray menu under “Design”.", "Un clic lo cambia al momento. Después está en el menú de la bandeja, en «Diseño».");
+        SetupLookSub    = S("Ein Klick wechselt sofort. Später geht das im Tray-Menü unter „" + Design + "“.", "A click switches right away. Later you find this in the tray menu under “" + Design + "”.", "Un clic lo cambia al momento. Después está en el menú de la bandeja, en «" + Design + "».");
         SetupExtras     = S("Möchtest du Extras?", "Want any extras?", "¿Quieres extras?");
         SetupExtrasSub  = S("Nur was du anhakst, wird von GitHub geladen.", "Only what you tick is downloaded from GitHub.", "Solo se descarga de GitHub lo que marques.");
         SetupNext       = S("Weiter", "Next", "Siguiente");
         SetupBack       = S("Zurück", "Back", "Atrás");
         SetupDone       = S("Fertig", "Done", "Listo");
-        SetupLoad       = S("Laden und fertig", "Download and finish", "Descargar y terminar");
+        SetupLoad       = S("Laden und weiter", "Download and continue", "Descargar y seguir");
         SetupRetry      = S("Nochmal versuchen", "Try again", "Reintentar");
         SetupLater      = S("Später", "Later", "Más tarde");
         SetupStillRuns  = S("Snipshot läuft trotzdem. Später geht es im Tray-Menü unter „Einrichtung“.", "Snipshot works anyway. You can do this later in the tray menu under “Setup”.", "Snipshot funciona igualmente. Puedes hacerlo después en el menú de la bandeja, en «Configuración inicial».");
         SetupNoNet      = S("Laden hat nicht geklappt, vielleicht fehlt die Internetverbindung.", "The download failed, maybe there is no internet connection.", "La descarga falló, quizá no hay conexión a internet.") + " " + SetupStillRuns;
         PackKey         = S("Öffnen mit", "Open with", "Abrir con");
         PackKeyWin      = S(" (ersetzt Windows-Verlauf)", " (replaces Windows history)", " (sustituye al de Windows)");
+        PackNew         = S("Aktualisieren", "Update", "Actualizar");
+        PackWaits       = S("Neu ab dem nächsten Start", "Updated on the next start", "Se actualiza al reiniciar");
+        PackOffer       = S("Für diese Snipshot-Version gibt es neue Fassungen deiner Extras. Klick hier, um sie zu laden.", "There are new versions of your extras for this Snipshot. Click here to get them.", "Hay versiones nuevas de tus extras para este Snipshot. Haz clic aquí para descargarlas.");
+        EndTitle        = S("Snipshot ist bereit", "Snipshot is ready", "Snipshot está listo");
+        EndSub          = S("Dieses Fenster brauchst du nicht mehr.", "You don't need this window any more.", "Ya no necesitas esta ventana.");
+        EndSnap         = S("Startet eine Aufnahme", "Starts a capture", "Inicia una captura");
+        EndTray         = S("Snipshot läuft neben der Uhr", "Snipshot runs next to the clock", "Snipshot está junto al reloj");
+        EndTrayText     = S("Manchmal steckt es hinter dem kleinen Pfeil. Rechtsklick öffnet das Menü.", "It may be behind the small arrow. Right-click opens the menu.", "A veces está tras la flecha pequeña. Clic derecho: menú.");
         PackKeyOther    = S("Andere …", "Other …", "Otra …");
         KeysTitle       = S("Passen die Tasten?", "Are these keys OK?", "¿Te van bien estas teclas?");
         KeysSub         = S("Du kannst sie einfach so lassen. Ändern geht auch später.", "You can just leave them. You can also change them later.", "Puedes dejarlas así. También se cambian más tarde.");
@@ -740,7 +751,7 @@ public sealed class Theme
     public static readonly Theme[] All =
     {
         new Theme { Id = "dark", De = "Dunkel", En = "Dark", Es = "Oscuro",
-            Colors = "18181B 242428 2C2C32 34343A ECECF0 A0A0AA 4C9CFF FFFFFF FFFFFF 4C9CFF 46D278 FFAA50 121214 303036 4C4C54 202024 383840 404048 FFFFFF" },
+            Colors = "18181B 242428 2C2C32 34343A ECECF0 A0A0AA 4C9CFF 0B1A2E FFFFFF 4C9CFF 46D278 FFAA50 121214 303036 4C4C54 202024 383840 404048 FFFFFF" },
         new Theme { Id = "daylight", De = "Tageslicht", En = "Daylight", Es = "Luz de día", Light = true, Shape = 1.5f, EdgeGain = 1.3f,
             Colors = "F4F6F7 FFFFFF FFFFFF FFFFFF 1B2529 5A686E 00748A FFFFFF 005566 00A9C7 2FB36B A84A00 E3E9EB D5DCDF B4C0C5 FFFFFF E3EEF0 D5DCDF 12303A" },
         new Theme { Id = "terminal", De = "Terminal", En = "Terminal", Es = "Terminal", Shape = 0, EdgeGain = 3.2f, Face = "Consolas", FaceStrong = "Consolas",
@@ -1545,13 +1556,13 @@ sealed class Toast : Form
     int lastAlpha = -1;
     bool stay;
 
-    // Bleibt oben auf dem Bildschirm stehen, bis der Aufrufer sie schliesst (gefuehrter Test)
+    // Bleibt stehen, bis der Aufrufer sie schliesst (gefuehrter Test)
     // steps: Namen der Schritte; die ersten at sind abgehakt, der naechste ist dran
-    public static Toast Hold(Rectangle screen, string text, string[] steps, int at)
+    public static Toast Hold(Rectangle screen, string text, string[] steps, int at, Func<Size, Point> place)
     {
         Toast t = new Toast(screen, text, false, steps, at);
         t.stay = true;
-        t.Top = screen.Y + t.Height / 2;
+        t.Location = place(t.Size);
         t.Show();
         return t;
     }
@@ -4105,6 +4116,21 @@ sealed class Overlay : Form
         Invalidate(PanelBox());
     }
 
+    // Platz fuer den Hinweis des gefuehrten Tests (auf dem Bildschirm): moeglichst dicht ueber der Leiste,
+    // aber nie auf der Auswahl, der Knopfleiste oder keep. Passt es nirgends, oben in die Mitte.
+    public Point HintSpot(Size s, Rectangle keep)
+    {
+        Rectangle bar = ToolbarRect();
+        keep.Offset(-Bounds.X, -Bounds.Y);
+        for (int y = Math.Min(panel.Y, hasSel ? panel.Y : bar.Y) - s.Height - u / 2; y >= u; y -= u * 2)
+            foreach (int x in new int[] { (W - s.Width) / 2, u, W - s.Width - u })
+            {
+                Rectangle r = new Rectangle(x, y, s.Width, s.Height);
+                if (!r.IntersectsWith(bar) && !r.IntersectsWith(keep) && !(hasSel && r.IntersectsWith(sel))) return new Point(Bounds.X + x, Bounds.Y + y);
+            }
+        return new Point(Bounds.X + (W - s.Width) / 2, Bounds.Y + u);
+    }
+
     // ---- kurze Meldung oben in der Maske ----
     void ShowToast(string text) { ShowToast(text, Ui.Green); }
 
@@ -5151,10 +5177,17 @@ static class History
     public static void CleanTemp()
     {
         if (!Directory.Exists(TempDir)) return;
+        List<string> held = InClipboard();
+        if (held != null) PruneTemp(0, held);
+    }
+
+    // Dateien, auf die die Zwischenablage gerade zeigt; null: nicht lesbar, dann lieber nichts loeschen
+    public static List<string> InClipboard()
+    {
         List<string> held = new List<string>();
         try { if (Clipboard.ContainsFileDropList()) foreach (string p in Clipboard.GetFileDropList()) held.Add(p); }
-        catch { return; }
-        PruneTemp(0, held);
+        catch { return null; }
+        return held;
     }
 
     public static void Prune()
@@ -6882,6 +6915,7 @@ public sealed class AddonHost
         if (pressed != null) try { pressed(); } catch (Exception ex) { Say(ex.Message, false); }
     }
 
+    internal bool Old;                             // passt nicht zu dieser Version, siehe Pack.Old
     internal bool On { get { return Get("On", "1") != "0"; } }
 
     internal void Start()
@@ -6939,6 +6973,7 @@ public sealed class AddonHost
                 if (Array.Exists(Packs.All, delegate(Pack p) { return p.Id == id; })) top.DropDownItems.Add(Help.Menu("snipshot-" + id.ToLowerInvariant()));
             }
             catch (Exception ex) { Error = ex.Message; }
+        if (Old) top.DropDownItems.Add(L.PackNew + " …", null, delegate { if (Addons.Renew != null) Addons.Renew(); });
         if (Error != null) top.DropDownItems.Add(new ToolStripMenuItem(Error.Split('\n')[0]) { Enabled = false });
         return top;
     }
@@ -6947,6 +6982,32 @@ public sealed class AddonHost
 static class Addons
 {
     static readonly List<AddonHost> all = new List<AddonHost>();
+    public static Action Renew;                    // Einrichtung bei den Extras oeffnen
+
+    // Im Hintergrund: passen die Extras noch zu dieser Version? found kommt je Version nur einmal.
+    public static void Check(Action found)
+    {
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            List<string> old = new List<string>();
+            foreach (Pack p in Packs.All) if (p.Old) old.Add(p.Dll);
+            if (old.Count == 0) return;
+            Post(delegate
+            {
+                bool tell = false;
+                foreach (string dll in old)
+                {
+                    AddonHost h = Of(dll);
+                    if (h == null) continue;
+                    h.Old = true;
+                    if (!h.On || h.Get("Asked", "") == Packs.Tag) continue;
+                    h.Set("Asked", Packs.Tag);
+                    tell = true;
+                }
+                if (tell) found();
+            });
+        });
+    }
 
     public static void Load(Control sync, Action<AddonHost> askKey)
     {
@@ -7030,7 +7091,11 @@ static class Discord
     static string Dll { get { return Path.Combine(Packs.Folder, "Shrink.dll"); } }
     static string Dir { get { return Path.Combine(Packs.Folder, "Shrink"); } }
     static string Exe { get { return Path.Combine(Dir, "Snipshot-Shrink.exe"); } }
+#if TEST
+    static string Temp { get { return Path.Combine(Path.GetTempPath(), "Snipshot-Discord-Test"); } }      // nicht die Dateien des laufenden Snipshot anfassen
+#else
     static string Temp { get { return Path.Combine(Path.GetTempPath(), "Snipshot-Discord"); } }
+#endif
     public static bool On { get { AddonHost h = Addons.Of(Dll); return h != null && h.Addon != null && File.Exists(Exe); } }
 
     // Groesse, die im Fenster des Verkleinerers eingestellt ist (MB zu 1.000.000 Bytes)
@@ -7055,21 +7120,34 @@ static class Discord
         long limit = Limit;
         if (files.TrueForAll(delegate(string p) { return new FileInfo(p).Length <= limit; })) { Clip.SetFiles(files); return true; }
         // Die Kopie entsteht neben ihrer Quelle; im Verlauf soll sie nicht auftauchen
+        Clean();
         Directory.CreateDirectory(Temp);
-        foreach (string old in Directory.GetFiles(Temp)) if (File.GetLastWriteTime(old) < DateTime.Now.AddDays(-1)) try { File.Delete(old); } catch { }
         StringBuilder args = new StringBuilder();
         foreach (string p in files)
         {
             string use = p;
-            if (new FileInfo(p).Length > limit)
-            {
-                File.Copy(p, use = Path.Combine(Temp, Path.GetFileName(p)), true);
-                File.SetLastWriteTime(use, DateTime.Now);
-            }
+            if (new FileInfo(p).Length > limit) File.Copy(p, use = Path.Combine(Temp, Path.GetFileName(p)), true);
             args.Append('"').Append(use).Append("\" ");
         }
         using (Process.Start(new ProcessStartInfo(Exe, args.ToString()) { UseShellExecute = false })) { }
         return false;
+    }
+
+    // Beim Start und vor jeder neuen Kopie: alles weg, was nicht mehr in der Zwischenablage liegt.
+    // Solange das Fenster des Verkleinerers offen ist, bleibt alles, es arbeitet noch damit.
+    public static void Clean()
+    {
+        try
+        {
+            if (!Directory.Exists(Temp)) return;
+            Mutex busy;
+            if (Mutex.TryOpenExisting("SnipshotShrink", out busy)) { busy.Dispose(); return; }
+            List<string> held = History.InClipboard();
+            if (held == null) return;
+            foreach (string p in Directory.GetFiles(Temp))
+                if (!held.Exists(delegate(string h) { return string.Equals(h, p, StringComparison.OrdinalIgnoreCase); })) try { File.Delete(p); } catch { }
+        }
+        catch { }
     }
 
     // Auswahl am Teilen-Knopf
@@ -7100,6 +7178,18 @@ sealed class Pack
     public string[] Files = {};                         // "Datei Groesse SHA-256", die DLL zuletzt
     public string Dll { get { return Path.Combine(Packs.Folder, Id + ".dll"); } }
     public bool Here { get { return File.Exists(Dll); } }
+    public bool Waits { get { return File.Exists(Dll + ".new"); } }      // geladen, wird beim naechsten Start getauscht
+
+    // Da, aber nicht das, was zu dieser Version gehoert: aelter oder selbst gebaut. Getauscht wird nur auf Wunsch.
+    public bool Old
+    {
+        get
+        {
+            if (!Here || Waits) return false;
+            try { return !Array.TrueForAll(Files, delegate(string f) { return Packs.Matches(f, ""); }); }
+            catch { return false; }
+        }
+    }
 
     public int Bytes
     {
@@ -7119,8 +7209,41 @@ static partial class Packs
     public static Func<string, byte[]> Source;     // Tests: Dateien ohne Internet
 #endif
 
+    static string PathOf(string file) { return Path.Combine(Folder, file.Split(' ')[0].Replace('/', '\\')); }
+
+    public static bool Matches(string file, string end)
+    {
+        string[] f = file.Split(' ');
+        string p = PathOf(file) + end;
+        return File.Exists(p) && Good(File.ReadAllBytes(p), int.Parse(f[1]), f[2]);
+    }
+
+    public static void SwapAll() { foreach (Pack p in All) try { Swap(p); } catch { } }
+
+    // Setzt geladene Dateien (.new) ein, alle oder keine. false: eine alte ist gerade in Benutzung, dann beim naechsten Start.
+    static bool Swap(Pack p)
+    {
+        if (!Array.TrueForAll(p.Files, delegate(string f) { return Matches(f, ".new"); }))
+        {
+            foreach (string f in p.Files) File.Delete(PathOf(f) + ".new");      // unvollstaendig oder fuer eine andere Version
+            return true;
+        }
+        foreach (string f in p.Files)
+            if (File.Exists(PathOf(f)))
+                try { using (new FileStream(PathOf(f), FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } }
+                catch (IOException) { return false; }
+                catch (UnauthorizedAccessException) { return false; }
+        foreach (string f in p.Files)
+        {
+            File.Delete(PathOf(f));
+            File.Move(PathOf(f) + ".new", PathOf(f));
+        }
+        return true;
+    }
+
     // Laedt und prueft alles, bevor die erste Datei geschrieben wird. Laeuft in einem eigenen Thread.
-    public static void Get(Pack p, Func<bool> stop)
+    // Liefert false, wenn erst der naechste Start tauschen kann.
+    public static bool Get(Pack p, Func<bool> stop)
     {
         byte[][] data = new byte[p.Files.Length][];
         for (int i = 0; i < data.Length; i++)
@@ -7132,12 +7255,11 @@ static partial class Packs
         if (stop()) throw new OperationCanceledException();
         for (int i = 0; i < data.Length; i++)
         {
-            string to = Path.Combine(Folder, p.Files[i].Split(' ')[0].Replace('/', '\\')), part = to + ".part";
+            string to = PathOf(p.Files[i]);
             Directory.CreateDirectory(Path.GetDirectoryName(to));
-            File.WriteAllBytes(part, data[i]);
-            File.Delete(to);
-            File.Move(part, to);
+            File.WriteAllBytes(to + ".new", data[i]);
         }
+        return Swap(p);
     }
 
     public static bool Good(byte[] b, int size, string sum)
@@ -7203,7 +7325,9 @@ static class Tour
     public const int Refresh = -1, Snap = 0, Wheel = 1, Area = 2, Copy = 3, Space = 4, Mark = 5, Paste = 6;
     public static Overlay Mask;                    // offene Maske
     public static int Now = Refresh;               // Schritt, der in der Maske gerade dran ist
+    public static bool Busy;                       // Aufnahme laeuft
     public static Action<int> Did;
+    public static Action Began;
     public static void Tell(int what) { if (Did != null) Did(what); }
 }
 
@@ -7218,12 +7342,12 @@ sealed class SetupForm : Form
     public Action<AddonHost, string, int, int, Action<int, int>> AskAddonKey;
     public Action<Theme> Pick;                     // Design gewaehlt
     readonly List<Spot> spots = new List<Spot>();
-    readonly bool[] want = new bool[Packs.All.Length];
+    readonly bool[] want = new bool[Packs.All.Length], old = new bool[Packs.All.Length], renew = new bool[Packs.All.Length];
     int keyVk = 0x56, keyMods = Hot.Win; // Taste fuer den Zwischenablage-Verlauf
     readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
     readonly int f, w, h, pad;
     Font font, strong, big, small;
-    int page;                                      // 0 Auswahl, 1 Design, 2 Tasten, 3 gefuehrter Test, 4 Extras
+    int page;                                      // 0 Auswahl, 1 Design, 2 Tasten, 3 gefuehrter Test, 4 Extras, 5 Schluss
     bool guided;
 #if TEST
     public static int Still = -1;                  // Tests halten die Bewegung an
@@ -7264,9 +7388,11 @@ sealed class SetupForm : Form
         {
             if (Tour.Mask != null || WindowState == FormWindowState.Minimized) return;      // niemand sieht hin
             Invalidate(Rectangle.Ceiling(part == 2 ? Field : Lane));
-            if (part < 2 && At < 4) Invalidate(Rectangle.Ceiling(RowOf(At)));
+            if (part < 2 && Turn >= 0) Invalidate(Rectangle.Ceiling(RowOf(Turn)));
         };
         Tour.Did = Done;
+        Tour.Began = delegate { if (page != 3) return; Refresh(); Native.DwmFlush(); };
+        for (int i = 0; i < old.Length; i++) old[i] = Packs.All[i].Old;
         Dress();
     }
 
@@ -7295,6 +7421,7 @@ sealed class SetupForm : Form
     {
         gone = true;
         Tour.Did = null;
+        Tour.Began = null;
         ShowHint(false);
         DropPasted();
         ball.Dispose();
@@ -7310,14 +7437,14 @@ sealed class SetupForm : Form
         g.Clear(Ui.Panel);
         Ui.Soft(g);
         spots.Clear();
-        string[] title = { L.SetupHello, L.SetupLook, L.KeysTitle, L.TourTitle, L.SetupExtras },
-            sub = { L.SetupHelloSub, L.SetupLookSub, L.KeysSub, At == 4 ? (part == 0 ? L.TourNext : L.TourDone) : At > 0 && !Copied && Tour.Mask == null ? L.TourAgain : L.TourSub, L.SetupExtrasSub };
+        string[] title = { L.SetupHello, L.SetupLook, L.KeysTitle, L.TourTitle, L.SetupExtras, L.EndTitle },
+            sub = { L.SetupHelloSub, L.SetupLookSub, L.KeysSub, At == 4 ? (part == 0 ? L.TourNext : L.TourDone) : At > 0 && !Copied && Tour.Mask == null ? L.TourAgain : L.TourSub, L.SetupExtrasSub, L.EndSub };
         if (page == 3 && part == 1) title[3] = L.TourTitle2;
         if (page == 3 && part == 2) { title[3] = L.PasteTitle; sub[3] = L.PasteSub; }
         if (page == 3 && part > 2) { title[3] = L.TourBar[4 * part - 12]; sub[3] = L.TourHover; }
         Ui.Str(g, title[page], big, Ui.Text, pad, f * 1.6f, f * 3);
         Ui.Str(g, sub[page], font, Ui.Sub, pad, f * 4.4f, f * 2);
-        if (page == 0) PaintStart(g); else if (page == 1) PaintLooks(g); else if (page == 2) PaintAsk(g); else if (page == 4) PaintExtras(g); else if (part < 2) PaintTour(g); else if (part == 2) PaintPaste(g); else PaintRound(g);
+        if (page == 0) PaintStart(g); else if (page == 1) PaintLooks(g); else if (page == 2) PaintAsk(g); else if (page == 4) PaintExtras(g); else if (page == 5) PaintEnd(g); else if (part < 2) PaintTour(g); else if (part == 2) PaintPaste(g); else PaintRound(g);
         PaintFoot(g);
     }
 
@@ -7350,11 +7477,30 @@ sealed class SetupForm : Form
         }
     }
 
+    // Schluss: womit es losgeht und wo Snipshot steckt
+    void PaintEnd(Graphics g)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            RectangleF r = new RectangleF(pad, f * (8 + i * 7.4f), w - 2 * pad, f * 6.4f);
+            float mid = r.Y + r.Height / 2, tx = r.X + f * 15.4f, box = f * 3.2f;
+            Ui.FillRound(g, Ui.Card, r, f * 0.6f);
+            Ui.EdgeRound(g, Ui.Edge(26), 1, r, f * 0.6f);
+            if (i == 0) { PaintCombo(g, Hot.Name, r.X + f * 1.6f, mid, 0); Ui.Str(g, L.EndSnap, strong, Ui.Text, tx, mid - f, f * 2); continue; }
+            IntPtr icon = Native.AppIcon((int)box);
+            if (icon != IntPtr.Zero) using (Icon o = Icon.FromHandle(icon)) g.DrawIcon(o, new Rectangle((int)(r.X + f * 1.6f), (int)(mid - box / 2), (int)box, (int)box));
+            Ui.Str(g, L.EndTray, strong, Ui.Text, tx, mid - f * 2.1f, f * 2);
+            Wrap(g, L.EndTrayText, small, Ui.Sub, new RectangleF(tx, mid + f * 0.1f, r.Right - f - tx, f * 3));
+        }
+    }
+
     // ---- Gefuehrter Test ----
     static readonly int[] Steps = { Tour.Snap, Tour.Wheel, Tour.Area, Tour.Copy, Tour.Snap, Tour.Mark, Tour.Space, Tour.Copy };
     int Base { get { return part == 1 ? 4 : 0; } }
     int At { get { int i = Array.IndexOf(did, false, Base, 4); return i < 0 ? 4 : i - Base; } }       // aktueller Schritt der Seite, 4 = fertig
     bool Copied { get { return did[Base + 3]; } }
+    // Hervorgehobene Zeile: ohne Maske geht es immer mit einer Aufnahme weiter. Waehrend der Aufnahme keine, das Bild wuerde sie behalten.
+    int Turn { get { return Tour.Busy || Tour.Mask != null || At == 4 ? -1 : 0; } }
     RectangleF Lane { get { return new RectangleF(pad, f * 27.2f, w - 2 * pad, f * 3.6f); } }
 
     RectangleF RowOf(int i) { return new RectangleF(pad, f * (7.2f + i * 4.8f), w - 2 * pad, f * 4.4f); }
@@ -7370,7 +7516,7 @@ sealed class SetupForm : Form
         float tx = pad + f * 15.4f;
         for (int i = 0; i < 4; i++)
         {
-            bool now = i == At, ok = did[Base + i];
+            bool now = i == Turn, ok = did[Base + i];
             RectangleF r = RowOf(i);
             float mid = r.Y + r.Height / 2;
             if (now) { Ui.FillRound(g, Color.FromArgb(36, Ui.Accent), r, f * 0.5f); Ui.EdgeRound(g, Ui.Accent, 1.5f, r, f * 0.5f); }
@@ -7667,7 +7813,7 @@ sealed class SetupForm : Form
         if (page != 3 || part > 1) return;
         for (int i = 0; i < 4; i++)
             if (part == 0 && what == Tour.Copy || Steps[Base + i] == what && (part == 0 || what != Tour.Copy || did[5] && did[6])) did[Base + i] = true;
-        ShowHint(what == Tour.Refresh || what == Tour.Snap);
+        ShowHint(what == Tour.Refresh || what == Tour.Snap || what == Tour.Area);
         if (part == 1 && At == 4 && Tour.Mask == null) { part = 2; Go(3); }        // kopiert: gleich einfuegen
         Invalidate();
     }
@@ -7682,7 +7828,7 @@ sealed class SetupForm : Form
         if (t == hintText && !fresh) return;
         hintText = t;
         if (hint != null) { hint.Close(); hint.Dispose(); hint = null; }
-        if (t != null) hint = Toast.Hold(Tour.Mask.Area, t, new string[] { L.Tour[2 * Base], L.Tour[2 * Base + 2], L.Tour[2 * Base + 4], L.Tour[2 * Base + 6] }, at);
+        if (t != null) hint = Toast.Hold(Tour.Mask.Area, t, new string[] { L.Tour[2 * Base], L.Tour[2 * Base + 2], L.Tour[2 * Base + 4], L.Tour[2 * Base + 6] }, at, delegate(Size z) { return Tour.Mask.HintSpot(z, WindowState == FormWindowState.Minimized ? Rectangle.Empty : RectangleToScreen(Rectangle.Ceiling(RectangleF.Inflate(Lane, 0, f)))); });
     }
 
     void Choose(bool tour)
@@ -7750,8 +7896,17 @@ sealed class SetupForm : Form
             Ui.CheckBox(g, want[i], Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(r.X + f * 1.2f, r.Y + f * 1.2f, f * 1.5f, f * 1.5f));
             float tx = r.X + f * 4;
             Ui.Str(g, L.PackName(p.Id), strong, Ui.Text, tx, r.Y + f * 0.9f, f * 2);
-            string size = p.Here ? L.PackHere : p.Bytes / 1024 + " KB";
-            Ui.Str(g, size, small, p.Here ? Ui.Text : Ui.Sub, r.Right - f * 1.2f - Ui.TextW(g, size, small), r.Y + f * 0.9f, f * 2);
+            string size = old[i] ? L.PackNew : p.Waits ? L.PackWaits : p.Here ? L.PackHere : p.Bytes / 1024 + " KB";
+            float sw = Ui.TextW(g, size, small);
+            if (old[i])                                    // nur auf Wunsch, es koennte selbst gebaut sein
+            {
+                RectangleF b = new RectangleF(r.Right - f * 2.8f - sw, r.Y + f * 0.7f, sw + f * 1.8f, f * 2.1f);
+                Ui.FillRound(g, renew[i] ? Ui.Accent : hot == "new" + i ? Ui.Hover(28) : Ui.Panel, b, f * 0.5f);
+                if (!renew[i]) Ui.EdgeRound(g, Ui.Border, 1, b, f * 0.5f);
+                Ui.StrC(g, size, small, renew[i] ? Ui.OnAccent : Ui.Text, b);
+                Add(g, b, "new" + i, delegate { if (busy != null) return; renew[at] = !renew[at]; if (renew[at]) want[at] = true; error = null; });
+            }
+            else Ui.Str(g, size, small, p.Here ? Ui.Text : Ui.Sub, r.Right - f * 1.2f - sw, r.Y + f * 0.9f, f * 2);
             Wrap(g, L.PackText(p.Id), font, Ui.Sub, new RectangleF(tx, r.Y + f * 3.1f, r.Right - f * 1.2f - tx, ch - f * 3.3f));
             if (p.Id == "Clipboard")                       // Win+V gehoert sonst Windows: klar dazusagen
             {
@@ -7789,9 +7944,9 @@ sealed class SetupForm : Form
         if (busy != null) { Ui.Str(g, busy, font, Ui.Sub, x + f, by, bh); return; }
         if (page == 0) return;
         bool skip = page == 3 && (part < 2 ? At < 4 : part == 2 && pasted == null);
-        string next = skip ? L.TourSkip : page < 4 ? L.SetupNext : error != null ? L.SetupRetry : Missing() ? L.SetupLoad : L.SetupDone;
+        string next = skip ? L.TourSkip : page == 5 ? L.SetupDone : error != null ? L.SetupRetry : page == 4 && Missing() ? L.SetupLoad : L.SetupNext;
         x = Btn(g, next, "next", w - pad, by, bh, !skip, Next);
-        if (error != null) Btn(g, L.SetupLater, "later", x - f * 0.8f, by, bh, false, Close);
+        if (error != null) Btn(g, L.SetupLater, "later", x - f * 0.8f, by, bh, false, delegate { Go(5); });
         else x = Btn(g, L.SetupBack, "back", x - f * 0.8f, by, bh, false, Back);
         if (page == 3 && part > 2) Btn(g, L.TourSkip, "skip", x - f * 0.8f, by, bh, false, delegate { Go(4); });
     }
@@ -7801,13 +7956,13 @@ sealed class SetupForm : Form
     float PaintDots(Graphics g, float x, float cy)
     {
         bool tour = page > 0 && guided;                              // erst zeigen, wenn der gefuehrte Test gewaehlt ist
-        int now = page < 3 ? page : page == 3 ? part + 3 : 9;
+        int now = page < 3 ? page : page == 3 ? part + 3 : page + 5;
         float line = Math.Max(1.5f, f / 9f), last = 0;
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 11; i++)
         {
             bool small = i > 5 && i < 9;
             if (!tour && i > 2 && i < 9) continue;
-            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small ? 1.7f : i == 9 && tour ? 1.7f : 1.9f), r = d / 2;
+            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small || i == 9 && tour ? 1.35f : 1.6f), r = d / 2;
             float from = x + last;
             x += gap;
             Color c = i <= now ? Ui.Accent : Ui.Sub;
@@ -7893,6 +8048,8 @@ sealed class SetupForm : Form
         else Go(page == 4 && !guided ? 2 : page - 1);
     }
 
+    public void Extras() { guided = false; Go(4); }
+
     void Go(int to)
     {
         page = to;
@@ -7905,7 +8062,7 @@ sealed class SetupForm : Form
 
     bool Missing()
     {
-        for (int i = 0; i < want.Length; i++) if (want[i] && !Packs.All[i].Here) return true;
+        for (int i = 0; i < want.Length; i++) if (want[i] && (!Packs.All[i].Here || renew[i])) return true;
         return false;
     }
 
@@ -7915,13 +8072,14 @@ sealed class SetupForm : Form
         if (page == 2) { Way(guided); return; }
         if (page == 3 && part < 5 && (part > 0 || At == 4)) { part++; Go(3); return; }        // wer gleich die erste Uebung ueberspringt, ueberspringt alles
         if (page < 4) { Go(page + 1); return; }
+        if (page == 5) { Close(); return; }
         error = null;
         List<Pack> load = new List<Pack>();
         for (int i = 0; i < want.Length; i++)
         {
             Pack p = Packs.All[i];
-            if (p.Here) { Addons.Turn(p.Dll, want[i]); SetClipKey(p); }
-            else if (want[i]) load.Add(p);
+            if (want[i] && (renew[i] || !p.Here)) load.Add(p);
+            else if (p.Here) { Addons.Turn(p.Dll, want[i]); SetClipKey(p); }
         }
         GetNext(load);
     }
@@ -7940,7 +8098,7 @@ sealed class SetupForm : Form
     // Eins nach dem anderen; was fertig ist, laeuft sofort. Das Fenster bleibt bedienbar.
     void GetNext(List<Pack> todo)
     {
-        if (todo.Count == 0) { Close(); return; }
+        if (todo.Count == 0) { Go(5); return; }
         Pack p = todo[0];
         busy = L.PackLoading(p.Id);
         focus = null;
@@ -7948,14 +8106,17 @@ sealed class SetupForm : Form
         ThreadPool.QueueUserWorkItem(delegate
         {
             string why = null;
-            try { Packs.Get(p, delegate { return gone; }); }
+            bool now = true;
+            try { now = Packs.Get(p, delegate { return gone; }); }
             catch (WebException) { why = L.SetupNoNet; }
             catch (Exception ex) { why = ex.Message + " " + L.SetupStillRuns; }
             Action done = delegate
             {
-                if (why == null) { why = Addons.Installed(p.Dll); SetClipKey(p); }       // laeuft auch, wenn das Fenster gerade zugeht
+                if (why == null && now) { why = Addons.Installed(p.Dll); SetClipKey(p); }       // laeuft auch, wenn das Fenster gerade zugeht
                 if (gone) return;
                 busy = null;
+                int at = Array.IndexOf(Packs.All, p);
+                if (why == null) { old[at] = renew[at] = false; AddonHost h = Addons.Of(p.Dll); if (h != null) h.Old = false; }
                 if (why != null) { error = why; Invalidate(); return; }
                 todo.RemoveAt(0);
                 GetNext(todo);
@@ -8041,6 +8202,11 @@ sealed class App : ApplicationContext
         tray.ContextMenuStrip.Renderer = new DarkRenderer();
         tray.ContextMenuStrip.Opening += delegate { BuildMenu(); };
         Addons.Load(sync, ChangeAddonKey);
+        Addons.Renew = delegate { ShowSetup(); setup.Extras(); };
+        bool offer = false;
+        tray.BalloonTipClosed += delegate { offer = false; };
+        tray.BalloonTipClicked += delegate { if (offer) Addons.Renew(); offer = false; };
+        Addons.Check(delegate { offer = true; tray.ShowBalloonTip(6000, "Snipshot", L.PackOffer, ToolTipIcon.Info); });
         BuildMenu();
         if (hook == IntPtr.Zero)
             tray.ShowBalloonTip(4000, "Snipshot", L.HookFailed, ToolTipIcon.Warning);
@@ -8482,6 +8648,8 @@ sealed class App : ApplicationContext
         if (recording) { stopReq = true; return; } // zweites Druck: sofort fertig
         recording = true;
         stopReq = false;
+        Tour.Busy = true;
+        if (Tour.Began != null) Tour.Began();        // die Einrichtung soll nicht mit dem alten Schritt aufs Bild
         Rectangle b = Screen.FromPoint(Cursor.Position).Bounds;
         double secs = Cfg.Seconds;
         int fps = Cfg.Fps;
@@ -8504,9 +8672,10 @@ sealed class App : ApplicationContext
     void Done(Recording rec, Exception err)
     {
         if (indicator != null) { indicator.Close(); indicator.Dispose(); indicator = null; }
-        recording = false;
+        recording = Tour.Busy = false;
         if (err != null || rec == null || rec.Count == 0)
         {
+            Tour.Tell(Tour.Refresh);
             if (rec != null) rec.Dispose();
             tray.ShowBalloonTip(4000, "Snipshot", L.CaptureFailed(err != null ? err.Message : null), ToolTipIcon.Error);
             Trim();
@@ -8592,6 +8761,8 @@ static class Program
             Theme.Use(Theme.Find(Cfg.Theme));
             Theme.Publish();
             History.CleanTemp();
+            Discord.Clean();
+            Packs.SwapAll();                     // vor dem Laden der Addons
             Application.Run(new App());
             Trim0(mx);
         }

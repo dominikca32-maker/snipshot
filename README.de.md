@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 256 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 263 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -90,7 +90,7 @@ Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach pro
 - **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung.
 - **Für Discord verkleinern** (83 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
 
-Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst greift es nie auf das Internet zu. Die Extras liegen im Ordner `Addons` neben der exe.
+Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst greift es nie auf das Internet zu. Die Extras liegen im Ordner `Addons` neben der exe. Bringt ein neueres Snipshot neuere Extras mit, sagt es dir das einmal und ersetzt sie nur, wenn du auf **Aktualisieren** klickst.
 
 **Hilfe und Ideen** im Tray-Menü öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub, für Snipshot und für jedes Extra. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
 

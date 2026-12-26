@@ -9,6 +9,7 @@ using System.IO;
 using System.Globalization;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Windows.Foundation;
@@ -66,6 +67,7 @@ static class Engine
             temp = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".tmp");
             string ext = IsVideo(j.Source) ? Video.Shrink(j, temp, limit, mb) : (Ext(j.Source) == ".gif" ? Gif.Shrink(j, temp, limit) : Picture.Shrink(j, temp, limit));
             Check(j);
+            if (ext == ".mp4") Mp4.Strip(temp);
             j.ResultSize = new FileInfo(temp).Length;
             if (j.ResultSize > limit) throw new ShrinkException(T.NotSmall);
             j.Result = Place(temp, j.Source, mb, ext);
@@ -120,6 +122,43 @@ static class Engine
     }
 
     public static StorageFile Open(string path, Job j) { return Wait(StorageFile.GetFileFromPathAsync(Path.GetFullPath(path)), j); }
+}
+
+// Titel, Namen, Kommentare und Standort: Windows uebernimmt sie beim Umwandeln, in Discord haben sie nichts zu suchen.
+// Die Bloecke werden geleert und als "free" (unbenutzt) markiert; so verschiebt sich in der Datei nichts.
+static class Mp4
+{
+    public static void Strip(string file)
+    {
+        using (FileStream s = new FileStream(file, FileMode.Open, FileAccess.ReadWrite)) Walk(s, 0, s.Length);
+    }
+
+    static long Num(Stream s, int n) { long v = 0; while (n-- > 0) v = v << 8 | (long)(byte)s.ReadByte(); return v; }
+
+    static void Walk(Stream s, long at, long end)
+    {
+        while (at + 8 <= end)
+        {
+            s.Position = at;
+            long size = Num(s, 4), head = 8;
+            byte[] b = new byte[4];
+            s.Read(b, 0, 4);
+            string type = Encoding.ASCII.GetString(b);
+            if (size == 1) { size = Num(s, 8); head = 16; }
+            if (size == 0) size = end - at;
+            if (size < head || size > end - at) return;
+            if (type == "moov" || type == "trak") Walk(s, at + head, at + size);
+            else if (type == "udta" || type == "meta" || type == "uuid")
+            {
+                s.Position = at + 4;
+                s.Write(Encoding.ASCII.GetBytes("free"), 0, 4);
+                s.Position = at + head;
+                byte[] zero = new byte[65536];
+                for (long left = size - head; left > 0; left -= zero.Length) s.Write(zero, 0, (int)Math.Min(left, zero.Length));
+            }
+            at += size;
+        }
+    }
 }
 
 static class Video
@@ -294,7 +333,7 @@ static class Ffmpeg
             int s = Math.Min(p.W, p.H), k = (int)(p.Video / 1000);
             string vf = "fps=" + p.Fps.ToString("0.###", CultureInfo.InvariantCulture) + ",scale='if(gt(iw,ih),-2," + s + ")':'if(gt(iw,ih)," + s + ",-2)'";
             if (hdr) vf += ",zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
-            string a = "-y -i \"" + j.Source + "\" -map 0:v:0 -map 0:a:0? -sn -dn -vf \"" + vf + ",format=yuv420p\" -c:v libx264 -preset veryfast -b:v " + k + "k -maxrate " + k * 3 / 2 + "k -bufsize " + k * 3 + "k"
+            string a = "-y -i \"" + j.Source + "\" -map 0:v:0 -map 0:a:0? -map_metadata -1 -map_chapters -1 -sn -dn -vf \"" + vf + ",format=yuv420p\" -c:v libx264 -preset veryfast -b:v " + k + "k -maxrate " + k * 3 / 2 + "k -bufsize " + k * 3 + "k"
                 + (sound ? " -c:a aac -ac 2 -ar 48000 -b:a " + (int)(p.Audio / 1000) + "k" : "") + " -movflags +faststart -f mp4 \"" + temp + "\"";
             Run(exe, a, j, sec);
         });

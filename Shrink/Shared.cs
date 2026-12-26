@@ -8,6 +8,9 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Drawing.Text;
 
+// Windows-DLLs nur aus System32, nie aus dem Ordner der exe: dort koennte jemand eine gleichnamige ablegen
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 static class Native
 {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
@@ -58,7 +61,7 @@ static class Ui
     public static Color Sub = Color.FromArgb(160, 160, 170);
     public static Color Accent = Color.FromArgb(76, 156, 255);
     public static Color Green = Color.FromArgb(70, 210, 120);
-    public static Color OnAccent = Color.White, Warn = Color.FromArgb(255, 170, 80), Tint = Color.White;
+    public static Color OnAccent = Color.FromArgb(11, 26, 46), Warn = Color.FromArgb(255, 170, 80), Tint = Color.White;
     public static float Shape = 1, EdgeGain = 1;       // Rundung und Deckkraft der Raender
     public static string Face = "Segoe UI", FaceStrong = "Segoe UI Semibold";
 

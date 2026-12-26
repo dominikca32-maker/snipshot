@@ -11,5 +11,7 @@ $w = 'ApplicationModel','Foundation','Globalization','Graphics','Media','Securit
 # Der Name muss Snipshot.exe sein: darauf verweisen die DLLs
 & $net\csc.exe /nologo /codepage:65001 /target:winexe /define:TEST /main:SetupTest "/win32icon:$s\Snipshot.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$net\System.Runtime.dll" "/r:$net\System.Runtime.InteropServices.WindowsRuntime.dll" $w "/out:$lauf\Snipshot.exe" "$s\Snipshot.cs" "$lauf\Packs.cs" "$t\SetupTest.cs"
 if ($LASTEXITCODE) { exit 1 }
+# Untergeschobene DLL neben der exe: darf nicht geladen werden
+'static class X { }' | Out-File "$lauf\Falle.cs" -Encoding utf8; & $net\csc.exe /nologo /target:library "/out:$lauf\dwmapi.dll" "$lauf\Falle.cs"
 & "$t\Buehne.exe" sta 120 "$lauf\Snipshot.exe" $lauf "$lauf\quelle" "$t\bekannt.txt"
 Get-Content "$lauf\log.txt" -Encoding UTF8
