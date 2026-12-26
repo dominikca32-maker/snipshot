@@ -411,7 +411,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, Settings, TabCapture, TabLook, SetupExtrasTab, TabGeneral, SnapKey, HistoryByTray, FolderName, SetupAgain, PackGet, Image1, TabHelp, UpdateFind, UpdateHint, UpdateBusy, UpdateNone, UpdateFail, UpdateOpen, UpdateAuto, UpdateAutoText,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, EndAuto, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackBest, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, EndAuto, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -668,18 +668,19 @@ static class L
         PackWaits       = S("Neu ab dem nächsten Start", "Updated on the next start", "Se actualiza al reiniciar");
         PackOffer       = S("Für diese Snipshot-Version gibt es neue Fassungen deiner Extras. Klick hier, um sie zu laden.", "There are new versions of your extras for this Snipshot. Click here to get them.", "Hay versiones nuevas de tus extras para este Snipshot. Haz clic aquí para descargarlas.");
         EndTitle        = S("Snipshot ist bereit", "Snipshot is ready", "Snipshot está listo");
-        EndSub          = S("Dieses Fenster brauchst du nicht mehr.", "You don't need this window any more.", "Ya no necesitas esta ventana.");
+        EndSub          = S("Alles lässt sich später in den Einstellungen ändern.", "You can change everything later in the settings.", "Todo se puede cambiar después en los ajustes.");
         EndSnap         = S("Startet eine Aufnahme", "Starts a capture", "Inicia una captura");
         EndTray         = S("Snipshot läuft neben der Uhr", "Snipshot runs next to the clock", "Snipshot está junto al reloj");
-        EndTrayText     = S("Manchmal steckt es hinter dem kleinen Pfeil. Rechtsklick öffnet das Menü.", "It may be behind the small arrow. Right-click opens the menu.", "A veces está tras la flecha pequeña. Clic derecho: menú.");
+        EndTrayText     = S("Rechtsklick öffnet Einstellungen, Hilfe und Updates. Oft steckt es hinter dem kleinen Pfeil.", "Right-click it for settings, help and updates. It may be behind the small arrow.", "Clic derecho para ajustes, ayuda y actualizaciones. A veces está tras la flecha pequeña.");
         EndAuto         = S("Sonst startest du es nach jedem Neustart selbst.", "Otherwise you start it yourself after every restart.", "Si no, tendrás que abrirlo tras cada reinicio.");
         PackKeyOther    = S("Andere …", "Other …", "Otra …");
         KeysTitle       = S("Passen die Tasten?", "Are these keys OK?", "¿Te van bien estas teclas?");
-        KeysSub         = S("Du kannst sie einfach so lassen. Ändern geht auch später.", "You can just leave them. You can also change them later.", "Puedes dejarlas así. También se cambian más tarde.");
+        KeysSub         = S("Du kannst sie einfach so lassen. Ändern geht auch später in den Einstellungen.", "You can just leave them, or change them later in the settings.", "Puedes dejarlas así o cambiarlas después en los ajustes.");
         KeysSnap        = S("Aufnehmen", "Capture", "Capturar");
         KeysHist        = S("Letzte Bilder öffnen", "Open recent images", "Abrir últimas imágenes");
         KeysFollow      = S("Ändert sich mit.", "Changes along.", "Cambia con la otra.");
         KeysChange      = S("Ändern", "Change", "Cambiar");
+        PackBest        = S("Empfohlen", "Recommended", "Recomendado");
         PackHere        = S("Schon da", "Installed", "Instalado");
         KeyReset        = S("Zurücksetzen", "Reset", "Restablecer");
         Cancel          = S("Abbrechen", "Cancel", "Cancelar");
@@ -7631,6 +7632,7 @@ abstract class DrawnForm : Form
 sealed class SetupForm : DrawnForm
 {
     public Action AskKey;                          // Fenster "Taste aendern" fuer die Aufnahmetaste
+    public Action OpenSettings;
     public Action<AddonHost, string, int, int, Action<int, int>> AskAddonKey;
     public Action<Theme> Pick;                     // Design gewaehlt
     readonly bool[] want = new bool[Packs.All.Length], old = new bool[Packs.All.Length], renew = new bool[Packs.All.Length];
@@ -7638,6 +7640,8 @@ sealed class SetupForm : DrawnForm
     bool? auto;                          // Haken "Mit Windows starten", sobald ihn jemand anfasst
     // Beim ersten Mal vorausgewaehlt, spaeter der wirkliche Stand. Eingetragen wird erst mit "Fertig".
     bool Auto { get { return auto ?? (first || App.AutostartOn()); } }
+    bool? news;                          // Haken "Beim Start nach Updates suchen", gilt ebenso erst mit "Fertig"
+    bool Asks { get { return news ?? Cfg.Updates; } }
     int keyVk = 0x56, keyMods = Hot.Win; // Taste fuer den Zwischenablage-Verlauf
     int page;                                      // 0 Auswahl, 1 Design, 2 Tasten, 3 gefuehrter Test, 4 Extras, 5 Schluss
     bool guided;
@@ -7660,7 +7664,7 @@ sealed class SetupForm : DrawnForm
 
     public SetupForm() : base(50, 36)
     {
-        for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll);
+        for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll) || first && Best(Packs.All[i]) && !Packs.All[i].Here;      // Empfohlenes beim ersten Mal; Abgeschaltetes bleibt aus
         Addons.ReadKey(ClipDll, ref keyVk, ref keyMods);
         ball.Interval = 40;
         ball.Tick += delegate
@@ -7738,23 +7742,29 @@ sealed class SetupForm : DrawnForm
     {
         for (int i = 0; i < 2; i++)
         {
-            RectangleF r = new RectangleF(pad, f * (8 + i * 7.4f), w - 2 * pad, f * 6.4f);
+            RectangleF r = new RectangleF(pad, f * (i == 0 ? 7.2f : 12.4f), w - 2 * pad, f * (i == 0 ? 4.4f : 7.4f));
             float mid = r.Y + r.Height / 2, tx = r.X + f * 15.4f, box = f * 3.2f;
             Ui.FillRound(g, Ui.Card, r, f * 0.6f);
             Ui.EdgeRound(g, Ui.Edge(26), 1, r, f * 0.6f);
             if (i == 0) { PaintCombo(g, Hot.Name, r.X + f * 1.6f, mid, 0); Ui.Str(g, L.EndSnap, strong, Ui.Text, tx, mid - f, f * 2); continue; }
             IntPtr icon = Native.AppIcon((int)box);
             if (icon != IntPtr.Zero) using (Icon o = Icon.FromHandle(icon)) g.DrawIcon(o, new Rectangle((int)(r.X + f * 1.6f), (int)(mid - box / 2), (int)box, (int)box));
-            Ui.Str(g, L.EndTray, strong, Ui.Text, tx, mid - f * 2.1f, f * 2);
-            Wrap(g, L.EndTrayText, small, Ui.Sub, new RectangleF(tx, mid + f * 0.1f, r.Right - f - tx, f * 3));
+            float edge = Btn(g, L.Settings, "settings", r.Right - f * 1.4f, mid - f * 1.25f, f * 2.5f, false, OpenSettings);
+            Ui.Str(g, L.EndTray, strong, Ui.Text, tx, r.Y + f * 0.7f, f * 2);
+            Wrap(g, L.EndTrayText, small, Ui.Sub, new RectangleF(tx, r.Y + f * 2.8f, edge - f - tx, f * 4.4f));
         }
-        RectangleF a = new RectangleF(pad, f * 22.8f, w - 2 * pad, f * 5.4f);
+        EndTick(g, 20.6f, "auto", Auto, L.Autostart, L.EndAuto, delegate { auto = !Auto; });
+        EndTick(g, 26, "news", Asks, L.UpdateAuto, L.UpdateAutoText, delegate { news = !Asks; });
+    }
+
+    void EndTick(Graphics g, float y, string id, bool on, string text, string sub, Action flip)
+    {
+        RectangleF a = new RectangleF(pad, f * y, w - 2 * pad, f * 4.6f);
         float my = a.Y + a.Height / 2, ax = a.X + f * 15.4f;
-        bool on = Auto;
-        Card(g, a, "auto", on, delegate { auto = !Auto; });
+        Card(g, a, id, on, flip);
         Ui.CheckBox(g, on, Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(a.X + f * 2.45f, my - f * 0.75f, f * 1.5f, f * 1.5f));
-        Ui.Str(g, L.Autostart, strong, Ui.Text, ax, my - f * 1.9f, f * 2);
-        Ui.Str(g, L.EndAuto, small, Ui.Sub, ax, my + f * 0.1f, f * 1.6f);
+        Ui.Str(g, text, strong, Ui.Text, ax, my - f * 1.9f, f * 2);
+        Ui.Str(g, sub, small, Ui.Sub, ax, my + f * 0.1f, f * 1.6f);
     }
 
     // ---- Gefuehrter Test ----
@@ -8110,6 +8120,7 @@ sealed class SetupForm : DrawnForm
 
     void PaintLooks(Graphics g) { Looks(g, pad, f * 7.4f, w - 2 * pad, f * 10.6f, Pick); }
 
+    static bool Best(Pack p) { return p.Id == "Clipboard"; }
     static string ClipDll { get { return Path.Combine(Packs.Folder, "Clipboard.dll"); } }
 
     void PaintExtras(Graphics g)
@@ -8124,6 +8135,13 @@ sealed class SetupForm : DrawnForm
             Ui.CheckBox(g, want[i], Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(r.X + f * 1.2f, r.Y + f * 1.2f, f * 1.5f, f * 1.5f));
             float tx = r.X + f * 4;
             Ui.Str(g, L.PackName(p.Id), strong, Ui.Text, tx, r.Y + f * 0.9f, f * 2);
+            if (Best(p) && !p.Here)
+            {
+                RectangleF b = new RectangleF(tx + Ui.TextW(g, L.PackName(p.Id), strong) + f, r.Y + f * 0.95f, Ui.TextW(g, L.PackBest, small) + f * 1.4f, f * 1.8f);
+                Ui.FillRound(g, Color.FromArgb(36, Ui.Accent), b, f * 0.5f);
+                Ui.EdgeRound(g, Ui.Accent, 1, b, f * 0.5f);
+                Ui.StrC(g, L.PackBest, small, Ui.Text, b);
+            }
             string size = old[i] ? L.PackNew : p.Waits ? L.PackWaits : p.Here ? L.PackHere : p.Bytes / 1024 + " KB";
             float sw = Ui.TextW(g, size, small);
             if (old[i])                                    // nur auf Wunsch, es koennte selbst gebaut sein
@@ -8255,6 +8273,7 @@ sealed class SetupForm : DrawnForm
         if (page == 5)
         {
             if (Auto != App.AutostartOn()) App.SetAutostart(Auto);       // ein vorhandener Eintrag bleibt, wie er ist, auch fuer eine andere exe
+            if (Asks != Cfg.Updates) { Cfg.Updates = Asks; Cfg.Save(); Addons.Tell(); }
             Close();
             return;
         }
@@ -8735,6 +8754,7 @@ sealed class App : ApplicationContext
         setup = new SetupForm();
         setup.Pick = SetTheme;
         setup.AskKey = ChangeKey;
+        setup.OpenSettings = ShowSettings;
         setup.AskAddonKey = AskAddonKey;
         setup.FormClosed += delegate
         {

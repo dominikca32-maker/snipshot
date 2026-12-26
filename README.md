@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 282 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 284 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -82,7 +82,7 @@ Text you read from the screen is stored there as plain, unencrypted text files. 
 
 ## Setup and extras
 
-On the first start you pick a design and check the keys. A guided test then lets you try the most important ones, or you skip it. Extras come last, if you like, and on the closing page **Start with Windows** is already ticked. Untick it if you don't want that. You can open the setup again in the settings, under **General**.
+On the first start you pick a design and check the keys. A guided test then lets you try the most important ones, or you skip it. Then come the extras: the clipboard history is recommended and already ticked, and is only downloaded when you click **Download and continue**. On the closing page **Start with Windows** is ticked too, **Check for updates on start** is not. Untick what you don't want. You can open the setup again in the settings, under **General**.
 
 - **Clipboard history** (38 KB): `Win` + `V` shows what you copied recently, with search and your own snippets. It replaces the Windows history while Snipshot is running; you can pick another key in the setup or the settings.
 - **Shrink for Discord** (85 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image.

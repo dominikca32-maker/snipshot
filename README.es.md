@@ -37,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe pequeño (unos 282 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 284 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un pequeño proyecto de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -82,7 +82,7 @@ El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. P
 
 ## Configuración inicial y extras
 
-En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueba guiada te deja practicar las más importantes, o puedes omitirla. Al final vienen los extras, si quieres, y en la última página **Iniciar con Windows** ya está marcado. Quita la marca si no lo quieres. Puedes volver a abrirla en los ajustes, en **General**.
+En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueba guiada te deja practicar las más importantes, o puedes omitirla. Luego vienen los extras: el historial del portapapeles está recomendado y ya marcado, y solo se descarga al pulsar **Descargar y seguir**. En la última página también está marcado **Iniciar con Windows**, pero no **Buscar actualizaciones al iniciar**. Quita la marca de lo que no quieras. Puedes volver a abrirla en los ajustes, en **General**.
 
 - **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial o en los ajustes.
 - **Reducir para Discord** (85 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.

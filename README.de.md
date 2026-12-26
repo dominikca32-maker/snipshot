@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 282 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 284 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -82,7 +82,7 @@ Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du 
 
 ## Einrichtung und Extras
 
-Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Zum Schluss kommen, wenn du willst, die Extras, und auf der letzten Seite ist **Mit Windows starten** schon angehakt. Nimm den Haken weg, wenn du das nicht willst. In den Einstellungen kannst du die Einrichtung unter **Allgemein** wieder öffnen.
+Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Dann kommen die Extras: Der Zwischenablage-Verlauf ist empfohlen und schon angehakt, geladen wird er erst mit **Laden und weiter**. Auf der letzten Seite ist auch **Mit Windows starten** angehakt, **Beim Start nach Updates suchen** nicht. Nimm den Haken weg, wo du etwas nicht willst. In den Einstellungen kannst du die Einrichtung unter **Allgemein** wieder öffnen.
 
 - **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung oder den Einstellungen.
 - **Für Discord verkleinern** (85 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
