@@ -323,6 +323,7 @@ static class Hot
             + ((mods & Win) != 0 ? "Win+" : "") + KeyName(vk);
     }
 
+    public static bool Uses(int vk, int mods) { return vk == Vk && (mods == Mods || HistoryKey && mods == (Mods | Ctrl)); }
     public static string HistoryName { get { return HistoryKey ? NameOf(Vk, Mods | Ctrl) : null; } }
 }
 
@@ -384,7 +385,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -616,6 +617,13 @@ static class L
         SetupNoNet      = S("Laden hat nicht geklappt, vielleicht fehlt die Internetverbindung.", "The download failed, maybe there is no internet connection.", "La descarga falló, quizá no hay conexión a internet.") + " " + SetupStillRuns;
         PackKey         = S("Öffnen mit", "Open with", "Abrir con");
         PackKeyWin      = S(" statt Windows-Verlauf", " instead of Windows", " en vez de Windows");
+        PackKeyOther    = S("Andere …", "Other …", "Otra …");
+        KeysTitle       = S("Passen die Tasten?", "Are these keys OK?", "¿Te van bien estas teclas?");
+        KeysSub         = S("Du kannst sie einfach so lassen. Ändern geht auch später.", "You can just leave them. You can also change them later.", "Puedes dejarlas así. También se cambian más tarde.");
+        KeysSnap        = S("Aufnehmen", "Capture", "Capturar");
+        KeysHist        = S("Letzte Bilder öffnen", "Open recent images", "Abrir últimas imágenes");
+        KeysFollow      = S("Ändert sich mit.", "Changes along.", "Cambia con la otra.");
+        KeysChange      = S("Ändern", "Change", "Cambiar");
         PackHere        = S("Schon da", "Installed", "Instalado");
         KeyReset        = S("Zurücksetzen", "Reset", "Restablecer");
         Cancel          = S("Abbrechen", "Cancel", "Cancelar");
@@ -6899,15 +6907,14 @@ static class Addons
         }
     }
 
-    static AddonHost Of(string dll) { return all.Find(delegate(AddonHost h) { return string.Equals(h.File, dll, StringComparison.OrdinalIgnoreCase); }); }
+    public static AddonHost Of(string dll) { return all.Find(delegate(AddonHost h) { return string.Equals(h.File, dll, StringComparison.OrdinalIgnoreCase); }); }
     public static bool IsOn(string dll) { AddonHost h = Of(dll); return h != null && h.On; }
-    // Gewaehlte Taste, auch wenn das Addon aus oder noch nicht da ist
-    public static bool KeyIs(string dll, int vk, int mods, bool std)
+    // Gewaehlte Taste, auch wenn das Addon aus oder noch nicht da ist; sonst bleiben die uebergebenen Werte
+    public static void ReadKey(string dll, ref int vk, ref int mods)
     {
         AddonHost h = Of(dll);
-        string k = h == null ? "" : h.Get("Hotkey", "");
         int v, m;
-        return k == "" || !Hot.Read(k, out v, out m) ? std : v == vk && m == mods;
+        if (h != null && Hot.Read(h.Get("Hotkey", ""), out v, out m)) { vk = v; mods = m; }
     }
     public static void TakeKey(string dll, int vk, int mods) { AddonHost h = Of(dll); if (h != null && h.Addon != null) h.TakeKey(vk, mods); }
     public static void Turn(string dll, bool on) { AddonHost h = Of(dll); if (h != null) h.Turn(on); }
@@ -7062,15 +7069,18 @@ sealed class SetupForm : Form
 {
     sealed class Spot { public RectangleF R; public string Id; public Action Do; }
 
+    public Action AskKey;                          // Fenster "Taste aendern" fuer die Aufnahmetaste
+    public Action<AddonHost, string, int, int, Action<int, int>> AskAddonKey;
     public Action<Theme> Pick;                     // Design gewaehlt
     readonly List<Spot> spots = new List<Spot>();
     readonly bool[] want = new bool[Packs.All.Length];
-    int keyMods;                                   // Zwischenablage-Verlauf: V mit diesen Tasten; 0 = eigene Taste, bleibt so
+    int keyVk = 0x56, keyMods = Hot.Alt | Hot.Win; // Taste fuer den Zwischenablage-Verlauf
     readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
     readonly int f, w, h, pad;
     Font font, strong, big, small;
     int page;                                      // 0 Auswahl, 1 gefuehrter Test, 2 Design, 3 Extras
     bool guided;
+    bool ask;                                      // Seite 0: Weg gewaehlt, jetzt die Tasten
     int part;                                      // im Test: 0 und 1 selbst ausprobieren, 2 einfuegen, 3 bis 5 Rundgang durch die Knopfleiste
     List<Image> pasted;                            // eingefuegte Bilder (verkleinert), null = noch nicht eingefuegt
     int pastedAll;                                 // wie viele es wirklich sind
@@ -7098,7 +7108,7 @@ sealed class SetupForm : Form
         ClientSize = new Size(w, h);
         Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
         for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll);
-        keyMods = Addons.KeyIs(ClipDll, 0x56, Hot.Win, false) ? Hot.Win : Addons.KeyIs(ClipDll, 0x56, Hot.Alt | Hot.Win, true) ? Hot.Alt | Hot.Win : 0;
+        Addons.ReadKey(ClipDll, ref keyVk, ref keyMods);
         ball.Interval = 40;
         ball.Tick += delegate
         {
@@ -7152,12 +7162,13 @@ sealed class SetupForm : Form
         spots.Clear();
         string[] title = { L.SetupHello, L.TourTitle, L.SetupLook, L.SetupExtras },
             sub = { L.SetupHelloSub, At == 4 ? (part == 0 ? L.TourNext : L.TourDone) : At > 0 && !Copied && Tour.Mask == null ? L.TourAgain : L.TourSub, L.SetupLookSub, L.SetupExtrasSub };
+        if (ask && page == 0) { title[0] = L.KeysTitle; sub[0] = L.KeysSub; }
         if (page == 1 && part == 1) title[1] = L.TourTitle2;
         if (page == 1 && part == 2) { title[1] = L.PasteTitle; sub[1] = L.PasteSub; }
         if (page == 1 && part > 2) { title[1] = L.TourBar[4 * part - 12]; sub[1] = L.TourHover; }
         Ui.Str(g, title[page], big, Ui.Text, pad, f * 1.6f, f * 3);
         Ui.Str(g, sub[page], font, Ui.Sub, pad, f * 4.4f, f * 2);
-        if (page == 0) PaintStart(g); else if (page == 1 && part < 2) PaintTour(g); else if (page == 1 && part == 2) PaintPaste(g); else if (page == 1) PaintRound(g); else if (page == 2) PaintLooks(g); else PaintExtras(g);
+        if (page == 0 && ask) PaintAsk(g); else if (page == 0) PaintStart(g); else if (page == 1 && part < 2) PaintTour(g); else if (page == 1 && part == 2) PaintPaste(g); else if (page == 1) PaintRound(g); else if (page == 2) PaintLooks(g); else PaintExtras(g);
         PaintFoot(g);
     }
 
@@ -7168,9 +7179,25 @@ sealed class SetupForm : Form
         {
             bool tour = i == 0;
             RectangleF r = new RectangleF(pad, f * (8 + i * 9.5f), w - 2 * pad, f * 8.3f);
-            Card(g, r, "way" + i, false, delegate { Way(tour); });
+            Card(g, r, "way" + i, false, delegate { Choose(tour); });
             Ui.Str(g, t[2 * i], strong, Ui.Text, r.X + f * 1.6f, r.Y + f * 1.4f, f * 2);
             Wrap(g, t[2 * i + 1], font, Ui.Sub, new RectangleF(r.X + f * 1.6f, r.Y + f * 3.8f, r.Width - f * 3.2f, f * 4));
+        }
+    }
+
+    // Aufnahmetaste mit "Aendern"; die fuer den Verlauf haengt an ihr
+    void PaintAsk(Graphics g)
+    {
+        for (int i = 0; i < (Hot.HistoryKey ? 2 : 1); i++)
+        {
+            RectangleF r = new RectangleF(pad, f * (8 + i * 6.4f), w - 2 * pad, f * 5.4f);
+            float mid = r.Y + r.Height / 2, tx = r.X + f * 15.4f;
+            Ui.FillRound(g, Ui.Card, r, f * 0.6f);
+            Ui.EdgeRound(g, Ui.Edge(26), 1, r, f * 0.6f);
+            PaintCombo(g, i == 0 ? Hot.Name : Hot.HistoryName, r.X + f * 1.6f, mid, 0);
+            Ui.Str(g, i == 0 ? L.KeysSnap : L.KeysHist, strong, Ui.Text, tx, mid - f, f * 2);
+            if (i == 0) Btn(g, L.KeysChange, "change", r.Right - f * 1.4f, mid - f * 1.25f, f * 2.5f, false, AskKey);
+            else Ui.Str(g, L.KeysFollow, small, Ui.Sub, r.Right - f * 1.4f - Ui.TextW(g, L.KeysFollow, small), mid - f, f * 2);
         }
     }
 
@@ -7257,6 +7284,11 @@ sealed class SetupForm : Form
             Key3(g, small, text, new RectangleF(x, mid - f * 1.25f, f * 11.5f, f * 2.5f), Push(t, 0.1f));
             return;
         }
+        PaintCombo(g, text, x, mid, t);
+    }
+
+    void PaintCombo(Graphics g, string text, float x, float mid, float t)
+    {
         string[] keys = text.Split('+');
         float all = 0, kh = f * 2.5f;
         foreach (string k in keys) all += Ui.CapW(g, small, k, kh) + f * 0.4f;
@@ -7504,6 +7536,13 @@ sealed class SetupForm : Form
         if (t != null) hint = Toast.Hold(Tour.Mask.Area, t, new string[] { L.Tour[2 * Base], L.Tour[2 * Base + 2], L.Tour[2 * Base + 4], L.Tour[2 * Base + 6] }, at);
     }
 
+    void Choose(bool tour)
+    {
+        guided = tour;
+        ask = true;
+        Go(0);
+    }
+
     void Way(bool tour)
     {
         guided = tour;
@@ -7571,16 +7610,23 @@ sealed class SetupForm : Form
                 float ky = r.Bottom - f * 2.9f;
                 Ui.Str(g, L.PackKey, small, want[i] ? Ui.Text : Ui.Sub, tx, ky, f * 2.1f);
                 tx += Ui.TextW(g, L.PackKey, small) + f;
-                foreach (int m in new int[] { Hot.Alt | Hot.Win, Hot.Win })
+                int[] mods = { Hot.Alt | Hot.Win, Hot.Win };
+                int sel = keyVk == 0x56 ? Array.IndexOf(mods, keyMods) : -1;
+                for (int k = 0; k < 3; k++)
                 {
-                    int mods = m;
-                    string t = Hot.NameOf(0x56, m) + (m == Hot.Win ? L.PackKeyWin : "");
+                    int now = k;
+                    string t = k == 2 ? (sel < 0 ? Hot.NameOf(keyVk, keyMods) : L.PackKeyOther) : Hot.NameOf(0x56, mods[k]) + (k == 1 ? L.PackKeyWin : "");
                     RectangleF b = new RectangleF(tx, ky, Ui.TextW(g, t, small) + f * 1.8f, f * 2.1f);
-                    bool on = want[i] && keyMods == m;
-                    Ui.FillRound(g, on ? Ui.Accent : hot == "key" + m ? Ui.Hover(28) : Ui.Panel, b, f * 0.5f);
+                    bool on = want[i] && (sel < 0 ? k == 2 : k == sel);
+                    Ui.FillRound(g, on ? Ui.Accent : hot == "key" + k ? Ui.Hover(28) : Ui.Panel, b, f * 0.5f);
                     if (!on) Ui.EdgeRound(g, Ui.Border, 1, b, f * 0.5f);
                     Ui.StrC(g, t, small, on ? Ui.OnAccent : want[i] ? Ui.Text : Ui.Sub, b);
-                    Add(g, b, "key" + m, delegate { if (busy == null) { keyMods = mods; want[at] = true; error = null; } });
+                    Add(g, b, "key" + k, delegate
+                    {
+                        if (busy != null) return;
+                        if (now == 2) AskAddonKey(Addons.Of(ClipDll), Hot.NameOf(keyVk, keyMods), 0x56, mods[0], ClipKey);
+                        else if (!Hot.Uses(0x56, mods[now])) ClipKey(0x56, mods[now]);
+                    });
                     tx = b.Right + f * 0.7f;
                 }
             }
@@ -7593,7 +7639,7 @@ sealed class SetupForm : Form
         float bh = f * 2.5f, by = h - bh - f * 1.5f, x = pad;
         x = PaintDots(g, x + f * 0.6f, by + bh / 2);
         if (busy != null) { Ui.Str(g, busy, font, Ui.Sub, x + f, by, bh); return; }
-        if (page == 0) return;
+        if (page == 0 && !ask) return;
         bool skip = page == 1 && (part < 2 ? At < 4 : part == 2 && pasted == null);
         string next = skip ? L.TourSkip : page < 3 ? L.SetupNext : error != null ? L.SetupRetry : Missing() ? L.SetupLoad : L.SetupDone;
         x = Btn(g, next, "next", w - pad, by, bh, !skip, Next);
@@ -7606,14 +7652,14 @@ sealed class SetupForm : Form
     // Erledigt = voll, aktuell = voll mit Ring darum, offen = hohl; auch ohne Farbe zu unterscheiden. Liefert die rechte Kante.
     float PaintDots(Graphics g, float x, float cy)
     {
-        bool tour = page > 0 && guided;                              // erst zeigen, wenn der gefuehrte Test gewaehlt ist
-        int now = page < 2 ? page + (page == 1 ? part : 0) : page + 5;
+        bool tour = (page > 0 || ask) && guided;                              // erst zeigen, wenn der gefuehrte Test gewaehlt ist
+        int now = page == 0 ? (ask ? 1 : 0) : page == 1 ? part + 2 : page + 6;
         float line = Math.Max(1.5f, f / 9f), last = 0;
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 10; i++)
         {
-            bool small = i > 3 && i < 7;
-            if (!tour && i > 0 && i < 7) continue;
-            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small ? 1.7f : i == 7 && tour ? 1.9f : 2.5f), r = d / 2;
+            bool small = i > 4 && i < 8;
+            if (!tour && i > 1 && i < 8) continue;
+            float d = f * (small ? 0.55f : 1), gap = i == 0 ? 0 : f * (small ? 1.7f : i == 8 && tour ? 1.7f : 1.9f), r = d / 2;
             float from = x + last;
             x += gap;
             Color c = i <= now ? Ui.Accent : Ui.Sub;
@@ -7696,6 +7742,7 @@ sealed class SetupForm : Form
     void Back()
     {
         if (page == 1 && part > 0) { part--; Go(1); }
+        else if (page == 0) { ask = false; Go(0); }
         else Go(page == 2 && !guided ? 0 : page - 1);
     }
 
@@ -7717,7 +7764,7 @@ sealed class SetupForm : Form
 
     void Next()
     {
-        if (page == 0) { Way(true); return; }
+        if (page == 0) { if (ask) Way(guided); else Choose(true); return; }
         if (page == 1 && part < 5 && (part > 0 || At == 4)) { part++; Go(1); return; }        // wer gleich die erste Uebung ueberspringt, ueberspringt alles
         if (page < 3) { Go(page + 1); return; }
         error = null;
@@ -7731,7 +7778,16 @@ sealed class SetupForm : Form
         GetNext(load);
     }
 
-    void SetClipKey(Pack p) { if (p.Id == "Clipboard" && keyMods != 0) Addons.TakeKey(p.Dll, 0x56, keyMods); }
+    void SetClipKey(Pack p) { if (p.Id == "Clipboard") Addons.TakeKey(p.Dll, keyVk, keyMods); }
+
+    void ClipKey(int vk, int mods)
+    {
+        keyVk = vk;
+        keyMods = mods;
+        for (int i = 0; i < want.Length; i++) if (Packs.All[i].Id == "Clipboard") want[i] = true;
+        error = null;
+        Invalidate();
+    }
 
     // Eins nach dem anderen; was fertig ist, laeuft sofort. Das Fenster bleibt bedienbar.
     void GetNext(List<Pack> todo)
@@ -7770,6 +7826,8 @@ sealed class App : ApplicationContext
         if (setup != null) { setup.Activate(); return; }
         setup = new SetupForm();
         setup.Pick = SetTheme;
+        setup.AskKey = ChangeKey;
+        setup.AskAddonKey = AskAddonKey;
         setup.FormClosed += delegate
         {
             setup = null;
@@ -8021,6 +8079,7 @@ sealed class App : ApplicationContext
             Cfg.Save();
             SetTip();
             if (history != null) history.Invalidate();
+            if (setup != null) setup.Invalidate();
             return L.KeySet;
         }));
     }
@@ -8035,14 +8094,17 @@ sealed class App : ApplicationContext
     }
 
     // Taste eines Addons
-    void ChangeAddonKey(AddonHost a)
+    void ChangeAddonKey(AddonHost a) { AskAddonKey(a, a.KeyName, a.DefVk, a.DefMods, a.TakeKey); }
+
+    // a: null, solange das Addon noch nicht geladen ist
+    void AskAddonKey(AddonHost a, string now, int defVk, int defMods, Action<int, int> take)
     {
         if (hotDlg != null) { hotDlg.Activate(); return; }
-        ShowKeyDialog(new HotkeyForm(L.KeyTitle, L.KeyNowOf(a.KeyName), a.DefVk, a.DefMods, delegate(int vk, int mods)
+        ShowKeyDialog(new HotkeyForm(L.KeyTitle, L.KeyNowOf(now), defVk, defMods, delegate(int vk, int mods)
         {
-            if ((vk == Hot.Vk && (mods == Hot.Mods || (Hot.HistoryKey && mods == (Hot.Mods | Hot.Ctrl)))) || Addons.UsesKey(vk, mods, a)) return null;
-            a.TakeKey(vk, mods);
-            return L.KeySetOf(a.KeyName);
+            if (Hot.Uses(vk, mods) || Addons.UsesKey(vk, mods, a)) return null;
+            take(vk, mods);
+            return L.KeySetOf(Hot.NameOf(vk, mods));
         }));
     }
 

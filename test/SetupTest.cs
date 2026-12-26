@@ -44,7 +44,11 @@ static class SetupTest {
     foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 4; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
     // Startseite: Profi geht gleich zum Design und von dort zurueck zur Auswahl
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 0 }); Shot(f, "start");
-    Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Profi: direkt zum Design"); Shot(f, "profi");
+    Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 0 && Get<bool>(f, "ask"), "Profi: erst die Tasten"); Shot(f, "tasten-profi");
+    // Taste aendern: das vorhandene Fenster, die neue Taste gilt ueberall
+    Click(f, "change"); HotkeyForm hk = Get<HotkeyForm>(app, "hotDlg"); Ok(hk != null, "Aendern oeffnet das Tastenfenster"); hk.Got(0x78, Hot.Ctrl | Hot.Shift); Pump(100); Ok(Hot.Vk == 0x78 && Get<HotkeyForm>(app, "hotDlg") == null, "Neue Aufnahmetaste: " + Hot.Name);
+    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Pick(Theme.All[2]); Shot(f, "tasten-" + lang); } f.Pick(Theme.All[0]); Hot.Mods = 0; f.Invalidate(); Shot(f, "tasten-f9"); f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "test-f9"); Hot.Vk = Hot.Prt; Cfg.Save();
+    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "page") == 0 && Get<bool>(f, "ask"), "Zurueck: Tasten"); Shot(f, "tasten-tour"); f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(!Get<bool>(f, "ask"), "Zurueck: Auswahl"); f.GetType().GetMethod("Choose", Any).Invoke(f, new object[] { false }); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Profi: weiter zum Design"); Shot(f, "profi");
     // Gefuehrter Test mit echter Aufnahme, Maske, Kopieren und Verlauf
     f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "test-0"); Ok(Get<int>(f, "page") == 1, "Gefuehrter Test offen");
     Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1, "Enter ueberspringt den Test nicht aus Versehen");
@@ -117,7 +121,8 @@ static class SetupTest {
     Key(f, Keys.Tab); Key(f, Keys.Space); Key(f, Keys.Tab); Key(f, Keys.Space);
     bool[] want = Get<bool[]>(f, "want"); Ok(want[0] && !want[1], "Tastatur: Haken gesetzt, dann die Taste gewaehlt"); for (int i = 0; i < 2; i++) want[i] = true; f.Invalidate(); Shot(f, "extras-gewaehlt"); Ok(Get<int>(f, "keyMods") == (Hot.Alt | Hot.Win), "Vorgabe: Win+V bleibt bei Windows");
     foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); foreach (int t in new int[] { 1, 2, 0 }) { f.Pick(Theme.All[t]); Shot(f, "extras-" + lang + "-" + t); } }
-    Click(f, "key" + Hot.Win); Ok(Get<int>(f, "keyMods") == Hot.Win && want[0], "Win+V angeklickt, Haken bleibt"); Shot(f, "extras-winv");
+    Click(f, "key2"); hk = Get<HotkeyForm>(app, "hotDlg"); hk.Got(Hot.Vk, Hot.Mods); Ok(Get<HotkeyForm>(app, "hotDlg") != null, "Aufnahmetaste ist fuer den Verlauf schon belegt"); hk.Got(0x43, Hot.Alt | Hot.Win); Pump(80); Ok(Get<int>(f, "keyVk") == 0x43, "Eigene Taste fuer den Verlauf"); Shot(f, "extras-eigene");
+    Click(f, "key1"); Ok(Get<int>(f, "keyMods") == Hot.Win && want[0], "Win+V angeklickt, Haken bleibt"); Shot(f, "extras-winv");
     Func<bool> idle = delegate { return Get<string>(f, "busy") == null; };
 
     // Ohne Internet: Verbindung laeuft gegen eine geschlossene Tuer
@@ -143,7 +148,7 @@ static class SetupTest {
     Ok(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini")).Contains("Setup=1"), "Gemerkt: Einrichtung war da");
     // Erneut oeffnen: Haken stimmen, Abwaehlen schaltet ab
     app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-da");
-    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key" + (Hot.Alt | Hot.Win)); f.GetType().GetMethod("Next", Any).Invoke(f, null); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
+    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key0"); f.GetType().GetMethod("Next", Any).Invoke(f, null); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
     all[0].Turn(true); app.GetType().GetMethod("ExitThreadCore", Any).Invoke(app, null);
     // Zweiter Start: kein Fenster, Extras wieder da (all wird dafuer geleert)
     all.Clear(); Cfg.Setup = false; Cfg.Load(); App two = new App(); Pump(400); Ok(Form(two) == null, "Zweiter Start ohne Einrichtung"); Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Zweiter Start laedt die Extras");
