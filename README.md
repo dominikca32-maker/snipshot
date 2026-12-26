@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 276 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 282 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -56,6 +56,7 @@ Right click the tray icon and open **Settings**. Every change applies right away
 - **Appearance**: theme (Dark, Daylight, Terminal, Neon or Windows, which follows light/dark mode and accent colour of the PC) and language (automatic, English, German or Spanish)
 - **Extras**: download, switch on or off and adjust the clipboard history and the shrinker
 - **General**: start with Windows, what is kept in the history (images, GIFs, texts), the pictures folder and the setup
+- **Help and updates**: guide, problem report, feature request, and **Check for updates**
 
 Settings are stored in `snipshot.ini` next to the exe, so the tool stays portable:
 
@@ -66,6 +67,7 @@ Language=auto
 Theme=dark
 Setup=1
 Cursor=0
+Updates=0
 CloseAfter=1
 KeepImages=1
 KeepGifs=1
@@ -85,9 +87,9 @@ On the first start you pick a design and check the keys. A guided test then lets
 - **Clipboard history** (38 KB): `Win` + `V` shows what you copied recently, with search and your own snippets. It replaces the Windows history while Snipshot is running; you can pick another key in the setup or the settings.
 - **Shrink for Discord** (85 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image.
 
-Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It never uses the internet otherwise. Extras live in the `Addons` folder next to the exe. If a newer Snipshot comes with newer extras, it tells you once and only replaces them when you click **Update**.
+Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It otherwise only goes online when you check for updates: then it asks GitHub for the number of the latest version and shows a button to the download page. Checking on every start is off until you switch it on. Nothing is replaced by itself. Extras live in the `Addons` folder next to the exe. If a newer Snipshot comes with newer extras, it tells you once and only replaces them when you click **Update**.
 
-**Help and ideas** in the tray menu opens this guide, a problem report or a feature request on GitHub. Each extra has its own in the settings. Your browser opens the page; reporting needs a GitHub account.
+**Help and ideas**, in the tray menu and the settings, opens this guide, a problem report or a feature request on GitHub. Each extra has its own in the settings. Your browser opens the page; reporting needs a GitHub account.
 
 ## Keys
 

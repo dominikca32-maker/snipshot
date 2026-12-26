@@ -37,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe pequeño (unos 276 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 282 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un pequeño proyecto de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -56,6 +56,7 @@ Haz clic derecho en el icono de la bandeja y abre **Ajustes**. Cada cambio se ap
 - **Aspecto**: tema (Oscuro, Luz de día, Terminal, Neón o Windows, que sigue el modo claro/oscuro y el color de énfasis del PC) e idioma (automático, español, inglés o alemán)
 - **Extras**: descargar, activar o desactivar y ajustar el historial del portapapeles y el reductor
 - **General**: iniciar con Windows, qué se guarda en el historial (imágenes, GIF, textos), la carpeta de imágenes y la configuración inicial
+- **Ayuda y versión**: guía, informar de un problema, pedir una función y **Buscar actualizaciones**
 
 Los ajustes se guardan en `snipshot.ini`, junto al exe, así que la herramienta sigue siendo portátil:
 
@@ -66,6 +67,7 @@ Language=auto
 Theme=dark
 Setup=1
 Cursor=0
+Updates=0
 CloseAfter=1
 KeepImages=1
 KeepGifs=1
@@ -85,9 +87,9 @@ En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueb
 - **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial o en los ajustes.
 - **Reducir para Discord** (85 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.
 
-Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en GitHub, y solo acepta archivos cuya suma de comprobación (SHA-256) está incluida en el exe. Por lo demás, nunca usa internet. Los extras están en la carpeta `Addons`, junto al exe. Si un Snipshot más nuevo trae extras más nuevos, te avisa una vez y solo los reemplaza si pulsas **Actualizar**.
+Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en GitHub, y solo acepta archivos cuya suma de comprobación (SHA-256) está incluida en el exe. Por lo demás, solo se conecta cuando buscas actualizaciones: pregunta a GitHub el número de la última versión y muestra un botón a la página de descarga. La búsqueda en cada inicio está desactivada hasta que la actives. Nada se reemplaza por sí solo. Los extras están en la carpeta `Addons`, junto al exe. Si un Snipshot más nuevo trae extras más nuevos, te avisa una vez y solo los reemplaza si pulsas **Actualizar**.
 
-**Ayuda e ideas** en el menú de la bandeja abre esta guía, un informe de problema o una petición de función en GitHub. Cada extra tiene su propio botón en los ajustes. La página se abre en tu navegador; para informar necesitas una cuenta de GitHub.
+**Ayuda e ideas**, en el menú de la bandeja y en los ajustes, abre esta guía, un informe de problema o una petición de función en GitHub. Cada extra tiene su propio botón en los ajustes. La página se abre en tu navegador; para informar necesitas una cuenta de GitHub.
 
 ## Teclas
 

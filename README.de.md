@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 276 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 282 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -56,6 +56,7 @@ Rechtsklick auf das Tray-Symbol, dann **Einstellungen**. Jede Änderung gilt sof
 - **Aussehen**: Design (Dunkel, Tageslicht, Terminal, Neon oder Windows, das Hell/Dunkel und Akzentfarbe des PCs übernimmt) und Sprache (automatisch, Deutsch, Englisch oder Spanisch)
 - **Extras**: Zwischenablage-Verlauf und Verkleinerer laden, ein- oder ausschalten und einstellen
 - **Allgemein**: Mit Windows starten, was im Verlauf gespeichert wird (Bilder, GIFs, Texte), der Bilderordner und die Einrichtung
+- **Hilfe und Update**: Anleitung, Fehler melden, Funktion wünschen und **Nach Updates suchen**
 
 Die Einstellungen stehen in `snipshot.ini` neben der exe, das Tool bleibt also portabel:
 
@@ -66,6 +67,7 @@ Language=auto
 Theme=dark
 Setup=1
 Cursor=0
+Updates=0
 CloseAfter=1
 KeepImages=1
 KeepGifs=1
@@ -85,9 +87,9 @@ Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach pro
 - **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung oder den Einstellungen.
 - **Für Discord verkleinern** (85 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
 
-Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst greift es nie auf das Internet zu. Die Extras liegen im Ordner `Addons` neben der exe. Bringt ein neueres Snipshot neuere Extras mit, sagt es dir das einmal und ersetzt sie nur, wenn du auf **Aktualisieren** klickst.
+Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst geht es nur ins Internet, wenn du nach Updates suchst: Dann fragt es GitHub nach der Nummer der neuesten Version und zeigt einen Knopf zur Downloadseite. Die Suche bei jedem Start ist aus, bis du sie einschaltest. Von selbst ersetzt wird nichts. Die Extras liegen im Ordner `Addons` neben der exe. Bringt ein neueres Snipshot neuere Extras mit, sagt es dir das einmal und ersetzt sie nur, wenn du auf **Aktualisieren** klickst.
 
-**Hilfe und Ideen** im Tray-Menü öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub. Jedes Extra hat dafür seinen eigenen Knopf in den Einstellungen. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
+**Hilfe und Ideen** im Tray-Menü und in den Einstellungen öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub. Jedes Extra hat dafür seinen eigenen Knopf in den Einstellungen. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
 
 ## Tasten
 

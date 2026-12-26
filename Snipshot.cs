@@ -181,6 +181,8 @@ static class Cfg
     public static string Theme = "dark";      // siehe Theme.All
     public static bool Setup = false;         // Einrichtung schon gezeigt
     public static bool Cursor = false;        // Mauszeiger mit aufnehmen
+    public static bool Updates = false;       // beim Start nach einer neuen Version fragen
+    public static string Told = "";           // auf diese neue Version wurde beim Start schon hingewiesen
     public static bool CloseAfter = true;     // Maske nach Kopieren, Speichern usw. schliessen
     public static bool KeepImages = true, KeepGifs = true, KeepTexts = true;      // was in den Verlauf kommt
     public static string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Snipshot");
@@ -207,6 +209,8 @@ static class Cfg
                 else if (k == "theme") Theme = v;
                 else if (k == "setup") Setup = v == "1";
                 else if (k == "cursor") Cursor = v == "1";
+                else if (k == "updates") Updates = v == "1";
+                else if (k == "told") Told = v;
                 else if (k == "closeafter") CloseAfter = v != "0";
                 else if (k == "keepimages") KeepImages = v != "0";
                 else if (k == "keepgifs") KeepGifs = v != "0";
@@ -231,6 +235,8 @@ static class Cfg
                 "Theme=" + Theme,
                 "Setup=" + (Setup ? 1 : 0),
                 "Cursor=" + (Cursor ? 1 : 0),
+                "Updates=" + (Updates ? 1 : 0),
+                "Told=" + Told,
                 "CloseAfter=" + (CloseAfter ? 1 : 0),
                 "KeepImages=" + (KeepImages ? 1 : 0),
                 "KeepGifs=" + (KeepGifs ? 1 : 0),
@@ -403,7 +409,7 @@ static class L
         Green, Blue, White, Black, Undo, Redo, Copy, Save, AllItems, Category, NoCategory, NewCategory, Rename, DissolveItem, AddText, SaveTo, SavedTo, Select, EmptyTab, DropHere, KeepIn, TextFiles, Find, NotFound, ReadTip, AddClip, CloseAfter, ClipOther, Pinned, ReadText, OcrBusy, NoText, NoOcr, MakeGif, Pin, Share, ShareNone, Close, Browse, Mark, HoldSwitch, Tool, Desktop, Taskbar,
         Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
         ShowInFolder, OpenImage, ImageFiles, Duration, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
-        Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, Settings, TabCapture, TabLook, SetupExtrasTab, TabGeneral, SnapKey, HistoryByTray, FolderName, SetupAgain, PackGet, Image1,
+        Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, Settings, TabCapture, TabLook, SetupExtrasTab, TabGeneral, SnapKey, HistoryByTray, FolderName, SetupAgain, PackGet, Image1, TabHelp, UpdateFind, UpdateHint, UpdateBusy, UpdateNone, UpdateFail, UpdateOpen, UpdateAuto, UpdateAutoText,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
         SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, EndAuto, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
@@ -582,6 +588,15 @@ static class L
         HistoryByTray   = S("Verlauf: Klick auf das Symbol neben der Uhr", "History: click the icon next to the clock", "Historial: clic en el icono junto al reloj");
         FolderName      = S("Bilderordner", "Pictures folder", "Carpeta de imágenes");
         SetupAgain      = S("Test, Design und Extras noch einmal durchgehen", "Go through the test, theme and extras again", "Repasa la prueba, el tema y los extras");
+        TabHelp         = S("Hilfe und Update", "Help and updates", "Ayuda y versión");
+        UpdateFind      = S("Nach Updates suchen", "Check for updates", "Buscar actualizaciones");
+        UpdateHint      = S("Der Knopf fragt bei GitHub nach der neuesten Version.", "The button asks GitHub for the latest version.", "El botón pregunta a GitHub por la última versión.");
+        UpdateBusy      = S("Wird gesucht …", "Checking …", "Buscando …");
+        UpdateNone      = S("Du hast die neueste Version.", "You have the latest version.", "Tienes la última versión.");
+        UpdateFail      = S("GitHub ist nicht erreichbar. Geht dein Internet?", "GitHub can't be reached. Is your internet working?", "No se puede acceder a GitHub. ¿Funciona tu internet?");
+        UpdateOpen      = S("Zur Downloadseite", "Open download page", "Abrir la descarga");
+        UpdateAuto      = S("Beim Start nach Updates suchen", "Check for updates on start", "Buscar actualizaciones al iniciar");
+        UpdateAutoText  = S("Eine Anfrage an GitHub, geladen wird nichts.", "One request to GitHub, nothing is downloaded.", "Una consulta a GitHub, no se descarga nada.");
         PackGet         = S("Laden …", "Download …", "Descargar …");
         // Einrichtung
         SetupMenu       = S("Einrichtung", "Setup", "Configuración inicial");
@@ -711,6 +726,8 @@ static class L
                 "Makes images and videos fit the free 20 MB limit: when sharing in Snipshot, or by right-click under “Show more options”.",
                 "Ajusta imágenes y vídeos al límite gratuito de 20 MB: al compartir en Snipshot o con clic derecho en «Mostrar más opciones».") : "";
     }
+    public static string UpdateNew(string tag) { return S("Neue Version da: ", "New version available: ", "Nueva versión disponible: ") + tag; }
+    public static string UpdateTip(string tag) { return UpdateNew(tag) + S(". Klick hier für die Downloadseite.", ". Click here for the download page.", ". Haz clic aquí para ir a la descarga."); }
     public static string GifFailed(string why) { return F(GifFailedFmt, why); }
     public static string OpenFailed(string why) { return F(OpenFailedFmt, why); }
     // Texte mit der eingestellten Taste
@@ -7127,6 +7144,9 @@ static class Help
     public static string Read(string repo) { return Owner + repo + "/blob/main/README" + (L.Lang == L.De ? ".de" : L.Lang == L.Es ? ".es" : "") + ".md"; }
     public static string Issue(string repo, string label) { return Owner + repo + "/issues/new?labels=" + label + "&body=" + Uri.EscapeDataString("\n\n---\nSnipshot " + Packs.Tag); }
 
+    public static string Release(string tag) { return Owner + "snipshot/releases/tag/" + tag; }
+    public static readonly string Latest = Owner + "snipshot/releases/latest";
+
     public static ToolStripMenuItem Menu(string repo)
     {
         ToolStripMenuItem top = new ToolStripMenuItem(L.Help);
@@ -7135,6 +7155,58 @@ static class Help
         top.DropDownItems.Add(L.HelpIdea, null, delegate { Open(Issue(repo, "enhancement")); });
         return top;
     }
+}
+
+// ---- Nach Updates suchen ----
+// Fragt nur nach der Nummer des neuesten Releases: GitHub leitet "latest" auf dessen Seite um. Geladen und ersetzt wird nichts.
+static class News
+{
+    public const int Idle = 0, Busy = 1, Current = 2, Newer = 3, Failed = 4;
+    public static int State;
+    public static string Tag;                      // neueste Version, wenn State == Newer
+#if TEST
+    public static Func<string> Source;             // Tests: Ziel der Umleitung ohne Internet
+#endif
+
+    // done laeuft auf dem UI-Thread
+    public static void Check(Action done)
+    {
+        if (State == Busy) return;
+        State = Busy;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            string tag = null;
+            try { tag = TagOf(Ask()); } catch { }
+            Addons.Post(delegate
+            {
+                Tag = tag;
+                State = tag == null ? Failed : Number(tag) > Number(Packs.Tag) ? Newer : Current;
+                done();
+            });
+        });
+    }
+
+    static string Ask()
+    {
+#if TEST
+        if (Source != null) return Source();
+#endif
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;      // TLS 1.2
+        HttpWebRequest q = (HttpWebRequest)WebRequest.Create(Help.Latest);
+        q.AllowAutoRedirect = false;
+        q.UserAgent = "Snipshot";
+        q.Timeout = q.ReadWriteTimeout = 15000;
+        using (WebResponse a = q.GetResponse()) return a.Headers["Location"];
+    }
+
+    // Nur eine Nummer wie v1.3.0 zaehlt; die Adresse zum Oeffnen baut Snipshot daraus selbst
+    public static string TagOf(string url)
+    {
+        string t = url == null ? "" : url.Substring(url.LastIndexOf('/') + 1);
+        return System.Text.RegularExpressions.Regex.IsMatch(t, @"\Av[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}\z") ? t : null;
+    }
+
+    static Version Number(string tag) { return new Version(tag.Substring(1)); }
 }
 
 // ---- Fuer Discord verkleinern ----
@@ -8240,7 +8312,7 @@ sealed class SetupForm : DrawnForm
 }
 
 // ---- Einstellungen ----
-// Im Tray-Menue: vier Bereiche, jede Aenderung gilt sofort. Das Fenster gibt es nur, solange es offen ist.
+// Im Tray-Menue: fuenf Bereiche, jede Aenderung gilt sofort. Das Fenster gibt es nur, solange es offen ist.
 // Die Extras liefern ihre Eintraege selbst (Addon.Menu); Schalter, Knoepfe und Untermenues entstehen daraus.
 sealed class SettingsForm : DrawnForm
 {
@@ -8268,7 +8340,7 @@ sealed class SettingsForm : DrawnForm
     public Action<string> Speak, GetPack;          // Sprache gewaehlt; Extra laden oder aktualisieren
     readonly List<Extra> extras = new List<Extra>();
     readonly float nav, left, wide, top;           // Breite der Leiste, dann der Inhalt
-    int page;                                      // 0 Aufnahme, 1 Aussehen, 2 Extras, 3 Allgemein
+    int page;                                      // 0 Aufnahme, 1 Aussehen, 2 Extras, 3 Allgemein, 4 Hilfe und Update
     float scroll, full;                            // nur wenn die Extras nicht ins Fenster passen
 
     public SettingsForm() : base(50, 36)
@@ -8347,13 +8419,13 @@ sealed class SettingsForm : DrawnForm
         g.Clear(Ui.Panel);
         Ui.Soft(g);
         spots.Clear();
-        string[] name = { L.TabCapture, L.TabLook, L.SetupExtrasTab, L.TabGeneral };
+        string[] name = { L.TabCapture, L.TabLook, L.SetupExtrasTab, L.TabGeneral, L.TabHelp };
         Ui.Box(g, Ui.Card, new RectangleF(0, 0, nav, h));
         int box = (int)(f * 2.2f);
         IntPtr icon = Native.AppIcon(box);
         if (icon != IntPtr.Zero) using (Icon o = Icon.FromHandle(icon)) g.DrawIcon(o, new Rectangle((int)(f * 1.4f), (int)(f * 1.9f), box, box));
         Ui.Str(g, "Snipshot", strong, Ui.Text, f * 4.2f, f * 1.9f, box);
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < name.Length; i++)
         {
             int to = i;
             RectangleF r = new RectangleF(f * 0.8f, top + i * f * 3.2f, nav - f * 1.6f, f * 2.8f);
@@ -8364,7 +8436,7 @@ sealed class SettingsForm : DrawnForm
         }
         Ui.Str(g, Packs.Tag, small, Ui.Sub, f * 1.8f, h - f * 3, f * 2);
         Ui.Str(g, name[page], big, Ui.Text, left, f * 1.6f, f * 3);
-        if (page == 0) PaintCapture(g); else if (page == 1) PaintLook(g); else if (page == 2) PaintExtras(g); else PaintGeneral(g);
+        if (page == 0) PaintCapture(g); else if (page == 1) PaintLook(g); else if (page == 2) PaintExtras(g); else if (page == 3) PaintGeneral(g); else PaintHelp(g);
     }
 
     void PaintCapture(Graphics g)
@@ -8417,6 +8489,43 @@ sealed class SettingsForm : DrawnForm
         r = Group(g, ref y, 4.8f);
         Head(g, r, L.SetupMenu, L.SetupAgain);
         Btn(g, L.Open, "setup", r.Right - f * 1.2f, r.Y + f * 1.15f, f * 2.5f, false, OpenSetup);
+    }
+
+    void PaintHelp(Graphics g)
+    {
+        float y = top;
+        int now = News.State;
+        bool found = now == News.Newer;
+        RectangleF r = Group(g, ref y, 5.8f);
+        Ui.Str(g, "Snipshot " + Packs.Tag, strong, Ui.Text, r.X + f * 1.2f, r.Y + f * 0.8f, f * 2.5f);
+        if (now != News.Busy) Btn(g, found ? L.UpdateOpen : L.UpdateFind, "update", r.Right - f * 1.2f, r.Y + f * 0.8f, f * 2.5f, found, delegate
+        {
+            if (found) Help.Open(Help.Release(News.Tag)); else News.Check(Addons.Tell);
+        });
+        Ui.Str(g, found ? L.UpdateNew(News.Tag) : now == News.Busy ? L.UpdateBusy : now == News.Current ? L.UpdateNone : now == News.Failed ? L.UpdateFail : L.UpdateHint,
+            small, found ? Ui.Text : now == News.Failed ? Ui.Warn : Ui.Sub, r.X + f * 1.2f, r.Y + f * 3.7f, f * 1.6f);
+        Flip(g, ref y, "updates", L.UpdateAuto, L.UpdateAutoText, Cfg.Updates, delegate { Cfg.Updates = !Cfg.Updates; Cfg.Save(); });
+
+        string[] text = { L.HelpRead, L.HelpBug, L.HelpIdea }, url = { Help.Read("snipshot"), Help.Issue("snipshot", "bug"), Help.Issue("snipshot", "enhancement") };
+        RectangleF[] at = new RectangleF[3];
+        float x = left + f * 1.2f, line = 3;
+        for (int i = 0; i < 3; i++)
+        {
+            float bw = Ui.TextW(g, text[i], font) + f * 1.8f;
+            if (x + bw > left + wide - f * 1.2f) { x = left + f * 1.2f; line += 2.9f; }
+            at[i] = new RectangleF(x, y + f * line, bw, f * 2.3f);
+            x += bw + f * 0.6f;
+        }
+        r = Group(g, ref y, line + 3.2f);
+        Head(g, r, L.Help, null);
+        for (int i = 0; i < 3; i++)
+        {
+            string to = url[i];
+            Ui.FillRound(g, hot == "help" + i ? Ui.CardHot : Ui.Panel, at[i], f * 0.5f);
+            Ui.EdgeRound(g, Ui.Border, 1, at[i], f * 0.5f);
+            Ui.StrC(g, text[i], font, Ui.Text, at[i]);
+            Add(g, at[i], "help" + i, delegate { Help.Open(to); });
+        }
     }
 
     // Kasten ueber die ganze Breite; y rueckt weiter
@@ -8721,14 +8830,43 @@ sealed class App : ApplicationContext
         tray.ContextMenuStrip.Opening += delegate { BuildMenu(); };
         Addons.Load(sync, ChangeAddonKey);
         Addons.Renew = delegate { ShowSetup(); setup.Extras(); };
-        bool offer = false;
-        tray.BalloonTipClosed += delegate { offer = false; };
-        tray.BalloonTipClicked += delegate { if (offer) Addons.Renew(); offer = false; };
-        Addons.Check(delegate { offer = true; tray.ShowBalloonTip(6000, "Snipshot", L.PackOffer, ToolTipIcon.Info); });
+        tray.BalloonTipClosed += delegate { onTip = null; };
+        tray.BalloonTipClicked += delegate { Action go = onTip; onTip = null; if (go != null) go(); };
+        Addons.Check(delegate { onTip = Addons.Renew; tray.ShowBalloonTip(6000, "Snipshot", L.PackOffer, ToolTipIcon.Info); });
+        if (Cfg.Updates) FindUpdate(StartWait);
         BuildMenu();
         if (hook == IntPtr.Zero)
             tray.ShowBalloonTip(4000, "Snipshot", L.HookFailed, ToolTipIcon.Warning);
         if (!Cfg.Setup) sync.BeginInvoke((MethodInvoker)ShowSetup);       // nur beim ersten Start
+    }
+
+    Action onTip;                      // was ein Klick auf den Hinweis am Tray-Symbol tut
+#if TEST
+    public static int StartWait = 50;
+#else
+    const int StartWait = 30000;       // nach dem Anmelden ist das Netz oft noch nicht da
+#endif
+
+    // Einmal je Start, nur wenn eingeschaltet. Je Version gibt es einen Hinweis; danach steht sie nur in den Einstellungen.
+    void FindUpdate(int wait)
+    {
+        System.Windows.Forms.Timer t = new System.Windows.Forms.Timer { Interval = wait };
+        t.Tick += delegate
+        {
+            t.Dispose();
+            if (!Cfg.Updates) return;
+            News.Check(delegate
+            {
+                Addons.Tell();
+                if (News.State != News.Newer || Cfg.Told == News.Tag || onTip != null) return;
+                Cfg.Told = News.Tag;
+                Cfg.Save();
+                string url = Help.Release(News.Tag);
+                onTip = delegate { Help.Open(url); };
+                tray.ShowBalloonTip(6000, "Snipshot", L.UpdateTip(News.Tag), ToolTipIcon.Info);
+            });
+        };
+        t.Start();
     }
 
     static Icon MakeIcon(int size)
