@@ -4623,14 +4623,14 @@ sealed class ShareForm : Form
 static class History
 {
     const int Keep = 100;
-    public static string Dir { get { return Path.Combine(Cfg.SaveDir, "Verlauf"); } }
+    public static string Dir { get { return Path.Combine(Cfg.SaveDir, "History"); } }
 
     // Kommt eine Art nicht in den Verlauf, liegen ihre Dateien hier: die Zwischenablage braucht sie trotzdem
     // (GIF, mehrere Bilder, Hinzufuegen). Begrenzt wie der Verlauf und beim naechsten Start geleert.
 #if TEST
     public static string TempDir { get { return Path.Combine(Cfg.SaveDir, "temp"); } }
 #else
-    public static string TempDir { get { return Path.Combine(Path.GetTempPath(), "Snipshot-Ablage"); } }
+    public static string TempDir { get { return Path.Combine(Path.GetTempPath(), "Snipshot-Clipboard"); } }
 #endif
 
     static readonly object gate = new object();
@@ -4679,7 +4679,7 @@ static class History
 
     public static bool IsText(string path) { return path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase); }
 
-    // Nur eigene Texte (Name beginnt mit dem Zeitpunkt), also weder Kategorien.txt noch fremde Notizen
+    // Nur eigene Texte (Name beginnt mit dem Zeitpunkt), also weder Categories.txt noch fremde Notizen
     static bool IsOwnText(string path)
     {
         DateTime t;
@@ -4789,7 +4789,7 @@ static class History
     }
 
     // ---- Kategorien: Textdatei im Verlauf, "[Name]" und darunter die Dateien ----
-    static string CatFile { get { return Path.Combine(Dir, "Kategorien.txt"); } }
+    static string CatFile { get { return Path.Combine(Dir, "Categories.txt"); } }
 
     // Name -> Dateien. Unbekannte Zeilen werden uebergangen; fehlt die Datei, gilt die letzte Sicherung.
     static SortedDictionary<string, List<string>> ReadCats()

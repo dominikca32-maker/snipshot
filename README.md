@@ -76,7 +76,7 @@ Hotkey=PrintScreen
 SaveDir=C:\Users\you\Pictures\Snipshot
 ```
 
-Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\Verlauf`. Categories are listed in `Kategorien.txt` in that folder; the pictures themselves are never moved. Deleted captures go to the recycle bin.
+Saved screenshots go to `Pictures\Snipshot`, the history to `Pictures\Snipshot\History`. Categories are listed in `Categories.txt` in that folder; the pictures themselves are never moved. Deleted captures go to the recycle bin.
 
 Text you read from the screen is stored there as plain, unencrypted text files. To stop that, untick **Texts** under **Keep in history** in the tray menu.
 

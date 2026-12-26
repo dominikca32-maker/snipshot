@@ -76,7 +76,7 @@ Hotkey=PrintScreen
 SaveDir=C:\Users\you\Pictures\Snipshot
 ```
 
-Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\Verlauf`. Die Kategorien stehen dort in `Kategorien.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
+Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\History`. Die Kategorien stehen dort in `Categories.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
 
 Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du das nicht willst, nimm im Tray-Menü unter **Im Verlauf speichern** den Haken bei **Texte** weg.
 

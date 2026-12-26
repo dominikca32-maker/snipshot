@@ -76,7 +76,7 @@ Hotkey=PrintScreen
 SaveDir=C:\Users\you\Pictures\Snipshot
 ```
 
-Las capturas guardadas van a `Pictures\Snipshot` y el historial a `Pictures\Snipshot\Verlauf`. Las categorías están en `Kategorien.txt`, en esa carpeta; las imágenes nunca se mueven. Las capturas eliminadas van a la papelera de reciclaje.
+Las capturas guardadas van a `Pictures\Snipshot` y el historial a `Pictures\Snipshot\History`. Las categorías están en `Categories.txt`, en esa carpeta; las imágenes nunca se mueven. Las capturas eliminadas van a la papelera de reciclaje.
 
 El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. Para evitarlo, desmarca **Textos** en **Guardar en el historial**, en el menú de la bandeja.
 
