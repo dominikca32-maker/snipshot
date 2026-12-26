@@ -168,7 +168,7 @@ sealed class ShrinkForm : Form
         StartPosition = FormStartPosition.Manual;
         BackColor = Ui.Panel;
         Text = T.Title;
-        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+        Native.SetIcons(this);
         DoubleBuffered = true;
         AllowDrop = true;
         KeyPreview = true;

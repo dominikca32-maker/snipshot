@@ -9,7 +9,7 @@ $i = Get-Item "$lauf\quelle\Snipshot-Shrink.exe"
 (Get-Content "$s\Packs.cs" -Raw -Encoding UTF8) -replace 'Snipshot-Shrink\.exe \d+ \w+', "Snipshot-Shrink.exe $($i.Length) $((Get-FileHash $i).Hash)" | Out-File "$lauf\Packs.cs" -Encoding utf8
 $w = 'ApplicationModel','Foundation','Globalization','Graphics','Media','Security','Storage' | % { "/r:$env:WINDIR\System32\WinMetadata\Windows.$_.winmd" }
 # Der Name muss Snipshot.exe sein: darauf verweisen die DLLs
-& $net\csc.exe /nologo /codepage:65001 /target:winexe /define:TEST /main:SetupTest /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$net\System.Runtime.dll" "/r:$net\System.Runtime.InteropServices.WindowsRuntime.dll" $w "/out:$lauf\Snipshot.exe" "$s\Snipshot.cs" "$lauf\Packs.cs" "$t\SetupTest.cs"
+& $net\csc.exe /nologo /codepage:65001 /target:winexe /define:TEST /main:SetupTest "/win32icon:$s\Snipshot.ico" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$net\System.Runtime.dll" "/r:$net\System.Runtime.InteropServices.WindowsRuntime.dll" $w "/out:$lauf\Snipshot.exe" "$s\Snipshot.cs" "$lauf\Packs.cs" "$t\SetupTest.cs"
 if ($LASTEXITCODE) { exit 1 }
 & "$t\Buehne.exe" sta 120 "$lauf\Snipshot.exe" $lauf "$lauf\quelle" "$t\bekannt.txt"
 Get-Content "$lauf\log.txt" -Encoding UTF8

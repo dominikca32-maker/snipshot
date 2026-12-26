@@ -4,7 +4,7 @@ static partial class Packs
     const string Tag = "v1.3.0";
     public static readonly Pack[] All =
     {
-        new Pack { Id = "Clipboard", Files = new string[] { "Clipboard.dll 38400 808AB95CF2F8149BB453BF0A3EFACE0ED6A1C9B53EE33BCAEA7D40C7EB396DFC" } },
-        new Pack { Id = "Shrink", Files = new string[] { "Shrink/Snipshot-Shrink.exe 55296 A94DBD2E447AEB482145CCE8475E8C83FE53A6FDEA68A9D3793CB4126FE313DF", "Shrink.dll 6656 19E9F62827408970FEF571C44C3BE42E5DEA8A3375F5ED5B4B30A5C07CB8AE57" } }
+        new Pack { Id = "Clipboard", Files = new string[] { "Clipboard.dll 38400 1A63DFAD96AEAFB41BD0E82F9DFD1B5EDC60E6225BBB15B178021912066A0EA0" } },
+        new Pack { Id = "Shrink", Files = new string[] { "Shrink/Snipshot-Shrink.exe 77824 E11A3E8A5E0B950E5703A4EF2DDD15FACBBD9BC244D710538BBFF12FF45C6DA1", "Shrink.dll 6656 B56901D0F040D6777E1C745ADE182E97A365C21E0D44A0224E56D9D71F7F0261" } }
     };
 }

@@ -1,5 +1,5 @@
 // Addon fuer Snipshot: Verlauf der Zwischenablage mit Suche und festen Textbausteinen.
-// Vorgabe Win+Alt+V; Win+V von Windows bleibt frei, laesst sich im Tray-Menue aber auch hierfuer waehlen.
+// Vorgabe Win+V, solange das Addon laeuft, statt des Verlaufs von Windows; im Tray-Menue und in der Einrichtung aenderbar.
 // Der Verlauf liegt verschluesselt (Windows-Anmeldung) in Addons\Clipboard, die Textbausteine als lesbare Snippets.txt.
 // Was Passwortmanager als geheim kennzeichnen, wird nicht aufgenommen.
 using System;
@@ -141,7 +141,7 @@ public sealed class ClipboardAddon : Addon
         listener.Hit = delegate { tries = 0; Wait(120); };
         listener.CreateHandle(new CreateParams());
         Win.AddClipboardFormatListener(listener.Handle);
-        host.SetKey("Win+Alt+V", Toggle);
+        host.SetKey("Win+V", Toggle);
     }
 
     public override void Stop()

@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 236 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 254 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -87,8 +87,8 @@ Text you read from the screen is stored there as plain, unencrypted text files. 
 
 On the first start a guided test lets you try the most important keys, or you skip it. Then you pick a design and, if you like, extras. **Setup** in the tray menu opens it again.
 
-- **Clipboard history** (38 KB): `Alt` + `Win` + `V` shows what you copied recently, with search and your own snippets. If you like, it takes over `Win` + `V` from Windows while Snipshot is running.
-- **Shrink for Discord** (61 KB): right-click a video or image to make a copy that fits the free 20 MB limit.
+- **Clipboard history** (38 KB): `Win` + `V` shows what you copied recently, with search and your own snippets. It replaces the Windows history while Snipshot is running; you can pick another key in the setup.
+- **Shrink for Discord** (83 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image.
 
 Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It never uses the internet otherwise. Extras live in the `Addons` folder next to the exe.
 
@@ -113,6 +113,7 @@ Snipshot only downloads what you tick, over HTTPS from the GitHub release, and o
 | `G` | Copy all frames as a GIF (or those between the first and last kept frame) |
 | `P` | Pin the cutout to the screen; drag moves, wheel zooms, right click closes |
 | `S` | Share the cutout and all kept frames through Windows |
+| `Shift` + `S` | Copy them for Discord, shrunk if needed (with the extra) |
 | `Esc`, right click | Close |
 
 In the history, `T`, `G`, `P`, `S`, `Ctrl` + `C`, `Ctrl` + `S` and `Del` work on the selection, `Ctrl` + `A` selects everything and `Ctrl` + `F` searches the texts.

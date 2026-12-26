@@ -37,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe pequeño (unos 236 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 254 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un pequeño proyecto de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -87,8 +87,8 @@ El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. P
 
 En el primer inicio, una prueba guiada te deja practicar las teclas más importantes, o puedes omitirla. Después eliges el diseño y, si quieres, extras. **Configuración inicial** en el menú de la bandeja la vuelve a abrir.
 
-- **Historial del portapapeles** (38 KB): `Alt` + `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Si quieres, usa `Win` + `V` en lugar de Windows mientras Snipshot está abierto.
-- **Reducir para Discord** (61 KB): clic derecho en un vídeo o imagen para crear una copia que cabe en el límite gratuito de 20 MB.
+- **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial.
+- **Reducir para Discord** (83 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.
 
 Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en GitHub, y solo acepta archivos cuya suma de comprobación (SHA-256) está incluida en el exe. Por lo demás, nunca usa internet. Los extras están en la carpeta `Addons`, junto al exe.
 
@@ -113,6 +113,7 @@ Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en 
 | `G` | Copiar todas las imágenes como GIF (o las que hay entre la primera y la última marcada) |
 | `P` | Fijar el recorte en pantalla; arrastrar lo mueve, la rueda hace zoom, clic derecho cierra |
 | `S` | Compartir el recorte y todas las imágenes marcadas a través de Windows |
+| `Mayús` + `S` | Copiar para Discord, reducido si hace falta (con el extra) |
 | `Esc`, clic derecho | Cerrar |
 
 En el historial, `T`, `G`, `P`, `S`, `Ctrl` + `C`, `Ctrl` + `S` y `Supr` actúan sobre la selección, `Ctrl` + `A` selecciona todo y `Ctrl` + `F` busca en los textos.

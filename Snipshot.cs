@@ -53,7 +53,24 @@ static class Native
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")]
-    public static extern bool DestroyIcon(IntPtr h);
+    static extern IntPtr LoadImage(IntPtr module, IntPtr id, uint type, int w, int h, uint flags);
+    [DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+
+    // Icon aus der eigenen exe in genau dieser Groesse (Windows raeumt es auf)
+    public static IntPtr AppIcon(int size) { return LoadImage(GetModuleHandle(null), (IntPtr)32512, 1, size, size, 0x8000); }
+
+    // Fuer Titelleiste und Taskleiste je das passende Bild, nicht ein verkleinertes
+    public static void SetIcons(Form f)
+    {
+        EventHandler set = delegate
+        {
+            SendMessage(f.Handle, 0x80, (IntPtr)0, AppIcon(SystemInformation.SmallIconSize.Width));
+            SendMessage(f.Handle, 0x80, (IntPtr)1, AppIcon(SystemInformation.IconSize.Width));
+        };
+        f.HandleCreated += set;
+        f.Shown += set;
+    }
     [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)]
     public static extern int memcmp(byte[] a, byte[] b, UIntPtr count);
     [DllImport("kernel32.dll")]
@@ -385,7 +402,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, ShareWin, ForDiscord, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -455,6 +472,8 @@ static class L
                             "Windows no tiene instalado el reconocimiento de texto. Configuración → Hora e idioma → Idioma: agregar un idioma.");
         MakeGif         = S("Als GIF kopieren", "Copy as GIF", "Copiar como GIF");
         Share           = S("Teilen", "Share", "Compartir");
+        ShareWin        = S("Mit Windows teilen", "Share with Windows", "Compartir con Windows");
+        ForDiscord      = S("Für Discord kopiert, einfügen mit Strg+V", "Copied for Discord, paste with Ctrl+V", "Copiado para Discord, pega con Ctrl+V");
         ShareNone       = S("Das Teilen-Fenster von Windows geht nicht auf.", "The Windows share window does not open.", "La ventana Compartir de Windows no se abre.");
         Pin             = S("Anheften", "Pin to screen", "Fijar en pantalla");
         Close           = S("Schließen",                   "Close",                      "Cerrar");
@@ -616,7 +635,7 @@ static class L
         SetupStillRuns  = S("Snipshot läuft trotzdem. Später geht es im Tray-Menü unter „Einrichtung“.", "Snipshot works anyway. You can do this later in the tray menu under “Setup”.", "Snipshot funciona igualmente. Puedes hacerlo después en el menú de la bandeja, en «Configuración inicial».");
         SetupNoNet      = S("Laden hat nicht geklappt, vielleicht fehlt die Internetverbindung.", "The download failed, maybe there is no internet connection.", "La descarga falló, quizá no hay conexión a internet.") + " " + SetupStillRuns;
         PackKey         = S("Öffnen mit", "Open with", "Abrir con");
-        PackKeyWin      = S(" statt Windows-Verlauf", " instead of Windows", " en vez de Windows");
+        PackKeyWin      = S(" (ersetzt Windows-Verlauf)", " (replaces Windows history)", " (sustituye al de Windows)");
         PackKeyOther    = S("Andere …", "Other …", "Otra …");
         KeysTitle       = S("Passen die Tasten?", "Are these keys OK?", "¿Te van bien estas teclas?");
         KeysSub         = S("Du kannst sie einfach so lassen. Ändern geht auch später.", "You can just leave them. You can also change them later.", "Puedes dejarlas así. También se cambian más tarde.");
@@ -667,9 +686,9 @@ static class L
         return id == "Clipboard" ? S("Zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Liegt verschlüsselt auf deinem PC.",
                 "Shows what you copied recently, with search and your own snippets. Stored encrypted on your PC.",
                 "Muestra lo último que copiaste, con búsqueda y fragmentos propios. Se guarda cifrado en tu PC.")
-            : id == "Shrink" ? S("Rechtsklick auf ein Video oder Bild, dann „Weitere Optionen anzeigen“: macht eine Kopie, die ins Gratis-Limit von 20 MB passt.",
-                "Right-click a video or image, then “Show more options”: makes a copy that fits the free 20 MB limit.",
-                "Clic derecho en un vídeo o imagen y «Mostrar más opciones»: crea una copia que cabe en el límite gratuito de 20 MB.") : "";
+            : id == "Shrink" ? S("Macht Bilder und Videos klein genug fürs Gratis-Limit von 20 MB: beim Teilen in Snipshot oder per Rechtsklick unter „Weitere Optionen anzeigen“.",
+                "Makes images and videos fit the free 20 MB limit: when sharing in Snipshot, or by right-click under “Show more options”.",
+                "Ajusta imágenes y vídeos al límite gratuito de 20 MB: al compartir en Snipshot o con clic derecho en «Mostrar más opciones».") : "";
     }
     public static string GifFailed(string why) { return F(GifFailedFmt, why); }
     public static string OpenFailed(string why) { return F(OpenFailedFmt, why); }
@@ -1998,7 +2017,7 @@ sealed class Ink : IDisposable
 static class Gif
 {
     const int MaxSide = 960, MaxFrames = 100, Tries = 5;
-    const long MaxBytes = 9L * 1024 * 1024;
+    const long MaxBytes = 19L * 1000 * 1000;     // Gratis-Limit von Discord: 20 MB
     public static Control Sync;                 // fuer die Rueckmeldung auf dem UI-Thread
 
     public static Recording Busy;               // Aufnahme, aus der gerade ein GIF entsteht
@@ -3542,7 +3561,7 @@ sealed class Overlay : Form
         else if (b == BCopy) CopyImage(false);
         else if (b == BAdd) CopyImage(true);
         else if (b == BSave) SaveAndClose();
-        else if (b == BShare) ShareAndClose();
+        else if (b == BShare) ShareMenu();
         else if (b == BOcr) ReadText((ModifierKeys & Keys.Shift) != 0);
         else if (b == BAfter)
         {
@@ -4439,6 +4458,7 @@ sealed class Overlay : Form
     public void BeginPeek()
     {
         if (IsDisposed || busy || peekHidden || !CanPeek) return;
+        if (shareMenu != null) shareMenu.Close();
         CommitText();
         drag = 0;
         dragMoved = false;
@@ -4514,6 +4534,7 @@ sealed class Overlay : Form
     public void HandleKey(Keys k, bool ctrl, bool shift)
     {
         if (IsDisposed || busy || peekHidden) return;
+        if (shareMenu != null) { shareMenu.Close(); if (k == Keys.Escape) return; }
         clickArmed = false;
         bool pal = palOpen;
         SetPal(false);
@@ -4534,7 +4555,7 @@ sealed class Overlay : Form
         else if (k == Keys.T) ReadText(shift);
         else if (k == Keys.G) GifAndClose();
         else if (k == Keys.P) PinAndClose();
-        else if (k == Keys.S) ShareAndClose();
+        else if (k == Keys.S) ShareAndClose(shift && Discord.On);
         else if (k == Keys.D0) SetTool(9);
         else if (k >= Keys.D1 && k <= Keys.D9) SetTool(k - Keys.D1);
     }
@@ -4721,7 +4742,9 @@ sealed class Overlay : Form
     }
 
     // Ausschnitt und alle gemerkten Stellen teilen. Die Maske geht immer zu, sie laege sonst ueber dem Fenster von Windows.
-    void ShareAndClose()
+    ContextMenuStrip shareMenu;
+
+    void ShareAndClose(bool discord)
     {
         if (drag != 0) return;
         CommitText();
@@ -4740,10 +4763,21 @@ sealed class Overlay : Form
             if (!files.Contains(path)) files.Add(path);
             History.WaitPending(10000);
             files.RemoveAll(delegate(string p) { return !File.Exists(p); });
-            ShareForm.Open(rec.Bounds, files, "", null);
+            if (discord && Discord.Copy(files)) { Finish(L.ForDiscord, true); return; }
+            if (!discord) ShareForm.Open(rec.Bounds, files, "", null);
         }
         catch (Exception ex) { Fail(L.Error(ex.Message)); return; }
         Close();
+    }
+
+    // Mit dem Extra "Fuer Discord verkleinern" fragt der Knopf, wohin; die Tasten S und Umschalt+S gehen direkt
+    void ShareMenu()
+    {
+        if (!Discord.On) { ShareAndClose(false); return; }
+        ContextMenuStrip m = shareMenu = Discord.Menu(delegate { ShareAndClose(true); }, delegate { ShareAndClose(false); });
+        m.Closed += delegate { shareMenu = null; try { BeginInvoke((MethodInvoker)m.Dispose); } catch { } };
+        Rectangle b = BtnRect(BShare);
+        m.Show(this, new Point(b.X, b.Y), ToolStripDropDownDirection.AboveRight);
     }
 
     void SaveAndClose()
@@ -5376,7 +5410,7 @@ sealed class HistoryForm : Form
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
-        ShowIcon = false;
+        Native.SetIcons(this);
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw, true);
         Text = L.HistoryTitle;
@@ -5840,6 +5874,7 @@ sealed class HistoryForm : Form
             else if (a == AEdit) { string path = t[0].Path; Close(); if (Edit != null) Edit(path); }
             else if (a == AGif) MakeGif(t);
             else if (a == APin) PinAll(Images(t));
+            else if (a == AShare && shift && Discord.On) ForDiscord(Images(t));
             else if (a == AShare) Share(t);
             else if (a == ASave) SaveAll(t);
             else if (a == ACat) { ContextMenuStrip m = NewMenu(); FillCats(m.Items, t); m.Show(this, new Point(bar[ACat].X, bar[ACat].Y), ToolStripDropDownDirection.AboveRight); }
@@ -5863,6 +5898,20 @@ sealed class HistoryForm : Form
             });
         }
         catch { TopMost = true; throw; }
+    }
+
+    void ForDiscord(List<Item> t)
+    {
+        if (t.Count == 0) return;
+        History.WaitPending(10000);
+        if (Discord.Copy(Paths(t))) Finish(t, L.ForDiscord); else Close();      // sonst laege der Verlauf ueber dem anderen Fenster
+    }
+
+    void ShareMenu(List<Item> t)
+    {
+        ContextMenuStrip m = Discord.Menu(delegate { Run(AShare, t, true); }, delegate { Run(AShare, t, false); });
+        m.Closed += delegate { try { BeginInvoke((MethodInvoker)m.Dispose); } catch { } };
+        m.Show(this, new Point(bar[AShare].X, bar[AShare].Y), ToolStripDropDownDirection.AboveRight);
     }
 
     void Added(List<Item> t, string now)
@@ -6087,6 +6136,7 @@ sealed class HistoryForm : Form
         AddRun(m.Items, L.Pin, "P", APin, t, false);
         AddRun(m.Items, L.SaveTo, ctrl + "S", ASave, t, false);
         AddRun(m.Items, L.Share, "S", AShare, t, false);
+        if (Discord.On && Images(t).Count > 0) AddRun(m.Items, L.PackName("Shrink"), shift + "S", AShare, t, true);
         m.Items.Add(new ToolStripSeparator());
         ToolStripMenuItem cats = new ToolStripMenuItem(L.Category);
         ((ToolStripDropDownMenu)cats.DropDown).Renderer = m.Renderer;
@@ -6221,6 +6271,7 @@ sealed class HistoryForm : Form
         downBar = -1;
         downNew = false;
         if (add) { NewCat(null); return; }
+        if (b == AShare && BarAt(e.Location) == b && Discord.On && Images(Targets()).Count > 0) { ShareMenu(Targets()); return; }
         if (b >= 0) { if (BarAt(e.Location) == b) Run(b, Targets(), (ModifierKeys & Keys.Shift) != 0); return; }
         if (i < 0 || i >= items.Count) return;
         List<Item> one = new List<Item>();
@@ -6281,7 +6332,7 @@ sealed class HistoryForm : Form
         else if (k == Keys.T) Run(AText, Targets(), shift);
         else if (k == Keys.G) Run(AGif, Targets(), false);
         else if (k == Keys.P) Run(APin, Targets(), false);
-        else if (k == Keys.S) Run(AShare, Targets(), false);
+        else if (k == Keys.S) Run(AShare, Targets(), shift);
         else if (k == Keys.Delete) Run(ADelete, Targets(), false);
         else if (k == Keys.PageUp) ScrollTo(scroll - (View - headH));
         else if (k == Keys.PageDown) ScrollTo(scroll + (View - headH));
@@ -6609,7 +6660,7 @@ public class DarkDialog : Form
         StartPosition = FormStartPosition.Manual;
         MaximizeBox = false;
         MinimizeBox = false;
-        ShowIcon = false;
+        Native.SetIcons(this);
         TopMost = true;
         BackColor = Ui.Panel;
         ForeColor = Ui.Text;
@@ -6946,6 +6997,74 @@ static class Addons
     public static void StopAll() { foreach (AddonHost h in all) h.Stop(); }
 }
 
+// ---- Fuer Discord verkleinern ----
+// Nur da, wenn das Extra "Shrink" an ist. Was schon passt, kommt gleich in die Zwischenablage; nur zu Grosses geht an sein Fenster.
+static class Discord
+{
+    static string Dll { get { return Path.Combine(Packs.Folder, "Shrink.dll"); } }
+    static string Dir { get { return Path.Combine(Packs.Folder, "Shrink"); } }
+    static string Exe { get { return Path.Combine(Dir, "Snipshot-Shrink.exe"); } }
+    static string Temp { get { return Path.Combine(Path.GetTempPath(), "Snipshot-Discord"); } }
+    public static bool On { get { AddonHost h = Addons.Of(Dll); return h != null && h.Addon != null && File.Exists(Exe); } }
+
+    // Groesse, die im Fenster des Verkleinerers eingestellt ist (MB zu 1.000.000 Bytes)
+    static long Limit
+    {
+        get
+        {
+            int mb = 20, n;
+            try
+            {
+                foreach (string line in File.ReadAllLines(Path.Combine(Dir, "shrink.ini")))
+                    if (line.StartsWith("Target=") && int.TryParse(line.Substring(7), out n) && n >= 1 && n <= 1000) mb = n;
+            }
+            catch { }
+            return mb * 1000000L;
+        }
+    }
+
+    // true: liegt in der Zwischenablage; false: das Fenster des Verkleinerers ist offen und kopiert, sobald es fertig ist
+    public static bool Copy(List<string> files)
+    {
+        long limit = Limit;
+        if (files.TrueForAll(delegate(string p) { return new FileInfo(p).Length <= limit; })) { Clip.SetFiles(files); return true; }
+        // Die Kopie entsteht neben ihrer Quelle; im Verlauf soll sie nicht auftauchen
+        Directory.CreateDirectory(Temp);
+        foreach (string old in Directory.GetFiles(Temp)) if (File.GetLastWriteTime(old) < DateTime.Now.AddDays(-1)) try { File.Delete(old); } catch { }
+        StringBuilder args = new StringBuilder();
+        foreach (string p in files)
+        {
+            string use = p;
+            if (new FileInfo(p).Length > limit)
+            {
+                File.Copy(p, use = Path.Combine(Temp, Path.GetFileName(p)), true);
+                File.SetLastWriteTime(use, DateTime.Now);
+            }
+            args.Append('"').Append(use).Append("\" ");
+        }
+        using (Process.Start(new ProcessStartInfo(Exe, args.ToString()) { UseShellExecute = false })) { }
+        return false;
+    }
+
+    // Auswahl am Teilen-Knopf
+    public static ContextMenuStrip Menu(MethodInvoker discord, MethodInvoker windows)
+    {
+        ContextMenuStrip m = new ContextMenuStrip();
+        m.Renderer = new DarkRenderer();
+        Add(m, L.PackName("Shrink"), L.KeyShift + "+S", discord);
+        Add(m, L.ShareWin, "S", windows);
+        return m;
+    }
+
+    static void Add(ContextMenuStrip m, string text, string keys, MethodInvoker run)
+    {
+        ToolStripMenuItem i = new ToolStripMenuItem(text);
+        i.ShortcutKeyDisplayString = keys;
+        i.Click += delegate { run(); };
+        m.Items.Add(i);
+    }
+}
+
 // ---- Nachladen ----
 // Extras liegen als einzelne Dateien im GitHub-Release von Snipshot und kommen nur, wenn man sie auswaehlt.
 // Geladen wird nur ueber HTTPS von GitHub, und nur, was genau die Pruefsumme aus Packs.cs hat, landet auf der Platte.
@@ -7074,12 +7193,18 @@ sealed class SetupForm : Form
     public Action<Theme> Pick;                     // Design gewaehlt
     readonly List<Spot> spots = new List<Spot>();
     readonly bool[] want = new bool[Packs.All.Length];
-    int keyVk = 0x56, keyMods = Hot.Alt | Hot.Win; // Taste fuer den Zwischenablage-Verlauf
+    int keyVk = 0x56, keyMods = Hot.Win; // Taste fuer den Zwischenablage-Verlauf
     readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
     readonly int f, w, h, pad;
     Font font, strong, big, small;
     int page;                                      // 0 Auswahl, 1 gefuehrter Test, 2 Design, 3 Extras
     bool guided;
+#if TEST
+    public static int Still = -1;                  // Tests halten die Bewegung an
+    static int Clock { get { return Still >= 0 ? Still : Environment.TickCount; } }
+#else
+    static int Clock { get { return Environment.TickCount; } }
+#endif
     bool ask;                                      // Seite 0: Weg gewaehlt, jetzt die Tasten
     int part;                                      // im Test: 0 und 1 selbst ausprobieren, 2 einfuegen, 3 bis 5 Rundgang durch die Knopfleiste
     List<Image> pasted;                            // eingefuegte Bilder (verkleinert), null = noch nicht eingefuegt
@@ -7102,7 +7227,7 @@ sealed class SetupForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         StartPosition = FormStartPosition.Manual;
         MaximizeBox = false;
-        ShowIcon = false;
+        Native.SetIcons(this);
         KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
         ClientSize = new Size(w, h);
@@ -7229,13 +7354,13 @@ sealed class SetupForm : Form
             if (ok) { Ui.Dot(g, Ui.Green, c.X, c.Y, c.Width); Ui.Tick(g, Color.FromArgb(16, 40, 26), Math.Max(1.6f, f / 8f), c); }
             else Ui.Ring(g, now ? Ui.Accent : Ui.Sub, 1.5f, c.X, c.Y, c.Width);
             int what = Steps[Base + i];
-            PaintKeys(g, what, pad + f * 3, mid, now ? Environment.TickCount % 1600 / 1600f : 0);
+            PaintKeys(g, what, pad + f * 3, mid, now ? Clock % 1600 / 1600f : 0);
             Ui.Str(g, L.Tour[2 * (Base + i)], strong, ok ? Ui.Sub : Ui.Text, tx, mid - f * 1.8f, f * 1.8f);
             Ui.Str(g, L.Tour[2 * (Base + i) + 1], small, Ui.Sub, tx, mid + f * 0.1f, f * 1.6f);
         }
         // Ein Ball rollt jede Sekunde einmal durch den Ring: etwas, das man im richtigen Moment erwischen will
         RectangleF l = Lane;
-        float d = f * 1.6f, cy = l.Y + l.Height / 2, x = (float)(l.X + l.Width / 2 + Math.Sin(Environment.TickCount % 2000 / 1000.0 * Math.PI) * (l.Width / 2 - d));
+        float d = f * 1.6f, cy = l.Y + l.Height / 2, x = (float)(l.X + l.Width / 2 + Math.Sin(Clock % 2000 / 1000.0 * Math.PI) * (l.Width / 2 - d));
         Ui.FillRound(g, Ui.Well, l, f * 0.5f);
         Ui.Ring(g, Ui.Sub, 2, l.X + l.Width / 2 - f * 1.3f, cy - f * 1.3f, f * 2.6f);
         Ui.Dot(g, Ui.Mark, x - d / 2, cy - d / 2, d);
@@ -7411,7 +7536,7 @@ sealed class SetupForm : Form
         Card(g, r, "paste", false, Paste);
         if (pasted == null)
         {
-            PaintKeys(g, Tour.Paste, w / 2 - f * 3.2f, r.Y + r.Height / 2, Environment.TickCount % 1600 / 1600f);
+            PaintKeys(g, Tour.Paste, w / 2 - f * 3.2f, r.Y + r.Height / 2, Clock % 1600 / 1600f);
             return;
         }
         int n = pasted.Count, cols = Math.Min(3, n), rows = n > 3 ? 2 : 1;
@@ -7605,17 +7730,17 @@ sealed class SetupForm : Form
             string size = p.Here ? L.PackHere : p.Bytes / 1024 + " KB";
             Ui.Str(g, size, small, p.Here ? Ui.Text : Ui.Sub, r.Right - f * 1.2f - Ui.TextW(g, size, small), r.Y + f * 0.9f, f * 2);
             Wrap(g, L.PackText(p.Id), font, Ui.Sub, new RectangleF(tx, r.Y + f * 3.1f, r.Right - f * 1.2f - tx, ch - f * 3.3f));
-            if (p.Id == "Clipboard")                       // Win+V gehoert Windows: nur auf Wunsch uebernehmen
+            if (p.Id == "Clipboard")                       // Win+V gehoert sonst Windows: klar dazusagen
             {
                 float ky = r.Bottom - f * 2.9f;
                 Ui.Str(g, L.PackKey, small, want[i] ? Ui.Text : Ui.Sub, tx, ky, f * 2.1f);
                 tx += Ui.TextW(g, L.PackKey, small) + f;
-                int[] mods = { Hot.Alt | Hot.Win, Hot.Win };
+                int[] mods = { Hot.Win, Hot.Alt | Hot.Win };
                 int sel = keyVk == 0x56 ? Array.IndexOf(mods, keyMods) : -1;
                 for (int k = 0; k < 3; k++)
                 {
                     int now = k;
-                    string t = k == 2 ? (sel < 0 ? Hot.NameOf(keyVk, keyMods) : L.PackKeyOther) : Hot.NameOf(0x56, mods[k]) + (k == 1 ? L.PackKeyWin : "");
+                    string t = k == 2 ? (sel < 0 ? Hot.NameOf(keyVk, keyMods) : L.PackKeyOther) : Hot.NameOf(0x56, mods[k]) + (k == 0 ? L.PackKeyWin : "");
                     RectangleF b = new RectangleF(tx, ky, Ui.TextW(g, t, small) + f * 1.8f, f * 2.1f);
                     bool on = want[i] && (sel < 0 ? k == 2 : k == sel);
                     Ui.FillRound(g, on ? Ui.Accent : hot == "key" + k ? Ui.Hover(28) : Ui.Panel, b, f * 0.5f);
@@ -7885,7 +8010,7 @@ sealed class App : ApplicationContext
         hook = Native.SetWindowsHookEx(13, hookProc, Native.GetModuleHandle(null), 0);
 
         SystemEvents.UserPreferenceChanged += PcChanged;
-        tray.Icon = MakeIcon();
+        tray.Icon = MakeIcon(SystemInformation.SmallIconSize.Width);
         SetTip();
         tray.Visible = true;
         tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowHistory(); };
@@ -7899,27 +8024,10 @@ sealed class App : ApplicationContext
         if (!Cfg.Setup) sync.BeginInvoke((MethodInvoker)ShowSetup);       // nur beim ersten Start
     }
 
-    static Icon MakeIcon()
+    static Icon MakeIcon(int size)
     {
-        using (Bitmap b = new Bitmap(32, 32))
-        {
-            using (Graphics g = Graphics.FromImage(b))
-            {
-                g.Clear(Color.Transparent);
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (GraphicsPath gp = Ui.Round(new RectangleF(1, 1, 30, 30), 7))
-                using (SolidBrush b0 = new SolidBrush(Color.FromArgb(46, 120, 230))) g.FillPath(b0, gp);
-                using (Pen p = Ui.RoundPen(Color.White, 3))
-                {
-                    g.DrawLines(p, new Point[] { new Point(8, 15), new Point(8, 8), new Point(15, 8) });
-                    g.DrawLines(p, new Point[] { new Point(24, 17), new Point(24, 24), new Point(17, 24) });
-                }
-            }
-            IntPtr hi = b.GetHicon();
-            Icon ico = (Icon)Icon.FromHandle(hi).Clone();
-            Native.DestroyIcon(hi);
-            return ico;
-        }
+        IntPtr h = Native.AppIcon(size);
+        return h == IntPtr.Zero ? SystemIcons.Application : Icon.FromHandle(h);
     }
 
     // Schalter: was in den Verlauf kommt. Schon Gespeichertes bleibt.

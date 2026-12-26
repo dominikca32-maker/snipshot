@@ -10,12 +10,12 @@ $winmd = 'ApplicationModel', 'Foundation', 'Globalization', 'Graphics', 'Media',
 $base = '/nologo', '/codepage:65001', '/optimize+', '/platform:anycpu', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', "/r:$net\System.Runtime.dll", "/r:$net\System.Runtime.InteropServices.WindowsRuntime.dll"
 
 function Invoke-Csc { & "$net\csc.exe" @args; if ($LASTEXITCODE) { throw 'csc' } }
-function Build-Snipshot($to) { Invoke-Csc @base $winmd /target:winexe "/define:$Define" "/out:$to\Snipshot.exe" "$root\Snipshot.cs" "$root\Packs.cs" }
+function Build-Snipshot($to) { Invoke-Csc @base $winmd /target:winexe "/define:$Define" "/win32icon:$root\Snipshot.ico" "/out:$to\Snipshot.exe" "$root\Snipshot.cs" "$root\Packs.cs" }
 function Build-Extras($to, $exeTo) {
     foreach ($a in Get-ChildItem "$root\Addons\*.cs") {
         Invoke-Csc @base /target:library "/out:$to\$($a.BaseName).dll" /r:System.Security.dll "/r:$root\Snipshot.exe" $a.FullName
     }
-    Invoke-Csc @base $winmd /target:winexe "/out:$exeTo\Snipshot-Shrink.exe" "$root\Shrink\Shrink.cs" "$root\Shrink\Engine.cs" "$root\Shrink\Shared.cs"
+    Invoke-Csc @base $winmd /target:winexe "/win32icon:$root\Shrink\Shrink.ico" "/out:$exeTo\Snipshot-Shrink.exe" "$root\Shrink\Shrink.cs" "$root\Shrink\Engine.cs" "$root\Shrink\Shared.cs"
 }
 
 Build-Snipshot $root

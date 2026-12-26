@@ -10,6 +10,27 @@ using System.Drawing.Text;
 
 static class Native
 {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr GetModuleHandle(string name);
+    [DllImport("user32.dll")]
+    static extern IntPtr LoadImage(IntPtr module, IntPtr id, uint type, int w, int h, uint flags);
+    [DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+
+    // Icon aus der eigenen exe in genau dieser Groesse (Windows raeumt es auf)
+    public static IntPtr AppIcon(int size) { return LoadImage(GetModuleHandle(null), (IntPtr)32512, 1, size, size, 0x8000); }
+
+    // Fuer Titelleiste und Taskleiste je das passende Bild, nicht ein verkleinertes
+    public static void SetIcons(System.Windows.Forms.Form f)
+    {
+        EventHandler set = delegate
+        {
+            SendMessage(f.Handle, 0x80, (IntPtr)0, AppIcon(System.Windows.Forms.SystemInformation.SmallIconSize.Width));
+            SendMessage(f.Handle, 0x80, (IntPtr)1, AppIcon(System.Windows.Forms.SystemInformation.IconSize.Width));
+        };
+        f.HandleCreated += set;
+        f.Shown += set;
+    }
     [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [DllImport("user32.dll")]

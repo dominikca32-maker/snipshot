@@ -15,6 +15,7 @@ static class SetupTest {
   static int Count(string d) { return Directory.Exists(d) ? Directory.GetFiles(d, "*", SearchOption.AllDirectories).Length : 0; }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
   static bool Above(IntPtr a, IntPtr b) { for (IntPtr h = GetWindow(a, 2); h != IntPtr.Zero; h = GetWindow(h, 2)) if (h == b) return true; return false; }
   [STAThread] static int Main(string[] a) {
@@ -42,6 +43,7 @@ static class SetupTest {
     App app = new App(); Ok(Until(delegate { return Form(app) != null; }, 3000), "Erster Start zeigt die Einrichtung");
     SetupForm f = Form(app); Pump(200);
     foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 4; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
+    Ok(SendMessage(f.Handle, 0x7F, (IntPtr)0, IntPtr.Zero) == Native.AppIcon(SystemInformation.SmallIconSize.Width) && SendMessage(f.Handle, 0x7F, (IntPtr)1, IntPtr.Zero) == Native.AppIcon(SystemInformation.IconSize.Width), "Fenster hat das Icon");
     // Startseite: Profi geht gleich zum Design und von dort zurueck zur Auswahl
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 0 }); Shot(f, "start");
     Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 0 && Get<bool>(f, "ask"), "Profi: erst die Tasten"); Shot(f, "tasten-profi");
@@ -101,7 +103,8 @@ static class SetupTest {
     foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 0; p < 6; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
     // Bewegung: jeden Schritt als den aktuellen zeigen, mehrere Zeitpunkte und Designs
     bool[] saved = (bool[])Get<bool[]>(f, "did").Clone(); bool[] didNow = Get<bool[]>(f, "did");
-    foreach (int t in new int[] { 0, 1, 2, 3, 4 }) { f.Pick(Theme.All[t]); for (int st = 0; st < 8; st++) { for (int i = 0; i < 8; i++) didNow[i] = i < st; f.GetType().GetField("part", Any).SetValue(f, st / 4); while (Environment.TickCount % 1600 < 860 || Environment.TickCount % 1600 > 900) Thread.Sleep(1); f.Invalidate(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); b2.Save(Path.Combine(dir, "dreid-" + t + "-" + st + ".png")); } } }
+    foreach (int t in new int[] { 0, 1, 2, 3, 4 }) { f.Pick(Theme.All[t]); for (int st = 0; st < 8; st++) { for (int i = 0; i < 8; i++) didNow[i] = i < st; f.GetType().GetField("part", Any).SetValue(f, st / 4); SetupForm.Still = 880; f.Invalidate(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); b2.Save(Path.Combine(dir, "dreid-" + t + "-" + st + ".png")); } } }
+    SetupForm.Still = -1;
     // Last: eine Sekunde lang so oft zeichnen wie der Timer
     Process me = Process.GetCurrentProcess(); Stopwatch sw = Stopwatch.StartNew(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) for (int i = 0; i < 25; i++) f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); log.WriteLine("       25 volle Bilder in " + sw.ElapsedMilliseconds + " ms");
     saved.CopyTo(didNow, 0);
@@ -119,10 +122,10 @@ static class SetupTest {
     Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Space); Ok(Theme.Now == Theme.All[1], "Tastatur: Tab und Leertaste waehlen ein Design"); f.Pick(Theme.All[0]);
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-leer");
     Key(f, Keys.Tab); Key(f, Keys.Space); Key(f, Keys.Tab); Key(f, Keys.Space);
-    bool[] want = Get<bool[]>(f, "want"); Ok(want[0] && !want[1], "Tastatur: Haken gesetzt, dann die Taste gewaehlt"); for (int i = 0; i < 2; i++) want[i] = true; f.Invalidate(); Shot(f, "extras-gewaehlt"); Ok(Get<int>(f, "keyMods") == (Hot.Alt | Hot.Win), "Vorgabe: Win+V bleibt bei Windows");
+    bool[] want = Get<bool[]>(f, "want"); Ok(want[0] && !want[1], "Tastatur: Haken gesetzt, dann die Taste gewaehlt"); for (int i = 0; i < 2; i++) want[i] = true; f.Invalidate(); Shot(f, "extras-gewaehlt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Vorgabe: Win+V");
     foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); foreach (int t in new int[] { 1, 2, 0 }) { f.Pick(Theme.All[t]); Shot(f, "extras-" + lang + "-" + t); } }
     Click(f, "key2"); hk = Get<HotkeyForm>(app, "hotDlg"); hk.Got(Hot.Vk, Hot.Mods); Ok(Get<HotkeyForm>(app, "hotDlg") != null, "Aufnahmetaste ist fuer den Verlauf schon belegt"); hk.Got(0x43, Hot.Alt | Hot.Win); Pump(80); Ok(Get<int>(f, "keyVk") == 0x43, "Eigene Taste fuer den Verlauf"); Shot(f, "extras-eigene");
-    Click(f, "key1"); Ok(Get<int>(f, "keyMods") == Hot.Win && want[0], "Win+V angeklickt, Haken bleibt"); Shot(f, "extras-winv");
+    Click(f, "key0"); Ok(Get<int>(f, "keyMods") == Hot.Win && want[0], "Win+V angeklickt, Haken bleibt"); Shot(f, "extras-winv");
     Func<bool> idle = delegate { return Get<string>(f, "busy") == null; };
 
     // Ohne Internet: Verbindung laeuft gegen eine geschlossene Tuer
@@ -146,9 +149,17 @@ static class SetupTest {
     ch.Mods = 0; bool ate = eats(0x100); Pump(300); bool opened = Application.OpenForms.Count > 0; ate &= eats(0x101); Ok(ate && opened, "Taste gehoert Snipshot, sein Verlauf geht auf"); ch.Turn(false); Pump(100); Ok(!eats(0x100) && !eats(0x101), "Abgeschaltet: die Taste geht wieder an Windows"); ch.Turn(true); Ok(ch.Vk == 0x56 && ch.Mods == Hot.Win, "Wieder an: Win+V gemerkt");
     string args = Path.Combine(Packs.Folder, "Shrink\\args.txt"); Ok(Until(delegate { return File.Exists(args); }, 3000) && File.ReadAllText(args).Trim() == "/menu-on", "Rechtsklick wird eingeschaltet (Attrappe)");
     Ok(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini")).Contains("Setup=1"), "Gemerkt: Einrichtung war da");
+    // Fuer Discord: Passendes gleich in die Zwischenablage, Grosses an den Verkleinerer (Attrappe schreibt args.txt)
+    Ok(Discord.On, "Discord beim Teilen da"); List<string> two2 = new List<string>(); two2.Add(pics[0]); two2.Add(pics[1]); Ok(Discord.Copy(two2) && Clipboard.GetFileDropList().Count == 2, "Passt schon: 2 Bilder in der Zwischenablage");
+    snapNow(); Pump(150); o = mask(); Clipboard.Clear(); o.HandleKey(Keys.S, false, true); Pump(300); Ok(mask() == null && Clipboard.ContainsImage(), "Umschalt+S in der Maske");
+    snapNow(); Pump(150); o = mask(); o.GetType().GetMethod("ShareMenu", Any).Invoke(o, null); Pump(100); ContextMenuStrip sm = Get<ContextMenuStrip>(o, "shareMenu"); Ok(sm != null && sm.Items.Count == 2, "Knopf zeigt zwei Wege"); if (sm != null) using (Bitmap mb = new Bitmap(sm.Width, sm.Height)) { sm.DrawToBitmap(mb, new Rectangle(Point.Empty, sm.Size)); mb.Save(Path.Combine(dir, "teilen-menue.png")); }
+    o.HandleKey(Keys.Escape, false, false); Pump(100); Ok(mask() != null && Get<ContextMenuStrip>(o, "shareMenu") == null, "Esc schliesst nur das Menue"); o.HandleKey(Keys.Escape, false, false); Pump(100);
+    string ini2 = Path.Combine(Packs.Folder, "Shrink\\shrink.ini"), large = Path.Combine(dir, "gross.png"); File.WriteAllText(ini2, "Target=1"); File.WriteAllBytes(large, new byte[1500000]); two2[1] = large; File.Delete(args); Ok(!Discord.Copy(two2) && Until(delegate { return File.Exists(args); }, 3000), "Zu gross: Verkleinerer startet"); Pump(200); string given = File.ReadAllText(args); Ok(given.Contains(pics[0]) && given.Contains("Snipshot-Discord\\gross.png") && !given.Contains(large), "Grosses als Kopie, Kleines im Original"); File.Delete(Path.Combine(Path.GetTempPath(), "Snipshot-Discord\\gross.png")); File.Delete(ini2);
+    typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); HistoryForm hf = Get<HistoryForm>(app, "history"); Clipboard.Clear(); hf.GetType().GetField("cur", Any).SetValue(hf, 0); Key(hf, Keys.Shift | Keys.S); Pump(200); Ok(Clipboard.ContainsImage(), "Umschalt+S im Verlauf"); if (Get<HistoryForm>(app, "history") != null) Get<HistoryForm>(app, "history").Close();
+    all[1].Turn(false); Ok(!Discord.On, "Extra aus: Eintrag fehlt"); all[1].Turn(true);
     // Erneut oeffnen: Haken stimmen, Abwaehlen schaltet ab
     app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-da");
-    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key0"); f.GetType().GetMethod("Next", Any).Invoke(f, null); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
+    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key1"); f.GetType().GetMethod("Next", Any).Invoke(f, null); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
     all[0].Turn(true); app.GetType().GetMethod("ExitThreadCore", Any).Invoke(app, null);
     // Zweiter Start: kein Fenster, Extras wieder da (all wird dafuer geleert)
     all.Clear(); Cfg.Setup = false; Cfg.Load(); App two = new App(); Pump(400); Ok(Form(two) == null, "Zweiter Start ohne Einrichtung"); Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Zweiter Start laedt die Extras");
