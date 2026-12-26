@@ -384,7 +384,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -614,6 +614,8 @@ static class L
         SetupLater      = S("Später", "Later", "Más tarde");
         SetupStillRuns  = S("Snipshot läuft trotzdem. Später geht es im Tray-Menü unter „Einrichtung“.", "Snipshot works anyway. You can do this later in the tray menu under “Setup”.", "Snipshot funciona igualmente. Puedes hacerlo después en el menú de la bandeja, en «Configuración inicial».");
         SetupNoNet      = S("Laden hat nicht geklappt, vielleicht fehlt die Internetverbindung.", "The download failed, maybe there is no internet connection.", "La descarga falló, quizá no hay conexión a internet.") + " " + SetupStillRuns;
+        PackKey         = S("Öffnen mit", "Open with", "Abrir con");
+        PackKeyWin      = S(" statt Windows-Verlauf", " instead of Windows", " en vez de Windows");
         PackHere        = S("Schon da", "Installed", "Instalado");
         KeyReset        = S("Zurücksetzen", "Reset", "Restablecer");
         Cancel          = S("Abbrechen", "Cancel", "Cancelar");
@@ -654,9 +656,9 @@ static class L
     }
     public static string PackText(string id)
     {
-        return id == "Clipboard" ? Hot.NameOf(0x56, Hot.Alt | Hot.Win) + S(" zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Liegt verschlüsselt auf deinem PC.",
-                " shows what you copied recently, with search and your own snippets. Stored encrypted on your PC.",
-                " muestra lo último que copiaste, con búsqueda y fragmentos propios. Se guarda cifrado en tu PC.")
+        return id == "Clipboard" ? S("Zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Liegt verschlüsselt auf deinem PC.",
+                "Shows what you copied recently, with search and your own snippets. Stored encrypted on your PC.",
+                "Muestra lo último que copiaste, con búsqueda y fragmentos propios. Se guarda cifrado en tu PC.")
             : id == "Shrink" ? S("Rechtsklick auf ein Video oder Bild, dann „Weitere Optionen anzeigen“: macht eine Kopie, die ins Gratis-Limit von 20 MB passt.",
                 "Right-click a video or image, then “Show more options”: makes a copy that fits the free 20 MB limit.",
                 "Clic derecho en un vídeo o imagen y «Mostrar más opciones»: crea una copia que cabe en el límite gratuito de 20 MB.") : "";
@@ -6899,6 +6901,15 @@ static class Addons
 
     static AddonHost Of(string dll) { return all.Find(delegate(AddonHost h) { return string.Equals(h.File, dll, StringComparison.OrdinalIgnoreCase); }); }
     public static bool IsOn(string dll) { AddonHost h = Of(dll); return h != null && h.On; }
+    // Gewaehlte Taste, auch wenn das Addon aus oder noch nicht da ist
+    public static bool KeyIs(string dll, int vk, int mods, bool std)
+    {
+        AddonHost h = Of(dll);
+        string k = h == null ? "" : h.Get("Hotkey", "");
+        int v, m;
+        return k == "" || !Hot.Read(k, out v, out m) ? std : v == vk && m == mods;
+    }
+    public static void TakeKey(string dll, int vk, int mods) { AddonHost h = Of(dll); if (h != null && h.Addon != null) h.TakeKey(vk, mods); }
     public static void Turn(string dll, bool on) { AddonHost h = Of(dll); if (h != null) h.Turn(on); }
     public static void Post(Action what) { try { AddonHost.Sync.BeginInvoke(what); } catch { } }
 
@@ -7054,6 +7065,7 @@ sealed class SetupForm : Form
     public Action<Theme> Pick;                     // Design gewaehlt
     readonly List<Spot> spots = new List<Spot>();
     readonly bool[] want = new bool[Packs.All.Length];
+    int keyMods;                                   // Zwischenablage-Verlauf: V mit diesen Tasten; 0 = eigene Taste, bleibt so
     readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
     readonly int f, w, h, pad;
     Font font, strong, big, small;
@@ -7086,6 +7098,7 @@ sealed class SetupForm : Form
         ClientSize = new Size(w, h);
         Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
         for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll);
+        keyMods = Addons.KeyIs(ClipDll, 0x56, Hot.Win, false) ? Hot.Win : Addons.KeyIs(ClipDll, 0x56, Hot.Alt | Hot.Win, true) ? Hot.Alt | Hot.Win : 0;
         ball.Interval = 40;
         ball.Tick += delegate
         {
@@ -7536,10 +7549,12 @@ sealed class SetupForm : Form
         using (GraphicsPath p = Ui.Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p);
     }
 
+    static string ClipDll { get { return Path.Combine(Packs.Folder, "Clipboard.dll"); } }
+
     void PaintExtras(Graphics g)
     {
-        float y = f * 7.4f, ch = f * 8.4f;
-        for (int i = 0; i < Packs.All.Length; i++, y += ch + f)
+        float y = f * 7.4f, ch = f * 10.4f;
+        for (int i = 0; i < Packs.All.Length; i++, y += ch + f, ch = f * 7.8f)
         {
             int at = i;
             Pack p = Packs.All[i];
@@ -7551,6 +7566,24 @@ sealed class SetupForm : Form
             string size = p.Here ? L.PackHere : p.Bytes / 1024 + " KB";
             Ui.Str(g, size, small, p.Here ? Ui.Text : Ui.Sub, r.Right - f * 1.2f - Ui.TextW(g, size, small), r.Y + f * 0.9f, f * 2);
             Wrap(g, L.PackText(p.Id), font, Ui.Sub, new RectangleF(tx, r.Y + f * 3.1f, r.Right - f * 1.2f - tx, ch - f * 3.3f));
+            if (p.Id == "Clipboard")                       // Win+V gehoert Windows: nur auf Wunsch uebernehmen
+            {
+                float ky = r.Bottom - f * 2.9f;
+                Ui.Str(g, L.PackKey, small, want[i] ? Ui.Text : Ui.Sub, tx, ky, f * 2.1f);
+                tx += Ui.TextW(g, L.PackKey, small) + f;
+                foreach (int m in new int[] { Hot.Alt | Hot.Win, Hot.Win })
+                {
+                    int mods = m;
+                    string t = Hot.NameOf(0x56, m) + (m == Hot.Win ? L.PackKeyWin : "");
+                    RectangleF b = new RectangleF(tx, ky, Ui.TextW(g, t, small) + f * 1.8f, f * 2.1f);
+                    bool on = want[i] && keyMods == m;
+                    Ui.FillRound(g, on ? Ui.Accent : hot == "key" + m ? Ui.Hover(28) : Ui.Panel, b, f * 0.5f);
+                    if (!on) Ui.EdgeRound(g, Ui.Border, 1, b, f * 0.5f);
+                    Ui.StrC(g, t, small, on ? Ui.OnAccent : want[i] ? Ui.Text : Ui.Sub, b);
+                    Add(g, b, "key" + m, delegate { if (busy == null) { keyMods = mods; want[at] = true; error = null; } });
+                    tx = b.Right + f * 0.7f;
+                }
+            }
         }
         if (error != null) Wrap(g, error, font, Ui.Warn, new RectangleF(pad, y, w - 2 * pad, h - f * 4.4f - y));
     }
@@ -7624,7 +7657,7 @@ sealed class SetupForm : Form
     }
 
     // ---- Bedienen ----
-    Spot SpotAt(Point p) { return spots.Find(delegate(Spot s) { return s.R.Contains(p); }); }
+    Spot SpotAt(Point p) { return spots.FindLast(delegate(Spot s) { return s.R.Contains(p); }); }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -7692,11 +7725,13 @@ sealed class SetupForm : Form
         for (int i = 0; i < want.Length; i++)
         {
             Pack p = Packs.All[i];
-            if (p.Here) Addons.Turn(p.Dll, want[i]);
+            if (p.Here) { Addons.Turn(p.Dll, want[i]); SetClipKey(p); }
             else if (want[i]) load.Add(p);
         }
         GetNext(load);
     }
+
+    void SetClipKey(Pack p) { if (p.Id == "Clipboard" && keyMods != 0) Addons.TakeKey(p.Dll, 0x56, keyMods); }
 
     // Eins nach dem anderen; was fertig ist, laeuft sofort. Das Fenster bleibt bedienbar.
     void GetNext(List<Pack> todo)
@@ -7714,7 +7749,7 @@ sealed class SetupForm : Form
             catch (Exception ex) { why = ex.Message + " " + L.SetupStillRuns; }
             Action done = delegate
             {
-                if (why == null) why = Addons.Installed(p.Dll);       // laeuft auch, wenn das Fenster gerade zugeht
+                if (why == null) { why = Addons.Installed(p.Dll); SetClipKey(p); }       // laeuft auch, wenn das Fenster gerade zugeht
                 if (gone) return;
                 busy = null;
                 if (why != null) { error = why; Invalidate(); return; }

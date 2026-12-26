@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 231 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 233 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -87,7 +87,7 @@ Text you read from the screen is stored there as plain, unencrypted text files. 
 
 On the first start a guided test lets you try the most important keys, or you skip it. Then you pick a design and, if you like, extras. **Setup** in the tray menu opens it again.
 
-- **Clipboard history** (38 KB): `Alt` + `Win` + `V` shows what you copied recently, with search and your own snippets.
+- **Clipboard history** (38 KB): `Alt` + `Win` + `V` shows what you copied recently, with search and your own snippets. If you like, it takes over `Win` + `V` from Windows while Snipshot is running.
 - **Shrink for Discord** (61 KB): right-click a video or image to make a copy that fits the free 20 MB limit.
 
 Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It never uses the internet otherwise. Extras live in the `Addons` folder next to the exe.

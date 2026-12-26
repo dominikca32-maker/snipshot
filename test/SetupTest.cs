@@ -23,6 +23,7 @@ static class SetupTest {
     try { Run(a[2]); } catch (Exception ex) { log.WriteLine("ABSTURZ " + ex); bad++; }
     log.WriteLine("Fehler: " + bad); log.Close(); return bad;
   }
+  static void Click(SetupForm f, string id) { Pump(50); foreach (object o in Get<System.Collections.IList>(f, "spots")) if (Get<string>(o, "Id") == id) { RectangleF q = Get<RectangleF>(o, "R"); object hit = f.GetType().GetMethod("SpotAt", Any).Invoke(f, new object[] { Point.Round(new PointF(q.X + q.Width / 2, q.Y + q.Height / 2)) }); Ok(Get<string>(hit, "Id") == id, "Klick trifft " + id); Get<Action>(hit, "Do")(); break; } f.Invalidate(); Pump(50); }
   static SetupForm Form(App app) { return Get<SetupForm>(app, "setup"); }
   static void Run(string known) {
     Native.SetProcessDpiAwarenessContext((IntPtr)(-4)); Application.EnableVisualStyles();
@@ -114,7 +115,9 @@ static class SetupTest {
     Key(f, Keys.Tab); Key(f, Keys.Tab); Key(f, Keys.Space); Ok(Theme.Now == Theme.All[1], "Tastatur: Tab und Leertaste waehlen ein Design"); f.Pick(Theme.All[0]);
     f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-leer");
     Key(f, Keys.Tab); Key(f, Keys.Space); Key(f, Keys.Tab); Key(f, Keys.Space);
-    bool[] want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Beide Extras angehakt"); Shot(f, "extras-gewaehlt");
+    bool[] want = Get<bool[]>(f, "want"); Ok(want[0] && !want[1], "Tastatur: Haken gesetzt, dann die Taste gewaehlt"); for (int i = 0; i < 2; i++) want[i] = true; f.Invalidate(); Shot(f, "extras-gewaehlt"); Ok(Get<int>(f, "keyMods") == (Hot.Alt | Hot.Win), "Vorgabe: Win+V bleibt bei Windows");
+    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); foreach (int t in new int[] { 1, 2, 0 }) { f.Pick(Theme.All[t]); Shot(f, "extras-" + lang + "-" + t); } }
+    Click(f, "key" + Hot.Win); Ok(Get<int>(f, "keyMods") == Hot.Win && want[0], "Win+V angeklickt, Haken bleibt"); Shot(f, "extras-winv");
     Func<bool> idle = delegate { return Get<string>(f, "busy") == null; };
 
     // Ohne Internet: Verbindung laeuft gegen eine geschlossene Tuer
@@ -132,12 +135,15 @@ static class SetupTest {
     Key(f, Keys.Enter); Pump(100); Shot(f, "laedt"); Ok(Until(delegate { return Form(app) == null; }, 8000), "Laden klappt, Fenster schliesst sich");
     Ok(File.Exists(Packs.All[0].Dll) && File.Exists(Packs.All[1].Dll) && Count(Packs.Folder) >= 3 && Directory.GetFiles(Packs.Folder, "*.part", SearchOption.AllDirectories).Length == 0, "Dateien liegen da");
     AddonHost clip = Addons.Find(0x56) ?? null; List<AddonHost> all = (List<AddonHost>)typeof(Addons).GetField("all", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-    Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Beide Extras laufen ohne Neustart: " + all[0].Error + all[1].Error); Ok(all[0].KeyName == L.PackText("Clipboard").Substring(0, all[0].KeyName.Length), "Taste im Text stimmt: " + all[0].KeyName);
+    Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Beide Extras laufen ohne Neustart: " + all[0].Error + all[1].Error); Ok(all[0].Vk == 0x56 && all[0].Mods == Hot.Win && File.ReadAllText(Path.Combine(Packs.Folder, "Clipboard.ini")).Contains("Hotkey="), "Verlauf liegt auf " + all[0].KeyName);
+    // Der Tastatur-Hook selbst; auf der unsichtbaren Flaeche ist die Win-Taste nie gedrueckt, darum hier V ohne Win
+    AddonHost ch = all[0]; Func<int, bool> eats = delegate(int msg) { IntPtr mem = Marshal.AllocHGlobal(32); Marshal.WriteInt32(mem, 0x56); IntPtr res = (IntPtr)typeof(App).GetMethod("HookCb", Any).Invoke(app, new object[] { 0, (IntPtr)msg, mem }); Marshal.FreeHGlobal(mem); return res == (IntPtr)1; };
+    ch.Mods = 0; bool ate = eats(0x100); Pump(300); bool opened = Application.OpenForms.Count > 0; ate &= eats(0x101); Ok(ate && opened, "Taste gehoert Snipshot, sein Verlauf geht auf"); ch.Turn(false); Pump(100); Ok(!eats(0x100) && !eats(0x101), "Abgeschaltet: die Taste geht wieder an Windows"); ch.Turn(true); Ok(ch.Vk == 0x56 && ch.Mods == Hot.Win, "Wieder an: Win+V gemerkt");
     string args = Path.Combine(Packs.Folder, "Shrink\\args.txt"); Ok(Until(delegate { return File.Exists(args); }, 3000) && File.ReadAllText(args).Trim() == "/menu-on", "Rechtsklick wird eingeschaltet (Attrappe)");
     Ok(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini")).Contains("Setup=1"), "Gemerkt: Einrichtung war da");
     // Erneut oeffnen: Haken stimmen, Abwaehlen schaltet ab
     app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "extras-da");
-    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
+    want = Get<bool[]>(f, "want"); Ok(want[0] && want[1], "Erneut offen: beide angehakt"); Ok(Get<int>(f, "keyMods") == Hot.Win, "Erneut offen: Win+V gewaehlt"); Click(f, "key" + (Hot.Alt | Hot.Win)); f.GetType().GetMethod("Next", Any).Invoke(f, null); Ok(all[0].Mods == (Hot.Alt | Hot.Win), "Zurueckgestellt: Win+V gehoert wieder Windows"); app.GetType().GetMethod("ShowSetup", Any).Invoke(app, null); f = Form(app); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 3 }); Shot(f, "x"); want = Get<bool[]>(f, "want"); want[0] = false; Key(f, Keys.Enter); Ok(Form(app) == null && all[0].Addon == null && all[1].Addon != null, "Abgewaehltes wird ausgeschaltet");
     all[0].Turn(true); app.GetType().GetMethod("ExitThreadCore", Any).Invoke(app, null);
     // Zweiter Start: kein Fenster, Extras wieder da (all wird dafuer geleert)
     all.Clear(); Cfg.Setup = false; Cfg.Load(); App two = new App(); Pump(400); Ok(Form(two) == null, "Zweiter Start ohne Einrichtung"); Ok(all.Count == 2 && all[0].Addon != null && all[1].Addon != null, "Zweiter Start laedt die Extras");
