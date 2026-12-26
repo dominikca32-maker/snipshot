@@ -156,6 +156,7 @@ static class Cfg
     public static int Mode = 0;    // 0 Bereich, 1 Fenster
     public static int Color = 0;   // Index in der Farbpalette
     public static string Language = "auto";   // auto, de, en, es
+    public static string Theme = "dark";      // siehe Theme.All
     public static bool Cursor = false;        // Mauszeiger mit aufnehmen
     public static bool CloseAfter = true;     // Maske nach Kopieren, Speichern usw. schliessen
     public static bool KeepImages = true, KeepGifs = true, KeepTexts = true;      // was in den Verlauf kommt
@@ -180,6 +181,7 @@ static class Cfg
                 else if (k == "mode" && int.TryParse(v, out n)) Mode = n == 1 ? 1 : 0;
                 else if (k == "color" && int.TryParse(v, out n)) Color = Math.Max(0, Math.Min(5, n));
                 else if (k == "language") Language = L.Code(v);
+                else if (k == "theme") Theme = v;
                 else if (k == "cursor") Cursor = v == "1";
                 else if (k == "closeafter") CloseAfter = v != "0";
                 else if (k == "keepimages") KeepImages = v != "0";
@@ -202,6 +204,7 @@ static class Cfg
                 "Mode=" + Mode,
                 "Color=" + Color,
                 "Language=" + Language,
+                "Theme=" + Theme,
                 "Cursor=" + (Cursor ? 1 : 0),
                 "CloseAfter=" + (CloseAfter ? 1 : 0),
                 "KeepImages=" + (KeepImages ? 1 : 0),
@@ -364,7 +367,7 @@ static class L
         Region, Window, FullScreen, Pen, Ellipse, Rectangle, Arrow, Highlighter, Pixelate, Blur, Number, TextTool, ColorName, Red, Yellow,
         Green, Blue, White, Black, Undo, Redo, Copy, Save, AllItems, Category, NoCategory, NewCategory, Rename, DissolveItem, AddText, SaveTo, SavedTo, Select, EmptyTab, DropHere, KeepIn, TextFiles, Find, NotFound, ReadTip, AddClip, CloseAfter, ClipOther, Pinned, ReadText, OcrBusy, NoText, NoOcr, MakeGif, Pin, Share, ShareNone, Close, Browse, Mark, HoldSwitch, Tool, Desktop, Taskbar,
         Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
-        ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Language, Automatic,
+        ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel;
     static string
         ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, Image1, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
@@ -516,6 +519,7 @@ static class L
         WithCursor      = S("Mauszeiger mit aufnehmen", "Include mouse pointer", "Incluir el puntero del ratón");
         ChangeKey       = S("Taste ändern …", "Change key …", "Cambiar tecla …");
         Autostart       = S("Mit Windows starten",         "Start with Windows",         "Iniciar con Windows");
+        Design          = S("Design",                      "Theme",                      "Tema");
         Language        = S("Sprache",                     "Language",                   "Idioma");
         Automatic       = S("Automatisch",                 "Automatic",                  "Automático");
         OpenFolder      = S("Bilderordner öffnen",         "Open pictures folder",       "Abrir carpeta de imágenes");
@@ -585,16 +589,101 @@ static class L
 }
 
 // Gemeinsames Aussehen: Farben, runde Paneele, Tastenrahmen.
-static class Ui
+// Ein Design: Farben, Rundung und Schrift. Neues Design = ein Eintrag mehr in All.
+public sealed class Theme
 {
-    public static readonly Color Panel = Color.FromArgb(24, 24, 27);
-    public static readonly Color Card = Color.FromArgb(36, 36, 40);
-    public static readonly Color CardHot = Color.FromArgb(44, 44, 50);
-    public static readonly Color Key = Color.FromArgb(52, 52, 58);
-    public static readonly Color Text = Color.FromArgb(236, 236, 240);
-    public static readonly Color Sub = Color.FromArgb(160, 160, 170);
-    public static readonly Color Accent = Color.FromArgb(76, 156, 255);
-    public static readonly Color Green = Color.FromArgb(70, 210, 120);
+    public string Id, De, En, Es, Colors, Face = "Segoe UI", FaceStrong = "Segoe UI Semibold";
+    public float Shape = 1, EdgeGain = 1;
+    public bool Light;
+    public static Theme Now;
+
+    // Reihenfolge der Farben in Colors
+    static readonly string[] Keys = { "Panel", "Card", "CardHot", "Key", "Text", "Sub", "Accent", "OnAccent", "Bright", "Mark",
+        "Green", "Warn", "Well", "Rule", "Border", "Menu", "MenuHot", "MenuLine", "Tint" };
+
+    public static readonly Theme[] All =
+    {
+        new Theme { Id = "dark", De = "Dunkel", En = "Dark", Es = "Oscuro",
+            Colors = "18181B 242428 2C2C32 34343A ECECF0 A0A0AA 4C9CFF FFFFFF FFFFFF 4C9CFF 46D278 FFAA50 121214 303036 4C4C54 202024 383840 404048 FFFFFF" },
+        new Theme { Id = "daylight", De = "Tageslicht", En = "Daylight", Es = "Luz de día", Light = true, Shape = 1.5f, EdgeGain = 1.3f,
+            Colors = "F4F6F7 FFFFFF FFFFFF FFFFFF 1B2529 5A686E 00748A FFFFFF 005566 00A9C7 2FB36B A84A00 E3E9EB D5DCDF B4C0C5 FFFFFF E3EEF0 D5DCDF 12303A" },
+        new Theme { Id = "terminal", De = "Terminal", En = "Terminal", Es = "Terminal", Shape = 0, EdgeGain = 3.2f, Face = "Consolas", FaceStrong = "Consolas",
+            Colors = "0A0906 15120B 211B0E 1C170C FFD27A B08A45 FFB000 140E00 FFC74A FFB000 7BE07B FF7A5C 000000 3D2F12 6B5220 0A0906 2B220E 4A3914 FFB000" },
+        new Theme { Id = "neon", De = "Neon", En = "Neon", Es = "Neón", Shape = 2.3f, EdgeGain = 2.4f, Face = "Bahnschrift", FaceStrong = "Bahnschrift",
+            Colors = "160F2E 231944 30225C 3A2A6B F3EDFF A99BD6 FF4FA3 24061A FFFFFF 2DE2E6 3DF0B0 FFC24D 0D081F 3A2B6E 5B45A0 1C1339 3A2A6B 4B3888 8F7BFF" }
+    };
+
+    public string Name { get { return L.Lang == L.De ? De : L.Lang == L.Es ? Es : En; } }
+
+    public static Theme Find(string id)
+    {
+        foreach (Theme t in All) if (string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)) return t;
+        return All[0];
+    }
+
+    public static void Use(Theme t)
+    {
+        Now = t;
+        int i = 0;
+        Color[] c = Array.ConvertAll(t.Colors.Split(' '), delegate(string x) { return ColorTranslator.FromHtml("#" + x); });
+        Ui.Panel = c[i++];
+        Ui.Card = c[i++];
+        Ui.CardHot = c[i++];
+        Ui.Key = c[i++];
+        Ui.Text = c[i++];
+        Ui.Sub = c[i++];
+        Ui.Accent = c[i++];
+        Ui.OnAccent = c[i++];
+        Ui.Bright = c[i++];
+        Ui.Mark = c[i++];
+        Ui.Green = c[i++];
+        Ui.Warn = c[i++];
+        Ui.Well = c[i++];
+        Ui.Rule = c[i++];
+        Ui.Border = c[i++];
+        Ui.Menu = c[i++];
+        Ui.MenuHot = c[i++];
+        Ui.MenuLine = c[i++];
+        Ui.Tint = c[i++];
+        Ui.Shape = t.Shape;
+        Ui.EdgeGain = t.EdgeGain;
+        Ui.Face = t.Face;
+        Ui.FaceStrong = t.FaceStrong;
+    }
+
+    // Fertige Farben fuer Addons: theme.ini neben Snipshot.exe, geschrieben beim Start und bei jedem Wechsel
+    public static void Publish()
+    {
+        try
+        {
+            List<string> l = new List<string>();
+            l.Add("Theme=" + Now.Id);
+            l.Add("Light=" + (Now.Light ? 1 : 0));
+            l.Add("Shape=" + Now.Shape.ToString(CultureInfo.InvariantCulture));
+            l.Add("Font=" + Now.Face);
+            l.Add("FontStrong=" + Now.FaceStrong);
+            string[] c = Now.Colors.Split(' ');
+            for (int i = 0; i < Keys.Length; i++) l.Add(Keys[i] + "=#" + c[i]);
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "theme.ini"), text = string.Join("\r\n", l.ToArray()) + "\r\n";
+            if (!File.Exists(path) || File.ReadAllText(path) != text) File.WriteAllText(path, text);
+        }
+        catch { }
+    }
+}
+
+public static class Ui      // oeffentlich: auch Addons zeichnen damit
+{
+    // Farben und Form des gewaehlten Designs, gesetzt von Theme.Use
+    public static Color Panel, Card, CardHot, Key, Text, Sub, Accent, OnAccent, Bright, Mark, Green, Warn, Well, Rule, Border, Menu, MenuHot, MenuLine, Tint;
+    public static float Shape, EdgeGain;       // Rundung (0 eckig, 1 normal) und Deckkraft der Raender
+    public static string Face, FaceStrong;
+    static Ui() { if (Theme.Now == null) Theme.Use(Theme.All[0]); }
+
+    public static Font Regular(float px) { return new Font(Face, px, FontStyle.Regular, GraphicsUnit.Pixel); }
+    public static Font Strong(float px) { return new Font(FaceStrong, px, FaceStrong == Face ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel); }
+    public static Color Hover(int alpha) { return Color.FromArgb(alpha, Tint); }
+    public static Color Edge(int alpha) { return Color.FromArgb(Math.Min(255, (int)(alpha * EdgeGain)), Tint); }
+
     public static readonly StringFormat Tight = MakeFormat(StringAlignment.Near);
     public static readonly StringFormat Center = MakeFormat(StringAlignment.Center);
     public static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
@@ -627,7 +716,7 @@ static class Ui
 
     public static void FillRound(Graphics g, Brush b, RectangleF r, float rad)
     {
-        using (GraphicsPath p = Round(r, rad)) g.FillPath(b, p);
+        using (GraphicsPath p = Round(r, rad * Shape)) g.FillPath(b, p);
     }
 
     public static Color White(int alpha) { return Color.FromArgb(alpha, 255, 255, 255); }
@@ -648,7 +737,7 @@ static class Ui
     // Linie von w Pixeln innen am Rand eines runden Kastens
     public static void EdgeRound(Graphics g, Color c, float w, RectangleF r, float rad)
     {
-        using (GraphicsPath p = Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), rad))
+        using (GraphicsPath p = Round(new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), rad * Shape))
         using (Pen pen = new Pen(c, w)) g.DrawPath(pen, p);
     }
 
@@ -721,9 +810,9 @@ static class Ui
         if (on)
         {
             FillRound(g, Accent, r, r.Width * 0.22f);
-            Tick(g, c, w, r);
+            Tick(g, OnAccent, w, r);
         }
-        else using (GraphicsPath p = Round(r, r.Width * 0.22f))
+        else using (GraphicsPath p = Round(r, r.Width * 0.22f * Shape))
         using (Pen pen = new Pen(c, w)) g.DrawPath(pen, p);
     }
 
@@ -768,14 +857,14 @@ static class Ui
         Ui.FillRound(g, Ui.Black(16), new RectangleF(r.X - 3, r.Y - 1, r.Width + 6, r.Height + 5), rad + 3);
         Ui.FillRound(g, Ui.Black(36), new RectangleF(r.X - 1, r.Y, r.Width + 2, r.Height + 3), rad + 1);
         Ui.FillRound(g, Color.FromArgb(238, Panel), r, rad);
-        Ui.EdgeRound(g, Ui.White(30), 1, r, rad);
+        Ui.EdgeRound(g, Ui.Edge(30), 1, r, rad);
     }
 
     // Kleines Etikett (Groesse der Auswahl, Fenstertitel)
     public static void Pill(Graphics g, RectangleF r, float rad)
     {
         Ui.FillRound(g, Color.FromArgb(235, Panel), r, rad);
-        Ui.EdgeRound(g, Ui.White(44), 1, r, rad);
+        Ui.EdgeRound(g, Ui.Edge(44), 1, r, rad);
     }
 
     public static float TextW(Graphics g, string s, Font f)
@@ -803,9 +892,9 @@ static class Ui
     public static void Cap(Graphics g, Font f, string s, RectangleF r)
     {
         float rad = r.Height * 0.24f;
-        Ui.FillRound(g, Ui.Black(120), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
+        Ui.FillRound(g, Ui.Black(Theme.Now.Light ? 40 : 120), new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad);
         Ui.FillRound(g, Key, r, rad);
-        Ui.EdgeRound(g, Ui.White(45), 1, r, rad);
+        Ui.EdgeRound(g, Ui.Edge(45), 1, r, rad);
         StrC(g, s, f, Text, r);
     }
 
@@ -813,8 +902,10 @@ static class Ui
     {
         try
         {
-            int on = 1;
+            int on = Theme.Now.Light ? 0 : 1;
             if (Native.DwmSetWindowAttribute(h, 20, ref on, 4) != 0) Native.DwmSetWindowAttribute(h, 19, ref on, 4);
+            int bar = Theme.Now == Theme.All[0] ? -1 : ColorTranslator.ToWin32(Panel);      // Titelleiste (Windows 11), -1 = wie Windows
+            Native.DwmSetWindowAttribute(h, 35, ref bar, 4);
         }
         catch { }
     }
@@ -823,7 +914,9 @@ static class Ui
 // Dunkle Menues (Tray und Verlauf)
 sealed class DarkColors : ProfessionalColorTable
 {
-    static readonly Color Bg = Color.FromArgb(32, 32, 36), Hot = Color.FromArgb(56, 56, 64), Line = Color.FromArgb(64, 64, 72);
+    static Color Bg { get { return Ui.Menu; } }
+    static Color Hot { get { return Ui.MenuHot; } }
+    static Color Line { get { return Ui.MenuLine; } }
     public override Color ToolStripDropDownBackground { get { return Bg; } }
     public override Color ImageMarginGradientBegin { get { return Bg; } }
     public override Color ImageMarginGradientMiddle { get { return Bg; } }
@@ -1211,7 +1304,7 @@ sealed class Toast : Form
         ShowInTaskbar = false;
         TopMost = true;
         int f = Math.Max(13, Math.Min(screen.Width, screen.Height) / 85), pad = 6, h = f * 5 / 2, w;
-        using (Font font = new Font("Segoe UI Semibold", f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Font font = Ui.Strong(f))
         {
             using (Bitmap m = new Bitmap(1, 1, PixelFormat.Format32bppPArgb))
             using (Graphics mg = Graphics.FromImage(m))
@@ -2257,7 +2350,7 @@ sealed class Overlay : Form
     readonly Rectangle lim;                     // so weit darf die Auswahl reichen
     readonly byte[] buf;
     readonly int W, H, f, u, capH;
-    readonly Font font, fontCap;
+    Font font, fontCap;
     readonly Bitmap mbmp;
     readonly Graphics mg;                       // nur zum Messen von Text
     readonly List<WinInfo[]> winLists = new List<WinInfo[]>();
@@ -2359,8 +2452,8 @@ sealed class Overlay : Form
         Cursor = Cursors.Cross;
         Bounds = rec.Bounds;
 
-        font = new Font("Segoe UI", f, FontStyle.Regular, GraphicsUnit.Pixel);
-        fontCap = new Font("Segoe UI Semibold", f * 0.85f, FontStyle.Regular, GraphicsUnit.Pixel);
+        font = Ui.Regular(f);
+        fontCap = Ui.Strong(f * 0.85f);
         mbmp = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
         mg = Graphics.FromImage(mbmp);
         mg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -2906,7 +2999,7 @@ sealed class Overlay : Form
         Ui.Frame(g, Ui.Black(150), 1, c.X - 1, c.Y - 1, c.Width + 1, c.Height + 1);
         g.FillRectangle(Brushes.White, c);
         Rectangle b = ShapeBounds(txt);
-        using (Pen p = new Pen(Color.FromArgb(190, Ui.Accent), 1)) { p.DashStyle = DashStyle.Dash; g.DrawRectangle(p, b.X, b.Y, b.Width - 1, b.Height - 1); }
+        using (Pen p = new Pen(Color.FromArgb(190, Ui.Mark), 1)) { p.DashStyle = DashStyle.Dash; g.DrawRectangle(p, b.X, b.Y, b.Width - 1, b.Height - 1); }
     }
 
     void ClearRedo()
@@ -3280,8 +3373,8 @@ sealed class Overlay : Form
     {
         float d = f * 0.9f, x = r.X + (r.Width - d) / 2f, y = r.Y + (r.Height - d) / 2f;
         Ui.Dot(g, c, x, y, d);
-        Ui.Ring(g, Ui.White(80), 1, x, y, d);
-        if (on) Ui.Ring(g, Color.White, 2, x - 3.5f, y - 3.5f, d + 7);
+        Ui.Ring(g, Ui.Hover(80), 1, x, y, d);
+        if (on) Ui.Ring(g, Ui.Bright, 2, x - 3.5f, y - 3.5f, d + 7);
     }
 
     void DrawPalette(Graphics g)
@@ -3291,7 +3384,7 @@ sealed class Overlay : Form
         for (int i = BSwatch; i < BSwatch + Palette.Length; i++)
         {
             RectangleF r = BtnRect(i);
-            if (i == hotBtn) Ui.FillRound(g, Ui.White(28), RectangleF.Inflate(r, -1.5f, -1.5f), f * 0.35f);
+            if (i == hotBtn) Ui.FillRound(g, Ui.Hover(28), RectangleF.Inflate(r, -1.5f, -1.5f), f * 0.35f);
             DrawSwatch(g, Palette[i - BSwatch], r, BtnActive(i));
         }
     }
@@ -3397,7 +3490,7 @@ sealed class Overlay : Form
             g.TranslateTransform(Sh, Sh);
             Ui.PanelBg(g, new RectangleF(0, 0, tbSize.Width, tbSize.Height), f * 0.6f);
             float pw = Math.Max(1.5f, f / 8f), rad = f * 0.35f;
-            using (Pen line = new Pen(Ui.White(30), 1))
+            using (Pen line = new Pen(Ui.Edge(30), 1))
             {
                 for (int i = 0; i < BtnCount; i++)
                 {
@@ -3417,9 +3510,9 @@ sealed class Overlay : Form
                     if (i == BCopy) Ui.FillRound(g, Ui.Accent, br, rad);          // Hauptaktion
                     if (!dis)
                     {
-                        if (i == downBtn || i == hotBtn) Ui.FillRound(g, Ui.White(i == downBtn ? 52 : 28), br, rad);
+                        if (i == downBtn || i == hotBtn) Ui.FillRound(g, Ui.Hover(i == downBtn ? 52 : 28), br, rad);
                     }
-                    Color c = dis ? Color.FromArgb(80, Ui.Text) : (on || i == BCopy ? Color.White : Ui.Text);
+                    Color c = dis ? Color.FromArgb(80, Ui.Text) : (i == BCopy ? Ui.OnAccent : on ? Ui.Bright : Ui.Text);
                     DrawIcon(g, i, r, c, pw);
                 }
             }
@@ -3476,6 +3569,16 @@ sealed class Overlay : Form
 
     // Die Sprache wurde gewechselt, waehrend die Maske offen (oder per Leertaste versteckt) ist:
     // alles neu aufbauen, was Text enthaelt oder mit Text vermessen wurde.
+    public void ThemeChanged()
+    {
+        if (IsDisposed) return;
+        Font a = font, b = fontCap;
+        font = Ui.Regular(f);
+        fontCap = Ui.Strong(f * 0.85f);
+        a.Dispose(); b.Dispose();
+        LangChanged();
+    }
+
     public void LangChanged()
     {
         if (IsDisposed) return;
@@ -3610,7 +3713,7 @@ sealed class Overlay : Form
         Ui.Str(g, ts, font, Ui.Sub, panel.Right - f - (float)Math.Ceiling(Ui.TextW(mg, ts, font)), track.Y, track.Height);
 
         float bh = Math.Max(2, u / 2);
-        Ui.FillRound(g, Ui.White(30), new RectangleF(track.X - bh, cy - bh / 2, track.Width + 2 * bh, bh), bh / 2);
+        Ui.FillRound(g, Ui.Hover(30), new RectangleF(track.X - bh, cy - bh / 2, track.Width + 2 * bh, bh), bh / 2);
 
         float tw = Math.Max(2f, f / 6f), th = f, dot = Math.Max(3f, f / 4f);
         {
@@ -3619,7 +3722,7 @@ sealed class Overlay : Form
                 if (i == idx) continue;
                 float x = TickX(i);
                 bool mk = markedIdx.Contains(i);
-                Ui.Box(g, mk ? Ui.Green : Ui.White(i == hotTick ? 235 : 120), new RectangleF(x - tw / 2, cy - th / 2, tw, th));
+                Ui.Box(g, mk ? Ui.Green : Ui.Hover(i == hotTick ? 235 : 120), new RectangleF(x - tw / 2, cy - th / 2, tw, th));
                 if (mk) Ui.Dot(g, Ui.Green, x - dot / 2, cy + th / 2 + 2, dot);
             }
             // Abspielkopf
@@ -3791,7 +3894,7 @@ sealed class Overlay : Form
         // Rahmen direkt ausserhalb der Auswahl; am Bildschirmrand auf dem letzten Pixel
         int x1 = Math.Max(0, sel.X - 1), y1 = Math.Max(0, sel.Y - 1), x2 = Math.Min(W - 1, sel.Right), y2 = Math.Min(H - 1, sel.Bottom);
         Ui.Frame(g, Ui.Black(90), 1, x1 - 1, y1 - 1, x2 - x1 + 2, y2 - y1 + 2);
-        using (Pen pen = new Pen(Ui.Accent, 1))
+        using (Pen pen = new Pen(Ui.Mark, 1))
         {
             g.DrawRectangle(pen, x1, y1, x2 - x1, y2 - y1);
             if (tool == 0 && !(drag == 1 && dragMoved))
@@ -3819,8 +3922,8 @@ sealed class Overlay : Form
     {
         g.SmoothingMode = SmoothingMode.None;
         Rectangle r = hoverRect;
-        Ui.Box(g, Color.FromArgb(26, Ui.Accent), r);
-        Ui.Frame(g, Ui.Accent, 2, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+        Ui.Box(g, Color.FromArgb(26, Ui.Mark), r);
+        Ui.Frame(g, Ui.Mark, 2, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
         if (hoverLbl == null) return;
         Ui.Soft(g);
         Ui.Pill(g, hoverLblRect, f * 0.35f);
@@ -4943,7 +5046,7 @@ sealed class HistoryForm : Form
     Rectangle tickRect, band;            // band: aufgezogener Rahmen, in Fensterkoordinaten
     readonly TextBox find = new TextBox();
     readonly System.Windows.Forms.Timer flashTimer = new System.Windows.Forms.Timer();
-    readonly Font font, fontCap, fontTitle;
+    Font font, fontCap, fontTitle;
     readonly Bitmap mbmp = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
     readonly Graphics mg;
     readonly int f, u, tw, th, cardW, cardH, titleH, footH, capH;
@@ -4965,9 +5068,7 @@ sealed class HistoryForm : Form
         cardH = u + th + (int)(f * 2.2f);
         titleH = headH = footH = f * 3;
         capH = (int)(f * 1.5f);
-        font = new Font("Segoe UI", f, FontStyle.Regular, GraphicsUnit.Pixel);
-        fontCap = new Font("Segoe UI Semibold", f * 0.85f, FontStyle.Regular, GraphicsUnit.Pixel);
-        fontTitle = new Font("Segoe UI Semibold", f * 1.2f, FontStyle.Regular, GraphicsUnit.Pixel);
+        Dress();
         mg = Graphics.FromImage(mbmp);
 
         AutoScaleMode = AutoScaleMode.None;
@@ -4976,8 +5077,6 @@ sealed class HistoryForm : Form
         ShowIcon = false;
         DoubleBuffered = true;
         SetStyle(ControlStyles.ResizeRedraw, true);
-        BackColor = Ui.Panel;
-        ForeColor = Ui.Text;
         Text = L.HistoryTitle;
         MinimumSize = new Size(f * 42, f * 24);
         Size = new Size(Math.Max(MinimumSize.Width, Math.Min(wa.Width * 2 / 3, 1700)), Math.Min(wa.Height * 2 / 3, 1000));
@@ -4991,10 +5090,7 @@ sealed class HistoryForm : Form
         };
         flashTimer.Interval = 350;
         find.Visible = false;
-        find.Font = font;
         find.BorderStyle = BorderStyle.FixedSingle;
-        find.BackColor = Ui.Card;
-        find.ForeColor = Ui.Text;
         find.TextChanged += delegate { scroll = 0; Filter(); };
         Controls.Add(find);
         History.Changed = delegate { if (!closed) Reload(); };
@@ -5005,6 +5101,29 @@ sealed class HistoryForm : Form
     {
         base.OnHandleCreated(e);
         Ui.DarkTitle(Handle);
+    }
+
+    // Farben und Schriften des Designs
+    void Dress()
+    {
+        font = Ui.Regular(f);
+        fontCap = Ui.Strong(f * 0.85f);
+        fontTitle = Ui.Strong(f * 1.2f);
+        BackColor = Ui.Panel;
+        ForeColor = Ui.Text;
+        find.Font = font;
+        find.BackColor = Ui.Card;
+        find.ForeColor = Ui.Text;
+    }
+
+    public void ThemeChanged()
+    {
+        if (IsDisposed) return;
+        Font a = font, b = fontCap, c = fontTitle;
+        Dress();
+        a.Dispose(); b.Dispose(); c.Dispose();
+        if (IsHandleCreated) Ui.DarkTitle(Handle);
+        LangChanged();
     }
 
     // Die Sprache wurde gewechselt, waehrend das Fenster offen ist
@@ -5880,7 +5999,7 @@ sealed class HistoryForm : Form
         if (green || it.Sel || i == cur) Ui.EdgeRound(g, green ? Ui.Green : Ui.Accent, 2, r, f * 0.5f);
         else if (isHot) Ui.EdgeRound(g, Color.FromArgb(130, Ui.Accent), 1, r, f * 0.5f);
         Rectangle ta = new Rectangle(r.X + u, r.Y + u, tw, th);
-        Ui.Box(g, Color.FromArgb(18, 18, 20), ta);
+        Ui.Box(g, Ui.Well, ta);
         if (IsText(it))
         {
             string text = TextOf(it);
@@ -5907,14 +6026,14 @@ sealed class HistoryForm : Form
             string c = it.Cat.Length > 20 ? it.Cat.Substring(0, 19) + "…" : it.Cat;
             RectangleF p = new RectangleF(ta.X + 4, ta.Bottom - capH - 4, TextW(c, fontCap) + f, capH);
             Ui.FillRound(g, Ui.Black(190), p, capH / 2f);
-            Ui.StrC(g, c, fontCap, Ui.Text, p);
+            Ui.StrC(g, c, fontCap, Color.FromArgb(236, 236, 240), p);
         }
         if (isHot || it.Sel || picked > 0)
         {
             RectangleF c = RectangleF.Inflate(RingRect(r), -f * 0.35f, -f * 0.35f);
             Ui.Dot(g, it.Sel ? Ui.Accent : Ui.Black(isHot && onRing ? 200 : 130), c.X, c.Y, c.Width);
             Ui.Ring(g, Ui.White(isHot && onRing || it.Sel ? 255 : 170), 1.5f, c.X, c.Y, c.Width);
-            if (it.Sel) Ui.Tick(g, Color.White, Math.Max(1.6f, f / 8f), c);
+            if (it.Sel) Ui.Tick(g, Ui.OnAccent, Math.Max(1.6f, f / 8f), c);
         }
         int ty = ta.Bottom, hgt = r.Bottom - ta.Bottom;
         if (it.HasWhen) Ui.Str(g, L.Stamp(it.When), font, Ui.Text, ta.X, ty, hgt);
@@ -5941,7 +6060,7 @@ sealed class HistoryForm : Form
     void DrawHead(Graphics g, int cw)
     {
         Ui.Box(g, Ui.Panel, new RectangleF(0, 0, cw, headH));
-        using (Pen line = new Pen(Color.FromArgb(48, 48, 54), 1)) g.DrawLine(line, 0, headH - 0.5f, cw, headH - 0.5f);
+        using (Pen line = new Pen(Ui.Rule, 1)) g.DrawLine(line, 0, headH - 0.5f, cw, headH - 0.5f);
         string head = L.History;
         Ui.Str(g, head, fontTitle, Ui.Text, f, 0, titleH);
         float left = f + (float)Math.Ceiling(Ui.TextW(g, head, fontTitle)) + 2 * f;
@@ -5962,14 +6081,14 @@ sealed class HistoryForm : Form
             Color back = on ? Color.FromArgb(64, Ui.Accent) : i == hotTab ? Ui.CardHot : Ui.Card;
             if (cardDrag && i == hotTab) back = Ui.Accent;                         // hier fallen lassen
             Ui.FillRound(g, back, t.R, f * 0.5f);
-            Ui.StrC(g, t.Name, font, on || i == hotTab ? Ui.Text : Ui.Sub, t.R);
+            Ui.StrC(g, t.Name, font, cardDrag && i == hotTab ? Ui.OnAccent : on || i == hotTab ? Ui.Text : Ui.Sub, t.R);
         }
     }
 
     void DrawFoot(Graphics g, int cw)
     {
         Ui.Box(g, Ui.Panel, new RectangleF(0, View, cw, footH));
-        using (Pen line = new Pen(Color.FromArgb(48, 48, 54), 1)) g.DrawLine(line, 0, View + 0.5f, cw, View + 0.5f);
+        using (Pen line = new Pen(Ui.Rule, 1)) g.DrawLine(line, 0, View + 0.5f, cw, View + 0.5f);
         if (picked > 0 && bar[0].X > f + TextW(L.Selected(picked), font)) Ui.Str(g, L.Selected(picked), font, Ui.Text, f, View, footH);
         List<Item> t = Picked();
         if (t.Count == 0 && cur >= 0 && cur < items.Count) t.Add(items[cur]);
@@ -5980,8 +6099,8 @@ sealed class HistoryForm : Form
             bool can = Can(a, t);
             RectangleF b = new RectangleF(r.X + 1.5f, r.Y + 1.5f, r.Width - 3, r.Height - 3);
             if (a == ACopy) Ui.FillRound(g, can ? Ui.Accent : Color.FromArgb(70, Ui.Accent), b, f * 0.35f);
-            if (a == hotBar && can) Ui.FillRound(g, Ui.White(28), b, f * 0.35f);
-            Color c = can ? (a == ACopy ? Color.White : Ui.Text) : Color.FromArgb(80, Ui.Text);
+            if (a == hotBar && can) Ui.FillRound(g, Ui.Hover(28), b, f * 0.35f);
+            Color c = can ? (a == ACopy ? Ui.OnAccent : Ui.Text) : Color.FromArgb(80, Ui.Text);
             float x = r.X + (r.Width - s) / 2f, y = r.Y + (r.Height - s) / 2f;
             Ui.Icon(g, Icons[a], c, pw, x, y, s);
             if (a == AGif) Ui.IconGif(g, c, x, y, s);
@@ -6038,7 +6157,7 @@ sealed class HistoryForm : Form
         Rectangle tr = ThumbRect();
         if (!tr.IsEmpty)
         {
-            Ui.FillRound(g, Color.FromArgb(thumbDrag ? 110 : 60, 255, 255, 255), tr, tr.Width / 2f);
+            Ui.FillRound(g, Ui.Hover(thumbDrag ? 110 : 60), tr, tr.Width / 2f);
         }
     }
 
@@ -6161,7 +6280,7 @@ sealed class PinForm : Form
         int w = ClientSize.Width, h = ClientSize.Height;
         Ui.Scale(g, bmp, new Rectangle(0, 0, w, h), new Rectangle(0, 0, bmp.Width, bmp.Height), scale == 1 ? InterpolationMode.NearestNeighbor : InterpolationMode.HighQualityBilinear);
             g.PixelOffsetMode = PixelOffsetMode.Default;
-        Ui.Frame(g, Ui.Accent, 1, 0, 0, w - 1, h - 1);
+        Ui.Frame(g, Ui.Mark, 1, 0, 0, w - 1, h - 1);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -6181,8 +6300,8 @@ class DarkDialog : Form
     {
         Rectangle wa = Screen.FromPoint(Cursor.Position).WorkingArea;
         f = Math.Max(13, Math.Min(wa.Width, wa.Height) / 88);
-        font = new Font("Segoe UI", f, FontStyle.Regular, GraphicsUnit.Pixel);
-        big = new Font("Segoe UI Semibold", f * 1.25f, FontStyle.Regular, GraphicsUnit.Pixel);
+        font = Ui.Regular(f);
+        big = Ui.Strong(f * 1.25f);
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.Manual;
@@ -6219,7 +6338,7 @@ class DarkDialog : Form
         Button b = new Button();
         b.Text = text;
         b.FlatStyle = FlatStyle.Flat;
-        b.FlatAppearance.BorderColor = Color.FromArgb(76, 76, 84);
+        b.FlatAppearance.BorderColor = Ui.Border;
         b.FlatAppearance.MouseOverBackColor = Ui.Key;
         b.BackColor = Ui.Card;
         b.Bounds = new Rectangle(x, y, w, h);
@@ -6274,7 +6393,7 @@ sealed class HotkeyForm : DarkDialog
     {
         MakeLabel(L.KeyPress, big, Ui.Text, f * 2, f * 2, w);
         now = MakeLabel(L.KeyNow, font, Ui.Sub, f * 5, f * 2, w);
-        hint = MakeLabel("", font, Color.FromArgb(255, 170, 80), f * 15 / 2, f * 2, w);
+        hint = MakeLabel("", font, Ui.Warn, f * 15 / 2, f * 2, w);
         Button reset = MakeButton(L.KeyReset, w / 2 - bw - f / 2, f * 21 / 2, bw, bh);
         reset.Click += delegate { Take(Hot.Prt, 0); };
         Button cancel = MakeButton(L.Cancel, w / 2 + f / 2, f * 21 / 2, bw, bh);
@@ -6369,7 +6488,8 @@ sealed class App : ApplicationContext
             {
                 g.Clear(Color.Transparent);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                Ui.FillRound(g, Color.FromArgb(46, 120, 230), new RectangleF(1, 1, 30, 30), 7);
+                using (GraphicsPath gp = Ui.Round(new RectangleF(1, 1, 30, 30), 7))
+                using (SolidBrush b0 = new SolidBrush(Color.FromArgb(46, 120, 230))) g.FillPath(b0, gp);
                 using (Pen p = Ui.RoundPen(Color.White, 3))
                 {
                     g.DrawLines(p, new Point[] { new Point(8, 15), new Point(8, 8), new Point(15, 8) });
@@ -6444,6 +6564,17 @@ sealed class App : ApplicationContext
         auto.Click += delegate { SetAutostart(!AutostartOn()); };
         m.Items.Add(auto);
 
+        ToolStripMenuItem look = new ToolStripMenuItem(L.Design);
+        foreach (Theme t in Theme.All)
+        {
+            Theme val = t;
+            ToolStripMenuItem it = new ToolStripMenuItem(val.Name);
+            it.Checked = Theme.Now == val;
+            it.Click += delegate { SetTheme(val); };
+            look.DropDownItems.Add(it);
+        }
+        m.Items.Add(look);
+
         ToolStripMenuItem lang = new ToolStripMenuItem(L.Language);
         for (int i = 0; i < L.Codes.Length; i++)
         {
@@ -6461,6 +6592,18 @@ sealed class App : ApplicationContext
         });
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(L.Exit, null, delegate { ExitThread(); });
+    }
+
+    // Design wechseln: gilt sofort, auch in offenen Fenstern
+    void SetTheme(Theme t)
+    {
+        Cfg.Theme = t.Id;
+        Cfg.Save();
+        Theme.Use(t);
+        Theme.Publish();
+        if (hotDlg != null) hotDlg.Close();
+        if (overlay != null) overlay.ThemeChanged();
+        if (history != null) history.ThemeChanged();
     }
 
     // Sprache wechseln: gilt sofort. Das Menue entsteht bei jedem Oeffnen neu (BuildMenu), der Tooltip hier;
@@ -6830,6 +6973,8 @@ static class Program
             Application.SetCompatibleTextRenderingDefault(false);
             Cfg.Load();
             L.Use(Cfg.Language);
+            Theme.Use(Theme.Find(Cfg.Theme));
+            Theme.Publish();
             History.CleanTemp();
             Application.Run(new App());
             Trim0(mx);

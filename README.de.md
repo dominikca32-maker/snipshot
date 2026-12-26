@@ -57,6 +57,7 @@ Rechtsklick auf das Tray-Symbol:
 - **Mauszeiger mit aufnehmen**: zuerst aus
 - **Im Verlauf speichern**: Bilder, GIFs und Texte, jeweils an oder aus
 - **Taste ändern**: jede Taste oder Kombination statt der Druck-Taste
+- **Design**: Dunkel, Tageslicht, Terminal oder Neon
 - **Sprache**: automatisch, Deutsch, Englisch oder Spanisch
 - **Mit Windows starten**
 - **Bilderordner öffnen**
@@ -67,6 +68,7 @@ Die Einstellungen stehen in `snipshot.ini` neben der exe, das Tool bleibt also p
 Seconds=3
 Fps=10
 Language=auto
+Theme=dark
 Cursor=0
 CloseAfter=1
 KeepImages=1

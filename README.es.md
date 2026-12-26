@@ -57,6 +57,7 @@ Haz clic derecho en el icono de la bandeja:
 - **Incluir el puntero del ratón**: desactivado al principio
 - **Guardar en el historial**: imágenes, GIF y textos, cada uno activado o no
 - **Cambiar tecla**: cualquier tecla o combinación en lugar de Impr Pant
+- **Tema**: Oscuro, Luz de día, Terminal o Neón
 - **Idioma**: automático, español, inglés o alemán
 - **Iniciar con Windows**
 - **Abrir carpeta de imágenes**
@@ -67,6 +68,7 @@ Los ajustes se guardan en `snipshot.ini`, junto al exe, así que la herramienta 
 Seconds=3
 Fps=10
 Language=auto
+Theme=dark
 Cursor=0
 CloseAfter=1
 KeepImages=1

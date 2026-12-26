@@ -57,6 +57,7 @@ Right click the tray icon:
 - **Include mouse pointer**: off by default
 - **Keep in history**: images, GIFs and texts, each on or off
 - **Change key**: any key or combination instead of Print Screen
+- **Theme**: Dark, Daylight, Terminal or Neon
 - **Language**: automatic, English, German or Spanish
 - **Start with Windows**
 - **Open the picture folder**
@@ -67,6 +68,7 @@ Settings are stored in `snipshot.ini` next to the exe, so the tool stays portabl
 Seconds=3
 Fps=10
 Language=auto
+Theme=dark
 Cursor=0
 CloseAfter=1
 KeepImages=1
