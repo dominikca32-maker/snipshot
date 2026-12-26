@@ -32,6 +32,28 @@ One exe, about 284 KB, nothing to install. Windows 10 (2004 or later) or Windows
 - **Several screenshots with one scroll and a click.** Click the wheel on every frame you want to keep, then paste them all at once.
 - **Collect across windows and tabs.** Hold Space, switch the window or tab, release. Whatever changes on the screen meanwhile is added to the timeline, as often as you like.
 
+## Snipshot, Snipping Tool and Greenshot
+
+| | Snipshot | Snipping Tool | Greenshot |
+| --- | --- | --- | --- |
+| **Pick the moment afterwards** | 🟢 Yes, with the mouse wheel | 🔴 No, only a delay of 1 to 5 s | 🔴 No, only a delay |
+| **Several pictures from one capture** | 🟢 Yes, even across tabs | 🔴 No | 🔴 No |
+| **Record a GIF** | 🟢 Yes | 🟢 Yes, up to 30 s | 🔴 No |
+| **Video with sound** | 🔴 No | 🟢 Yes | 🔴 No |
+| **Freehand cutout** | 🔴 No | 🟢 Yes | 🔴 No |
+| **Mark up** | 🟢 Arrows, text, numbered steps and more | 🟡 Pen, highlighter, shapes | 🟢 Arrows, text, numbered steps and more |
+| **Hide things** | 🟢 Pixelate, blur | 🟡 Email addresses and phone numbers only | 🟢 Pixelate, blur |
+| **Copy text from the picture** | 🟢 Yes, offline | 🟢 Yes, offline, also as a table | 🟢 Yes, with Windows text recognition |
+| **Find old captures** | 🟢 History with search and categories | 🟡 Saved to a folder | 🟡 Can be saved to a folder |
+| **Pass it on** | 🟡 Windows sharing, Discord (extra) | 🟡 Windows sharing, Paint, Clipchamp | 🟢 Office, Jira, Dropbox, email, Windows sharing and more |
+| **Languages** | 🟡 3 | 🟢 Same as Windows | 🟢 More than 30 |
+| **Get it** | 🟢 One exe, 284 KB | 🟢 Comes with Windows 11 | 🟢 About 4 MB, also portable |
+| **Open source** | 🟢 Yes, MIT | 🔴 No | 🟢 Yes, GPL |
+
+🟢 yes · 🟡 partly · 🔴 no, or not documented
+
+<sub>As of December 26, 2026: Snipshot 1.3.0, Snipping Tool on Windows 11, Greenshot 1.3.328. Compared from the documentation and, for Greenshot, the source code, not in a side-by-side test. Sources: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [Greenshot help](https://getgreenshot.org/help/), [Greenshot source code](https://github.com/greenshot/greenshot/tree/v1.3.328). Something wrong or out of date? [Tell us](../../issues).</sub>
+
 ## The first start, in 40 seconds
 
 ![The setup: look, keys, guided test, extras and closing page](docs/setup.gif)

@@ -32,6 +32,28 @@ Un solo exe de unos 284 KB, sin instalación. Windows 10 (2004 o posterior) o Wi
 - **Varias capturas de una sola grabación.** Haz clic con la rueda en cada imagen que quieras conservar y pégalas todas a la vez.
 - **Reúne imágenes de varias ventanas y pestañas.** Mantén pulsado Espacio, cambia de ventana o pestaña y suelta. Lo que cambie en la pantalla se añade a la línea de tiempo, tantas veces como quieras.
 
+## Snipshot, Recortes y Greenshot
+
+| | Snipshot | Recortes | Greenshot |
+| --- | --- | --- | --- |
+| **Elegir el momento después** | 🟢 Sí, con la rueda del ratón | 🔴 No, solo un retraso de 1 a 5 s | 🔴 No, solo un retraso |
+| **Varias imágenes de una captura** | 🟢 Sí, también entre pestañas | 🔴 No | 🔴 No |
+| **Grabar un GIF** | 🟢 Sí | 🟢 Sí, hasta 30 s | 🔴 No |
+| **Vídeo con sonido** | 🔴 No | 🟢 Sí | 🔴 No |
+| **Recorte a mano alzada** | 🔴 No | 🟢 Sí | 🔴 No |
+| **Anotar** | 🟢 Flechas, texto, pasos numerados y más | 🟡 Lápiz, resaltador, formas | 🟢 Flechas, texto, pasos numerados y más |
+| **Ocultar** | 🟢 Pixelar, desenfocar | 🟡 Solo correos y números de teléfono | 🟢 Pixelar, desenfocar |
+| **Copiar el texto de la imagen** | 🟢 Sí, sin conexión | 🟢 Sí, sin conexión, también como tabla | 🟢 Sí, con el reconocimiento de Windows |
+| **Encontrar capturas antiguas** | 🟢 Historial con búsqueda y categorías | 🟡 Se guardan en una carpeta | 🟡 Se pueden guardar en una carpeta |
+| **Enviar a otros** | 🟡 Compartir de Windows, Discord (extra) | 🟡 Compartir de Windows, Paint, Clipchamp | 🟢 Office, Jira, Dropbox, correo, Compartir de Windows y más |
+| **Idiomas** | 🟡 3 | 🟢 Como Windows | 🟢 Más de 30 |
+| **Obtenerlo** | 🟢 Un exe, 284 KB | 🟢 Incluido en Windows 11 | 🟢 Unos 4 MB, también portátil |
+| **Código abierto** | 🟢 Sí, MIT | 🔴 No | 🟢 Sí, GPL |
+
+🟢 sí · 🟡 en parte · 🔴 no, o no documentado
+
+<sub>A 26 de diciembre de 2026: Snipshot 1.3.0, Recortes en Windows 11, Greenshot 1.3.328. Comparado a partir de la documentación y, en Greenshot, también del código fuente, no en una prueba directa. Fuentes: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [ayuda de Greenshot](https://getgreenshot.org/help/), [código fuente de Greenshot](https://github.com/greenshot/greenshot/tree/v1.3.328). ¿Algo no es correcto o está anticuado? [Avísanos](../../issues).</sub>
+
 ## El primer inicio, en 40 segundos
 
 ![La configuración inicial: diseño, teclas, prueba guiada, extras y página final](docs/setup.es.gif)

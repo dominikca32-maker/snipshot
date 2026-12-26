@@ -32,6 +32,28 @@ Eine exe, etwa 284 KB, keine Installation. Windows 10 (ab Version 2004) oder Win
 - **Mehrere Screenshots aus einer Aufnahme.** Klicke bei jedem Bild, das du behalten willst, auf das Mausrad und füge dann alle auf einmal ein.
 - **Über Fenster und Tabs hinweg sammeln.** Leertaste halten, Fenster oder Tab wechseln, loslassen. Was sich dabei auf dem Bildschirm ändert, kommt in die Leiste, so oft du willst.
 
+## Snipshot, Snipping Tool und Greenshot
+
+| | Snipshot | Snipping Tool | Greenshot |
+| --- | --- | --- | --- |
+| **Moment nachträglich wählen** | 🟢 Ja, mit dem Mausrad | 🔴 Nein, nur 1 bis 5 s Verzögerung | 🔴 Nein, nur Verzögerung |
+| **Mehrere Bilder aus einer Aufnahme** | 🟢 Ja, auch über Tabs hinweg | 🔴 Nein | 🔴 Nein |
+| **GIF aufnehmen** | 🟢 Ja | 🟢 Ja, bis 30 s | 🔴 Nein |
+| **Video mit Ton** | 🔴 Nein | 🟢 Ja | 🔴 Nein |
+| **Freihand ausschneiden** | 🔴 Nein | 🟢 Ja | 🔴 Nein |
+| **Markieren** | 🟢 Pfeile, Text, nummerierte Schritte und mehr | 🟡 Stift, Textmarker, Formen | 🟢 Pfeile, Text, nummerierte Schritte und mehr |
+| **Verbergen** | 🟢 Verpixeln, weichzeichnen | 🟡 Nur E-Mail-Adressen und Telefonnummern | 🟢 Verpixeln, weichzeichnen |
+| **Text aus dem Bild kopieren** | 🟢 Ja, offline | 🟢 Ja, offline, auch als Tabelle | 🟢 Ja, mit der Texterkennung von Windows |
+| **Alte Aufnahmen finden** | 🟢 Verlauf mit Suche und Kategorien | 🟡 Liegen in einem Ordner | 🟡 Lassen sich in einem Ordner speichern |
+| **Weitergeben** | 🟡 Teilen über Windows, Discord (Extra) | 🟡 Teilen über Windows, Paint, Clipchamp | 🟢 Office, Jira, Dropbox, E-Mail, Teilen über Windows und mehr |
+| **Sprachen** | 🟡 3 | 🟢 Wie Windows | 🟢 Über 30 |
+| **Bekommen** | 🟢 Eine exe, 284 KB | 🟢 In Windows 11 dabei | 🟢 Etwa 4 MB, auch portabel |
+| **Quelloffen** | 🟢 Ja, MIT | 🔴 Nein | 🟢 Ja, GPL |
+
+🟢 ja · 🟡 teilweise · 🔴 nein oder nicht dokumentiert
+
+<sub>Stand 26. Dezember 2026: Snipshot 1.3.0, Snipping Tool unter Windows 11, Greenshot 1.3.328. Verglichen anhand der Anleitungen und bei Greenshot auch des Quellcodes, nicht im direkten Test. Quellen: [Microsoft](https://support.microsoft.com/en-us/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b), [Greenshot-Hilfe](https://getgreenshot.org/help/), [Greenshot-Quellcode](https://github.com/greenshot/greenshot/tree/v1.3.328). Etwas stimmt nicht oder ist veraltet? [Sag Bescheid](../../issues).</sub>
+
 ## Der erste Start in 40 Sekunden
 
 ![Die Einrichtung: Design, Tasten, geführter Test, Extras und Schlussseite](docs/setup.de.gif)
