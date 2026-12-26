@@ -563,7 +563,7 @@ static class L
         TourTitle2      = S("Mehrere auf einmal", "Several at once", "Varias a la vez");
         TourNext        = S("Geschafft! Jetzt noch mehrere Bilder auf einmal.", "Done! Now several images at once.", "¡Listo! Ahora varias imágenes a la vez.");
         TourSub         = S("Mach einfach, was in der hervorgehobenen Zeile steht.", "Just do what the highlighted line says.", "Haz lo que dice la línea resaltada.");
-        TourDone        = S("Geschafft! Einstellungen: Rechtsklick auf das Symbol neben der Uhr (oder unter dem Pfeil).", "Done! Settings: right-click the icon next to the clock (or under the arrow).", "¡Listo! Ajustes: clic derecho en el icono junto al reloj (o bajo la flecha).");
+        TourDone        = S("Geschafft! Einstellungen: Rechtsklick aufs Symbol neben der Uhr.", "Done! Settings: right-click the icon next to the clock.", "¡Listo! Ajustes: clic derecho en el icono junto al reloj.");
         TourEsc         = S("Kopiert! Esc schließt die Aufnahme.", "Copied! Esc closes the capture.", "¡Copiado! Esc cierra la captura.");
         TourHover       = S("Nach der Aufnahme zeigt jeder Knopf Namen und Taste, wenn du die Maus darauf hältst.", "After a capture, rest the mouse on a button to see its name and key.", "Tras capturar, deja el ratón sobre un botón para ver su nombre y tecla.");
         TourBar         = new string[] {
@@ -6976,7 +6976,12 @@ sealed class SetupForm : Form
         Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
         for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll);
         ball.Interval = 40;
-        ball.Tick += delegate { Invalidate(Rectangle.Ceiling(Lane)); };
+        ball.Tick += delegate
+        {
+            if (Tour.Mask != null || WindowState == FormWindowState.Minimized) return;      // niemand sieht hin
+            Invalidate(Rectangle.Ceiling(Lane));
+            if (At < 4) Invalidate(Rectangle.Ceiling(RowOf(At)));
+        };
         Tour.Did = Done;
         Dress();
     }
@@ -7050,6 +7055,8 @@ sealed class SetupForm : Form
     bool Copied { get { return did[part == 1 ? 6 : 3]; } }
     RectangleF Lane { get { return new RectangleF(pad, f * 27.2f, w - 2 * pad, f * 3.6f); } }
 
+    RectangleF RowOf(int i) { return new RectangleF(pad, f * (7.2f + i * 4.8f), w - 2 * pad, f * 4.4f); }
+
     static string KeyOf(int what)
     {
         return what == Tour.Snap ? Hot.Name : what == Tour.Wheel ? L.CapWheel : what == Tour.Area ? L.CapDrag : what == Tour.Copy ? L.KeyCtrl + "+C"
@@ -7058,22 +7065,20 @@ sealed class SetupForm : Form
 
     void PaintTour(Graphics g)
     {
-        float y = f * 7.2f, rh = f * 4.8f, ch = f * 2, tx = pad + f * 15.4f;
-        for (int i = 0; i < 4; i++, y += rh)
+        float tx = pad + f * 15.4f;
+        for (int i = 0; i < 4; i++)
         {
             bool now = i == At, ok = did[Base + i];
-            RectangleF r = new RectangleF(pad, y, w - 2 * pad, rh - f * 0.4f);
+            RectangleF r = RowOf(i);
             float mid = r.Y + r.Height / 2;
             if (now) { Ui.FillRound(g, Color.FromArgb(36, Ui.Accent), r, f * 0.5f); Ui.EdgeRound(g, Ui.Accent, 1.5f, r, f * 0.5f); }
             RectangleF c = new RectangleF(pad + f * 0.9f, mid - f * 0.7f, f * 1.4f, f * 1.4f);
             if (ok) { Ui.Dot(g, Ui.Green, c.X, c.Y, c.Width); Ui.Tick(g, Color.FromArgb(16, 40, 26), Math.Max(1.6f, f / 8f), c); }
             else Ui.Ring(g, now ? Ui.Accent : Ui.Sub, 1.5f, c.X, c.Y, c.Width);
             int what = Steps[Base + i];
-            string key = KeyOf(what);
-            Ui.Cap(g, small, key, new RectangleF(pad + f * 3, mid - ch / 2, Ui.CapW(g, small, key, ch), ch));
+            PaintKeys(g, what, pad + f * 3, mid, now ? Environment.TickCount % 1600 / 1600f : 0);
             Ui.Str(g, L.Tour[2 * (Base + i)], strong, ok ? Ui.Sub : Ui.Text, tx, mid - f * 1.8f, f * 1.8f);
             Ui.Str(g, L.Tour[2 * (Base + i) + 1], small, Ui.Sub, tx, mid + f * 0.1f, f * 1.6f);
-            if (what == Tour.Wheel || what == Tour.Mark) Mouse(g, w - pad - f * 2.6f, mid, what == Tour.Mark, ok ? Ui.Sub : Ui.Text);
         }
         // Ein Ball rollt jede Sekunde einmal durch den Ring: etwas, das man im richtigen Moment erwischen will
         RectangleF l = Lane;
@@ -7083,20 +7088,111 @@ sealed class SetupForm : Form
         Ui.Dot(g, Ui.Mark, x - d / 2, cy - d / 2, d);
     }
 
-    // Kleine Maus: das Rad farbig, mit Pfeilen zum Drehen oder einem Ring zum Druecken
-    void Mouse(Graphics g, float cx, float cy, bool press, Color c)
+    // ---- Tasten und Maus als Koerper, nur mit Verlaeufen gezeichnet. t: 0 = ruhig, sonst Zeit im Ablauf (0 bis 1) ----
+    static Color Mix(Color a, Color b, float t) { return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t)); }
+
+    // Wie weit etwas gedrueckt ist: ab from hinunter, bis 0.7 gehalten, dann wieder hoch
+    static float Push(float t, float from)
     {
-        float mw = f * 1.9f, mh = f * 2.9f, pw = Math.Max(1.5f, f / 9f), a = f * 0.35f;
-        using (GraphicsPath p = Ui.Round(new RectangleF(cx - mw / 2, cy - mh / 2, mw, mh), mw / 2)) using (Pen e = new Pen(c, pw)) g.DrawPath(e, p);
-        Ui.Box(g, Ui.Accent, new RectangleF(cx - f * 0.18f, cy - mh * 0.32f, f * 0.36f, f * 0.9f));
-        if (press) { Ui.Ring(g, Ui.Accent, pw, cx - f * 0.65f, cy - mh * 0.32f - f * 0.2f, f * 1.3f); return; }
-        float x = cx + mw / 2 + f * 0.6f;
-        using (Pen e = Ui.RoundPen(Ui.Accent, pw))
+        float v = Math.Max(0, Math.Min(1, Math.Min((t - from) / 0.08f, (0.8f - t) / 0.1f)));
+        return v * v * (3 - 2 * v);
+    }
+
+    void PaintKeys(Graphics g, int what, float x, float mid, float t)
+    {
+        string text = KeyOf(what);
+        if (what == Tour.Wheel || what == Tour.Area || what == Tour.Mark || what == Tour.Hist && !Hot.HistoryKey)
         {
-            g.DrawLines(e, new PointF[] { new PointF(x - a, cy - f * 0.45f), new PointF(x, cy - f * 0.45f - a), new PointF(x + a, cy - f * 0.45f) });
-            g.DrawLines(e, new PointF[] { new PointF(x - a, cy + f * 0.45f), new PointF(x, cy + f * 0.45f + a), new PointF(x + a, cy + f * 0.45f) });
+            Mouse3(g, x + f * 1.3f, mid, what, t);
+            Ui.Str(g, text, small, Ui.Text, x + f * 3.3f, mid - f, f * 2);
+            return;
+        }
+        string[] keys = text.Split('+');
+        float all = 0, kh = f * 2.5f;
+        foreach (string k in keys) all += Ui.CapW(g, small, k, kh) + f * 0.4f;
+        if (all > f * 12.2f) keys = new string[] { text };
+        for (int i = 0; i < keys.Length; i++)
+        {
+            float kw = Ui.CapW(g, small, keys[i], kh);
+            Key3(g, small, keys[i], new RectangleF(x, mid - kh / 2, kw, kh), Push(t, 0.3f + 0.12f * i));      // erst Strg, dann die Taste
+            x += kw + f * 0.4f;
         }
     }
+
+    // Tastenkappe von schraeg oben: Sockel, schraege Flanken, Oberseite; down: 0 oben, 1 gedrueckt
+    void Key3(Graphics g, Font ft, string s, RectangleF r, float down)
+    {
+        Color top = Mix(Ui.Key, Color.White, 0.13f), side = Mix(Ui.Key, Color.Black, Theme.Now.Light ? 0.2f : 0.35f);
+        if (down > 0) { top = Mix(top, Ui.Accent, 0.55f * down); side = Mix(side, Ui.Accent, 0.4f * down); }
+        float rad = f * 0.45f, dy = f * 0.32f * down;
+        Ui.FillRound(g, Ui.Black(Theme.Now.Light ? 40 : 110), new RectangleF(r.X - f * 0.05f, r.Y + f * 0.35f, r.Width + f * 0.1f, r.Height - f * 0.1f), rad);
+        RectangleF b = new RectangleF(r.X, r.Y + dy, r.Width, r.Height - dy);
+        Shade(g, b, rad, Mix(side, Color.White, 0.12f), Mix(side, Color.Black, 0.25f), 90);
+        Ui.EdgeRound(g, Ui.Edge(26), 1, b, rad);
+        RectangleF c = new RectangleF(b.X + f * 0.24f, b.Y + f * 0.1f, b.Width - f * 0.48f, r.Height - f * 0.72f);
+        Shade(g, c, rad * 0.8f, top, Mix(top, Color.Black, 0.14f), 60);
+        Ui.EdgeRound(g, Ui.White(Theme.Now.Light ? 200 : 46), 1, c, rad * 0.8f);
+        Ui.StrC(g, s, ft, Ui.Text, c);
+    }
+
+    static void Shade(Graphics g, RectangleF r, float rad, Color a, Color b, float angle)
+    {
+        using (LinearGradientBrush br = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), a, b, angle)) Ui.FillRound(g, br, r, rad);
+    }
+
+    // Maus von schraeg oben. Das Rad ist eine Walze: ihre Rillen laufen beim Drehen darueber und werden zum Rand hin enger.
+    void Mouse3(Graphics g, float cx, float cy, int what, float t)
+    {
+        float mw = f * 2.5f, mh = f * 3.7f, pw = Math.Max(1, f / 13f);
+        if (what == Tour.Area && t > 0) { float go = (float)Math.Sin(t * Math.PI * 2) * f * 0.35f; cx += go; cy += go * 0.5f; }
+        Color hi = Mix(Ui.Key, Color.White, Theme.Now.Light ? 0 : 0.3f), lo = Mix(Ui.Key, Color.Black, Theme.Now.Light ? 0.24f : 0.35f);
+        RectangleF r = new RectangleF(cx - mw / 2, cy - mh / 2, mw, mh);
+        using (GraphicsPath p = Ui.Round(new RectangleF(r.X + f * 0.08f, r.Y + f * 0.28f, mw, mh), mw / 2)) using (SolidBrush b = new SolidBrush(Ui.Black(Theme.Now.Light ? 45 : 120))) g.FillPath(b, p);
+        using (GraphicsPath p = Ui.Round(r, mw / 2))
+        {
+            using (LinearGradientBrush b = new LinearGradientBrush(RectangleF.Inflate(r, 1, 1), hi, lo, 55)) g.FillPath(b, p);
+            bool left = what == Tour.Area || what == Tour.Hist;
+            float held = !left ? 0 : what == Tour.Area ? (t > 0 ? 1 : 0) : Push(t, 0.35f);
+            if (held > 0)                                                          // linke Taste gedrueckt
+            {
+                GraphicsState st = g.Save();
+                g.SetClip(new RectangleF(r.X, r.Y, mw / 2, mh * 0.42f), CombineMode.Intersect);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(170 * held), Ui.Accent))) g.FillPath(b, p);
+                g.Restore(st);
+            }
+            using (Pen e = new Pen(Ui.Edge(60), pw)) g.DrawPath(e, p);
+        }
+        using (Pen e = new Pen(Ui.Black(Theme.Now.Light ? 70 : 130), pw))
+        {
+            g.DrawLine(e, cx, r.Y + pw, cx, r.Y + mh * 0.42f);
+            g.DrawLine(e, r.X + pw, r.Y + mh * 0.42f, r.Right - pw, r.Y + mh * 0.42f);
+        }
+        // Rad
+        bool wheel = what == Tour.Wheel || what == Tour.Mark;
+        float push = what == Tour.Mark ? Push(t, 0.35f) : 0, wr = f * 0.62f, ww = f * (0.6f - 0.08f * push), wy = r.Y + mh * 0.24f + f * 0.08f * push;
+        Ui.FillRound(g, Ui.Black(170), new RectangleF(cx - f * 0.4f, wy - wr - f * 0.1f, f * 0.8f, 2 * wr + f * 0.2f), f * 0.4f);
+        Color c = wheel ? Mix(Ui.Accent, Color.Black, 0.3f * push) : Mix(Ui.Key, Color.White, 0.35f);
+        RectangleF wb = new RectangleF(cx - ww / 2, wy - wr, ww, 2 * wr);
+        Shade(g, new RectangleF(wb.X, wb.Y, ww, wr + 1), f * 0.2f, Mix(c, Color.Black, Theme.Now.Light ? 0.3f : 0.55f), c, 90);
+        Shade(g, new RectangleF(wb.X, wy - 1, ww, wr + 1), f * 0.2f, c, Mix(c, Color.Black, Theme.Now.Light ? 0.3f : 0.55f), 90);
+        double turn = what == Tour.Wheel && t > 0 ? Math.Sin(t * Math.PI * 2) * 1.6 : 0;      // hin und her
+        using (Pen e = new Pen(Ui.Black(120), Math.Max(1, f / 11f)))
+            for (int k = -9; k <= 9; k++)
+            {
+                double a = k * 0.45 + turn;
+                if (Math.Abs(a) < 1.4) { float y = wy + (float)Math.Sin(a) * wr; g.DrawLine(e, wb.X + 1, y, wb.Right - 1, y); }
+            }
+        if (push > 0) Ui.Ring(g, Color.FromArgb((int)(220 * push), Ui.Accent), Math.Max(1.5f, f / 9f), cx - f * (0.7f + 0.25f * push), wy - f * (0.7f + 0.25f * push), f * (1.4f + 0.5f * push));
+        if (what == Tour.Wheel)                                                    // Pfeile: hinauf und hinunter
+            using (Pen up = Ui.RoundPen(TurnDir(t) < 0 ? Ui.Accent : Ui.Hover(70), Math.Max(1.5f, f / 9f))) using (Pen dn = Ui.RoundPen(TurnDir(t) > 0 ? Ui.Accent : Ui.Hover(70), Math.Max(1.5f, f / 9f)))
+            {
+                float x = r.Right + f * 0.32f, a = f * 0.2f;
+                g.DrawLines(up, new PointF[] { new PointF(x - a, wy - f * 0.25f), new PointF(x, wy - f * 0.25f - a), new PointF(x + a, wy - f * 0.25f) });
+                g.DrawLines(dn, new PointF[] { new PointF(x - a, wy + f * 0.25f), new PointF(x, wy + f * 0.25f + a), new PointF(x + a, wy + f * 0.25f) });
+            }
+    }
+
+    static int TurnDir(float t) { return t <= 0 ? 0 : Math.Cos(t * Math.PI * 2) > 0 ? 1 : -1; }
 
     // Rundgang: die Knopfleiste, eine Gruppe davon hervorgehoben, dazu ihre drei wichtigsten Knoepfe
     void PaintRound(Graphics g)
@@ -7122,14 +7218,14 @@ sealed class SetupForm : Form
         y = f * 14;
         for (int i = 0; i < 3; i++, y += f * 5)
         {
-            float box = f * 3.6f, kh = f * 2;
+            float box = f * 3.6f, kh = f * 2.6f;
             RectangleF b = new RectangleF(pad, y, box, box);
             Ui.FillRound(g, Ui.Card, b, f * 0.6f);
             Overlay.LineIcon(g, show[i], b, Ui.Accent, Math.Max(2, f / 7f), strong);
             Ui.Str(g, L.TourBar[4 * at + 1 + i], strong, Ui.Text, pad + box + f * 1.4f, y, box);
             string key = keys[show[i]][0];
             float kw = Ui.CapW(g, font, key, kh);
-            Ui.Cap(g, font, key, new RectangleF(w - pad - kw, y + (box - kh) / 2, kw, kh));
+            Key3(g, font, key, new RectangleF(w - pad - kw, y + (box - kh) / 2, kw, kh), 0);
         }
     }
 
@@ -7237,7 +7333,7 @@ sealed class SetupForm : Form
     // Erledigt = voll, aktuell = voll mit Ring darum, offen = hohl; auch ohne Farbe zu unterscheiden. Liefert die rechte Kante.
     float PaintDots(Graphics g, float x, float cy)
     {
-        bool tour = page == 0 || guided;                             // Profis haben keinen Rundgang
+        bool tour = page > 0 && guided;                              // erst zeigen, wenn der gefuehrte Test gewaehlt ist
         int now = page < 2 ? page + (page == 1 ? part : 0) : page + 4;
         float line = Math.Max(1.5f, f / 9f), last = 0;
         for (int i = 0; i < 8; i++)

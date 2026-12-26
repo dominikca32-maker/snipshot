@@ -65,6 +65,12 @@ static class SetupTest {
     o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 3 && Clipboard.GetFileDropList().Count == 2, "Beide gemerkten Bilder in der Zwischenablage: " + Clipboard.GetFileDropList().Count);
     typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(at() == 4, "Verlauf erkannt"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
     foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 0; p < 5; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
+    // Bewegung: jeden Schritt als den aktuellen zeigen, mehrere Zeitpunkte und Designs
+    bool[] saved = (bool[])Get<bool[]>(f, "did").Clone(); bool[] didNow = Get<bool[]>(f, "did");
+    foreach (int t in new int[] { 0, 1, 2, 3, 4 }) { f.Pick(Theme.All[t]); for (int st = 0; st < 8; st++) { for (int i = 0; i < 8; i++) didNow[i] = i < st; f.GetType().GetField("part", Any).SetValue(f, st / 4); while (Environment.TickCount % 1600 < 860 || Environment.TickCount % 1600 > 900) Thread.Sleep(1); f.Invalidate(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); b2.Save(Path.Combine(dir, "dreid-" + t + "-" + st + ".png")); } } }
+    // Last: eine Sekunde lang so oft zeichnen wie der Timer
+    Process me = Process.GetCurrentProcess(); Stopwatch sw = Stopwatch.StartNew(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) for (int i = 0; i < 25; i++) f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); log.WriteLine("       25 volle Bilder in " + sw.ElapsedMilliseconds + " ms");
+    saved.CopyTo(didNow, 0);
     f.Pick(Theme.All[0]); f.GetType().GetField("part", Any).SetValue(f, 1);
     for (int p = 2; p < 5; p++) { Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == p, "Rundgang Teil " + p); }
     f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "part") == 3, "Rundgang: zurueck"); Key(f, Keys.Enter);
