@@ -345,7 +345,7 @@ sealed class ShrinkForm : Form
         bool any = Finished().Count > 0;
         int bx = Knob(g, T.Copy, W - m, y + f / 4, any, CopyAll);
         Knob(g, T.Folder, bx - f / 2, y + f / 4, any, ShowFolder);
-        Ui.Str(g, Cut(g, note, small, W - 2 * m), small, note == T.Copied ? Ui.Green : Ui.Sub, m, y + f * 4.4f, f * 1.8f);
+        Ui.Str(g, Cut(g, note, small, W - 2 * m), small, note == T.Copied ? Ui.GreenText : Ui.Sub, m, y + f * 4.4f, f * 1.8f);
     }
 
     int Knob(Graphics g, string s, int right, int y, bool on, Action a)
@@ -382,7 +382,7 @@ sealed class ShrinkForm : Form
         }
         string side = T.Size(j.SourceSize) + (j.State == Job.Done ? " → " + T.Size(j.ResultSize) : "");
         float sw = Ui.TextW(g, side, bold);
-        Ui.Str(g, side, bold, j.State == Job.Done || j.State == Job.Fits ? Ui.Green : Ui.Text, right - sw, r.Y + f * 0.5f, f * 1.6f);
+        Ui.Str(g, side, bold, j.State == Job.Done || j.State == Job.Fits ? Ui.GreenText : Ui.Text, right - sw, r.Y + f * 0.5f, f * 1.6f);
         Ui.Str(g, Cut(g, Path.GetFileName(j.Source), font, right - sw - r.X - f * 2), font, Ui.Text, r.X + f, r.Y + f * 0.5f, f * 1.6f);
 
         float y2 = r.Y + f * 2.1f;

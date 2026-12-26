@@ -405,7 +405,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, EndAuto, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -651,6 +651,7 @@ static class L
         EndSnap         = S("Startet eine Aufnahme", "Starts a capture", "Inicia una captura");
         EndTray         = S("Snipshot läuft neben der Uhr", "Snipshot runs next to the clock", "Snipshot está junto al reloj");
         EndTrayText     = S("Manchmal steckt es hinter dem kleinen Pfeil. Rechtsklick öffnet das Menü.", "It may be behind the small arrow. Right-click opens the menu.", "A veces está tras la flecha pequeña. Clic derecho: menú.");
+        EndAuto         = S("Sonst startest du es nach jedem Neustart selbst.", "Otherwise you start it yourself after every restart.", "Si no, tendrás que abrirlo tras cada reinicio.");
         PackKeyOther    = S("Andere …", "Other …", "Otra …");
         KeysTitle       = S("Passen die Tasten?", "Are these keys OK?", "¿Te van bien estas teclas?");
         KeysSub         = S("Du kannst sie einfach so lassen. Ändern geht auch später.", "You can just leave them. You can also change them later.", "Puedes dejarlas así. También se cambian más tarde.");
@@ -816,10 +817,10 @@ public sealed class Theme
     }
 
     static string Hex(Color c) { return c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
-    static Color Mix(Color a, Color b) { return Color.FromArgb((a.R * 9 + b.R) / 10, (a.G * 9 + b.G) / 10, (a.B * 9 + b.B) / 10); }
+    internal static Color Mix(Color a, Color b) { return Color.FromArgb((a.R * 9 + b.R) / 10, (a.G * 9 + b.G) / 10, (a.B * 9 + b.B) / 10); }
     static double Lin(int v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
     static double Lum(Color c) { return 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B); }
-    static double Ratio(Color a, Color b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
+    internal static double Ratio(Color a, Color b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
 
     public static void Use(Theme t)
     {
@@ -875,6 +876,17 @@ public sealed class Theme
 // Gemeinsames Aussehen: Farben, runde Paneele, Tastenrahmen.
 public static class Ui      // oeffentlich: auch Addons zeichnen damit
 {
+    // Gruen fuer Schrift: auf hellem Grund so weit abgedunkelt, dass es gut lesbar ist (5,5:1; das Paneel laesst etwas vom Bild durch)
+    internal static Color GreenText
+    {
+        get
+        {
+            Color c = Green;
+            for (int i = 0; i < 20 && Theme.Now.Light && Theme.Ratio(c, Panel) < 5.5; i++) c = Theme.Mix(c, Color.Black);
+            return c;
+        }
+    }
+
     // Farben und Form des gewaehlten Designs, gesetzt von Theme.Use
     public static Color Panel, Card, CardHot, Key, Text, Sub, Accent, OnAccent, Bright, Mark, Green, Warn, Well, Rule, Border, Menu, MenuHot, MenuLine, Tint;
     public static float Shape, EdgeGain;       // Rundung (0 eckig, 1 normal) und Deckkraft der Raender
@@ -1611,7 +1623,7 @@ sealed class Toast : Form
                         RectangleF c = new RectangleF(x, pad + f * 0.85f, f * 1.3f, f * 1.3f);
                         if (i < at) { Ui.Dot(g, Ui.Green, c.X, c.Y, c.Width); Ui.Tick(g, Color.FromArgb(16, 40, 26), Math.Max(1.6f, f / 8f), c); }
                         else Ui.Ring(g, i == at ? Ui.Accent : Ui.Sub, i == at ? 2.5f : 1.5f, c.X, c.Y, c.Width);
-                        Ui.Str(g, steps[i], font, i == at ? Ui.Text : i < at ? Ui.Green : Ui.Sub, x + f * 1.7f, pad + f * 0.5f, f * 2);
+                        Ui.Str(g, steps[i], font, i == at ? Ui.Text : i < at ? Ui.GreenText : Ui.Sub, x + f * 1.7f, pad + f * 0.5f, f * 2);
                         x += Ui.TextW(g, steps[i], font) + f * 3;
                     }
                     Ui.Str(g, text, font, Ui.Text, pad + f * 1.4f, pad + f * 2.6f, f * 2);
@@ -7509,7 +7521,7 @@ sealed class SetupForm : Form
         }
     }
 
-    // Schluss: womit es losgeht und wo Snipshot steckt
+    // Schluss: womit es losgeht, wo Snipshot steckt und ob es nach einem Neustart wieder da ist
     void PaintEnd(Graphics g)
     {
         for (int i = 0; i < 2; i++)
@@ -7524,6 +7536,13 @@ sealed class SetupForm : Form
             Ui.Str(g, L.EndTray, strong, Ui.Text, tx, mid - f * 2.1f, f * 2);
             Wrap(g, L.EndTrayText, small, Ui.Sub, new RectangleF(tx, mid + f * 0.1f, r.Right - f - tx, f * 3));
         }
+        RectangleF a = new RectangleF(pad, f * 22.8f, w - 2 * pad, f * 5.4f);
+        float my = a.Y + a.Height / 2, ax = a.X + f * 15.4f;
+        bool on = App.AutostartOn();
+        Card(g, a, "auto", on, delegate { App.SetAutostart(!App.AutostartOn()); });
+        Ui.CheckBox(g, on, Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(a.X + f * 2.45f, my - f * 0.75f, f * 1.5f, f * 1.5f));
+        Ui.Str(g, L.Autostart, strong, Ui.Text, ax, my - f * 1.9f, f * 2);
+        Ui.Str(g, L.EndAuto, small, Ui.Sub, ax, my + f * 0.1f, f * 1.6f);
     }
 
     // ---- Gefuehrter Test ----
@@ -8496,7 +8515,12 @@ sealed class App : ApplicationContext
         catch { }
     }
 
-    static bool AutostartOn()
+#if TEST
+    static bool testAuto;                      // Tests fassen den Autostart des PCs nicht an
+    public static bool AutostartOn() { return testAuto; }
+    public static void SetAutostart(bool on) { testAuto = on; }
+#else
+    public static bool AutostartOn()
     {
         try
         {
@@ -8506,7 +8530,7 @@ sealed class App : ApplicationContext
         catch { return false; }
     }
 
-    static void SetAutostart(bool on)
+    public static void SetAutostart(bool on)
     {
         try
         {
@@ -8518,6 +8542,7 @@ sealed class App : ApplicationContext
         }
         catch { }
     }
+#endif
 
     IntPtr HookCb(int code, IntPtr w, IntPtr l)
     {
