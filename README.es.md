@@ -29,7 +29,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 - **Fija en pantalla.** Un recorte queda flotando sobre las demás ventanas.
 - **Comparte.** `S` abre la ventana Compartir de Windows con tu recorte. Las aplicaciones y los dispositivos que ofrece dependen de lo que tengas instalado. Snipshot no envía nada; de eso se encarga la aplicación que elijas.
 - **Abre una imagen existente** y anótala de la misma forma.
-- **Historial.** Tus últimas 100 capturas están a una tecla de distancia. Selecciona varias (círculo, Ctrl o Mayús + clic, o arrastrando un marco) para copiarlas, leer su texto, fijarlas, compartirlas, guardarlas, eliminarlas o convertirlas en un GIF. Ordénalas en tus propias categorías: esas se conservan más allá de las 100. El texto leído de la pantalla tiene su propia tarjeta (los últimos 100) y `Ctrl` + `F` lo busca. Las imágenes, los GIF y los textos se pueden excluir del historial por separado en el menú de la bandeja.
+- **Historial.** Tus últimas 100 capturas están a una tecla de distancia. Selecciona varias (círculo, Ctrl o Mayús + clic, o arrastrando un marco) para copiarlas, leer su texto, fijarlas, compartirlas, guardarlas, eliminarlas o convertirlas en un GIF. Ordénalas en tus propias categorías: esas se conservan más allá de las 100. El texto leído de la pantalla tiene su propia tarjeta (los últimos 100) y `Ctrl` + `F` lo busca. Las imágenes, los GIF y los textos se pueden excluir del historial por separado en los ajustes.
 
 ![El modo ventana resalta la ventana bajo el ratón](docs/window.png)
 
@@ -37,7 +37,7 @@ Pulsa Impr Pant, desplázate hasta el momento exacto y copia. Sin cuenta atrás.
 
 ## Acerca de Snipshot
 
-Un solo exe pequeño (unos 263 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
+Un solo exe pequeño (unos 276 KB). Sin instalador, sin dependencias y con unos 30 MB de memoria en reposo.
 Un pequeño proyecto de C# que se compila con el compilador incluido en Windows.
 Interfaz en español, inglés y alemán.
 
@@ -50,17 +50,12 @@ El exe no está firmado, así que Windows SmartScreen puede pedir confirmación 
 
 ## Ajustes
 
-Haz clic derecho en el icono de la bandeja:
+Haz clic derecho en el icono de la bandeja y abre **Ajustes**. Cada cambio se aplica al momento.
 
-- **Duración de la captura**: inmediata (una sola imagen) o 1, 2, 3, 5 o 10 segundos
-- **Imágenes por segundo**: 5, 10, 15 o 20
-- **Incluir el puntero del ratón**: desactivado al principio
-- **Guardar en el historial**: imágenes, GIF y textos, cada uno activado o no
-- **Cambiar tecla**: cualquier tecla o combinación en lugar de Impr Pant
-- **Tema**: Oscuro, Luz de día, Terminal, Neón o Windows (sigue el modo claro/oscuro y el color de énfasis del PC)
-- **Idioma**: automático, español, inglés o alemán
-- **Iniciar con Windows**
-- **Abrir carpeta de imágenes**
+- **Captura**: duración (una imagen o 1, 2, 3, 5 o 10 segundos), imágenes por segundo (5, 10, 15 o 20), incluir el puntero del ratón (desactivado al principio) y la tecla de captura (cualquier tecla o combinación en lugar de Impr Pant)
+- **Aspecto**: tema (Oscuro, Luz de día, Terminal, Neón o Windows, que sigue el modo claro/oscuro y el color de énfasis del PC) e idioma (automático, español, inglés o alemán)
+- **Extras**: descargar, activar o desactivar y ajustar el historial del portapapeles y el reductor
+- **General**: iniciar con Windows, qué se guarda en el historial (imágenes, GIF, textos), la carpeta de imágenes y la configuración inicial
 
 Los ajustes se guardan en `snipshot.ini`, junto al exe, así que la herramienta sigue siendo portátil:
 
@@ -81,18 +76,18 @@ SaveDir=C:\Users\you\Pictures\Snipshot
 
 Las capturas guardadas van a `Pictures\Snipshot` y el historial a `Pictures\Snipshot\History`. Las categorías están en `Categories.txt`, en esa carpeta; las imágenes nunca se mueven. Las capturas eliminadas van a la papelera de reciclaje.
 
-El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. Para evitarlo, desmarca **Textos** en **Guardar en el historial**, en el menú de la bandeja.
+El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. Para evitarlo, desmarca **Textos** en **Guardar en el historial**, en los ajustes.
 
 ## Configuración inicial y extras
 
-En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueba guiada te deja practicar las más importantes, o puedes omitirla. Al final vienen los extras, si quieres, y en la última página **Iniciar con Windows** ya está marcado. Quita la marca si no lo quieres. **Configuración inicial** en el menú de la bandeja la vuelve a abrir.
+En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueba guiada te deja practicar las más importantes, o puedes omitirla. Al final vienen los extras, si quieres, y en la última página **Iniciar con Windows** ya está marcado. Quita la marca si no lo quieres. Puedes volver a abrirla en los ajustes, en **General**.
 
-- **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial.
-- **Reducir para Discord** (83 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.
+- **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial o en los ajustes.
+- **Reducir para Discord** (85 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.
 
 Snipshot solo descarga lo que marques, por HTTPS desde la versión publicada en GitHub, y solo acepta archivos cuya suma de comprobación (SHA-256) está incluida en el exe. Por lo demás, nunca usa internet. Los extras están en la carpeta `Addons`, junto al exe. Si un Snipshot más nuevo trae extras más nuevos, te avisa una vez y solo los reemplaza si pulsas **Actualizar**.
 
-**Ayuda e ideas** en el menú de la bandeja abre esta guía, un informe de problema o una petición de función en GitHub, para Snipshot y para cada extra. La página se abre en tu navegador; para informar necesitas una cuenta de GitHub.
+**Ayuda e ideas** en el menú de la bandeja abre esta guía, un informe de problema o una petición de función en GitHub. Cada extra tiene su propio botón en los ajustes. La página se abre en tu navegador; para informar necesitas una cuenta de GitHub.
 
 ## Teclas
 

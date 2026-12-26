@@ -402,16 +402,16 @@ static class L
         Region, Window, FullScreen, Pen, Ellipse, Rectangle, Arrow, Highlighter, Pixelate, Blur, Number, TextTool, ColorName, Red, Yellow,
         Green, Blue, White, Black, Undo, Redo, Copy, Save, AllItems, Category, NoCategory, NewCategory, Rename, DissolveItem, AddText, SaveTo, SavedTo, Select, EmptyTab, DropHere, KeepIn, TextFiles, Find, NotFound, ReadTip, AddClip, CloseAfter, ClipOther, Pinned, ReadText, OcrBusy, NoText, NoOcr, MakeGif, Pin, Share, ShareNone, Close, Browse, Mark, HoldSwitch, Tool, Desktop, Taskbar,
         Screen, Copied, SavedCopied, GifBusy, History, HistoryTitle, NoCaptures, StartCapture, Delete, Menu, Open, Edit,
-        ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
-        OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
+        ShowInFolder, OpenImage, ImageFiles, Duration, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
+        Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, Settings, TabCapture, TabLook, SetupExtrasTab, TabGeneral, SnapKey, HistoryByTray, FolderName, SetupAgain, PackGet, Image1,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
         SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, PackNew, PackWaits, PackOffer, EndTitle, EndSub, EndSnap, EndTray, EndTrayText, EndAuto, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
-        ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, Image1, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
+        ImageOfFmt, MarkedFmt, ImageCopied1, ImagesCopiedFmt, SelectedFmt, CharsFmt, RecycledFmt, RecycleAskFmt, MovedFmt, DissolveFmt, ClipNowFmt, ImagesFmt, TextWord, TextCopied1, TextCopiedFmt, OcrFailedFmt, GifCopiedFmt, KeySetFmt, GifFailedFmt, OpenFailedFmt, MarkFailedFmt,
         CopyFailedFmt, SaveFailedFmt, CaptureFailed0, CaptureFailedFmt, ErrorFmt, HookFailedFmt, DateFmt,
-        TrayTipFmt, CaptureNowFmt, HistoryMenuFmt, Second1, SecondsFmt, KeyNowFmt;
+        TrayTipFmt, CaptureNowFmt, HistoryMenuFmt, KeyNowFmt;
 
     static L() { Fill(); }
 
@@ -558,9 +558,6 @@ static class L
         CharsFmt        = S("{0} Zeichen", "{0} chars", "{0} caract.");
         ImageFiles      = S("Bilder", "Images", "Imágenes");
         Duration        = S("Aufnahmedauer",               "Capture duration",           "Duración de la captura");
-        Instant         = S("Sofort (ein Bild)",           "Instant (one image)",        "Inmediata (una imagen)");
-        Second1         = S("1 Sekunde",                   "1 second",                   "1 segundo");
-        SecondsFmt      = S("{0} Sekunden",                "{0} seconds",                "{0} segundos");
         PerSecond       = S("Bilder pro Sekunde",          "Images per second",          "Imágenes por segundo");
         WithCursor      = S("Mauszeiger mit aufnehmen", "Include mouse pointer", "Incluir el puntero del ratón");
         ChangeKey       = S("Taste ändern …", "Change key …", "Cambiar tecla …");
@@ -568,7 +565,6 @@ static class L
         Design          = S("Design",                      "Theme",                      "Tema");
         Language        = S("Sprache",                     "Language",                   "Idioma");
         Automatic       = S("Automatisch",                 "Automatic",                  "Automático");
-        OpenFolder      = S("Bilderordner öffnen",         "Open pictures folder",       "Abrir carpeta de imágenes");
         Exit            = S("Beenden",                     "Exit",                       "Salir");
         // Fenster zum Belegen der Taste
         KeyTitle        = S("Snipshot – Taste ändern", "Snipshot – Change key", "Snipshot – Cambiar tecla");
@@ -576,9 +572,19 @@ static class L
         KeyNowFmt       = S("Jetzt: {0}", "Current: {0}", "Actual: {0}");
         KeyNeedsMod     = S("Diese Taste braucht Strg, Alt oder Win dazu", "This key needs Ctrl, Alt or Win with it", "Esta tecla necesita Ctrl, Alt o Win");
         KeyTaken        = S("Diese Kombination ist schon belegt", "This combination is already in use", "Esta combinación ya está en uso");
-        AddonOn         = S("Eingeschaltet", "Turned on", "Activado");
+        // Einstellungen
+        Settings        = S("Einstellungen", "Settings", "Ajustes");
+        TabCapture      = S("Aufnahme", "Capture", "Captura");
+        TabLook         = S("Aussehen", "Appearance", "Aspecto");
+        SetupExtrasTab  = S("Extras", "Extras", "Extras");
+        TabGeneral      = S("Allgemein", "General", "General");
+        SnapKey         = S("Aufnahmetaste", "Capture key", "Tecla de captura");
+        HistoryByTray   = S("Verlauf: Klick auf das Symbol neben der Uhr", "History: click the icon next to the clock", "Historial: clic en el icono junto al reloj");
+        FolderName      = S("Bilderordner", "Pictures folder", "Carpeta de imágenes");
+        SetupAgain      = S("Test, Design und Extras noch einmal durchgehen", "Go through the test, theme and extras again", "Repasa la prueba, el tema y los extras");
+        PackGet         = S("Laden …", "Download …", "Descargar …");
         // Einrichtung
-        SetupMenu       = S("Einrichtung …", "Setup …", "Configuración inicial …");
+        SetupMenu       = S("Einrichtung", "Setup", "Configuración inicial");
         SetupTitle      = S("Snipshot einrichten", "Set up Snipshot", "Configurar Snipshot");
         SetupHello      = S("Willkommen bei Snipshot", "Welcome to Snipshot", "Te damos la bienvenida a Snipshot");
         SetupHelloSub   = S("Wie möchtest du anfangen?", "How would you like to start?", "¿Cómo quieres empezar?");
@@ -630,7 +636,7 @@ static class L
             S("Alle kopieren", "Copy them all", "Copiar todas"),
             S("Alle gemerkten Bilder landen zusammen in der Zwischenablage.", "All marked images go to the clipboard together.", "Todas las imágenes marcadas van juntas al portapapeles.") };
         SetupLook       = S("Wie soll es aussehen?", "Pick a look", "Elige un diseño");
-        SetupLookSub    = S("Ein Klick wechselt sofort. Später geht das im Tray-Menü unter „" + Design + "“.", "A click switches right away. Later you find this in the tray menu under “" + Design + "”.", "Un clic lo cambia al momento. Después está en el menú de la bandeja, en «" + Design + "».");
+        SetupLookSub    = S("Ein Klick wechselt sofort. Später geht das im Tray-Menü unter „" + Settings + "“.", "A click switches right away. Later you find this in the tray menu under “" + Settings + "”.", "Un clic lo cambia al momento. Después está en el menú de la bandeja, en «" + Settings + "».");
         SetupExtras     = S("Möchtest du Extras?", "Want any extras?", "¿Quieres extras?");
         SetupExtrasSub  = S("Nur was du anhakst, wird von GitHub geladen.", "Only what you tick is downloaded from GitHub.", "Solo se descarga de GitHub lo que marques.");
         SetupNext       = S("Weiter", "Next", "Siguiente");
@@ -639,7 +645,7 @@ static class L
         SetupLoad       = S("Laden und weiter", "Download and continue", "Descargar y seguir");
         SetupRetry      = S("Nochmal versuchen", "Try again", "Reintentar");
         SetupLater      = S("Später", "Later", "Más tarde");
-        SetupStillRuns  = S("Snipshot läuft trotzdem. Später geht es im Tray-Menü unter „Einrichtung“.", "Snipshot works anyway. You can do this later in the tray menu under “Setup”.", "Snipshot funciona igualmente. Puedes hacerlo después en el menú de la bandeja, en «Configuración inicial».");
+        SetupStillRuns  = S("Snipshot läuft trotzdem. Später geht es im Tray-Menü unter „Einstellungen“ bei den Extras.", "Snipshot works anyway. You can do this later in the tray menu under “Settings”, in Extras.", "Snipshot funciona igualmente. Puedes hacerlo después en el menú de la bandeja, en «Ajustes», Extras.");
         SetupNoNet      = S("Laden hat nicht geklappt, vielleicht fehlt die Internetverbindung.", "The download failed, maybe there is no internet connection.", "La descarga falló, quizá no hay conexión a internet.") + " " + SetupStillRuns;
         PackKey         = S("Öffnen mit", "Open with", "Abrir con");
         PackKeyWin      = S(" (ersetzt Windows-Verlauf)", " (replaces Windows history)", " (sustituye al de Windows)");
@@ -669,7 +675,6 @@ static class L
     public static string ImageOf(int i, int n) { return string.Format(ImageOfFmt, i, n); }
     public static string Marked(int n) { return F(MarkedFmt, n); }
     public static string ImagesCopied(int n) { return n == 1 ? ImageCopied1 : F(ImagesCopiedFmt, n); }
-    public static string Seconds(double n) { return n == 1 ? Second1 : F(SecondsFmt, n); }
     public static string MarkFailed(string why) { return F(MarkFailedFmt, why); }
     public static string CopyFailed(string why) { return F(CopyFailedFmt, why); }
     public static string SaveFailed(string why) { return F(SaveFailedFmt, why); }
@@ -1191,7 +1196,7 @@ sealed class Recording : IDisposable
         fs = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
     }
 
-    // Zeichnet den echten Mauszeiger an seine Stelle im Bild (nur mit dem Schalter im Tray-Menue)
+    // Zeichnet den echten Mauszeiger an seine Stelle im Bild (nur mit dem Schalter in den Einstellungen)
     static void DrawPointer(Graphics g, Rectangle b)
     {
         Native.CURSORINFO ci = new Native.CURSORINFO();
@@ -6861,9 +6866,11 @@ sealed class HotkeyForm : DarkDialog
 public abstract class Addon
 {
     public abstract int Api { get; }               // immer: return AddonHost.Version;
-    public abstract string Name { get; }           // Name im Tray-Menue, in der aktuellen Sprache
+    public abstract string Name { get; }           // Name in den Einstellungen, in der aktuellen Sprache
     public abstract void Start(AddonHost host);
-    public virtual void Menu(ToolStripItemCollection items) { }      // eigene Eintraege, bei jedem Oeffnen des Menues neu
+    // Eigene Eintraege fuer den Bereich "Extras" der Einstellungen, jedes Mal neu: AddonHost.Toggle wird ein Schalter,
+    // ein Eintrag mit Untermenue oder ohne ein Knopf
+    public virtual void Menu(ToolStripItemCollection items) { }
     public virtual void LangChanged() { }
     public virtual void Installed() { }            // einmal, direkt nach dem Nachladen
     public virtual void Stop() { }                 // ausgeschaltet oder Snipshot endet: Fenster schliessen, speichern
@@ -6935,6 +6942,16 @@ public sealed class AddonHost
 
     public string KeyName { get { return Vk == 0 ? "" : Hot.NameOf(Vk, Mods); } }
 
+    // Schalter fuer Menu; flip schaltet um
+    public ToolStripMenuItem Toggle(string text, bool on, Action flip)
+    {
+        return new ToolStripMenuItem(text, null, delegate { flip(); }) { Checked = on, Tag = Flag };
+    }
+    internal static readonly object Flag = new object();
+
+    // Etwas hat sich ausserhalb von Menu geaendert: offene Einstellungen lesen neu. Aus jedem Thread.
+    public void Changed() { Post(Addons.Tell); }
+
     // Fenster "Taste aendern"
     public void ChangeKey() { if (Vk != 0) AskKey(this); }
 
@@ -6952,6 +6969,7 @@ public sealed class AddonHost
         Vk = vk;
         Mods = mods;
         Set("Hotkey", Hot.Store(vk, mods));
+        Addons.Tell();
     }
 
     internal void Press()
@@ -6995,31 +7013,20 @@ public sealed class AddonHost
         if (on == (Addon != null)) return;
         Set("On", on ? "1" : "0");
         if (on) Start(); else Stop();
+        Addons.Tell();
     }
 
-    internal ToolStripMenuItem MakeMenu()
+    internal string Name { get { return Addon != null ? Addon.Name : Path.GetFileNameWithoutExtension(File); } }
+
+    // Eintraege des laufenden Addons fuer die Einstellungen
+    internal ContextMenuStrip Items()
     {
-        ToolStripMenuItem top = new ToolStripMenuItem(Path.GetFileNameWithoutExtension(File)), on = new ToolStripMenuItem(L.AddonOn);
-        on.Checked = Addon != null;
-        on.Click += delegate
-        {
-            Turn(Addon == null);
-            if (Error != null) MessageBox.Show(Path.GetFileName(File) + "\n" + Error, "Snipshot");
-        };
-        top.DropDownItems.Add(on);
-        if (Addon != null)
-            try
-            {
-                top.Text = Addon.Name;
-                top.DropDownItems.Add(new ToolStripSeparator());
-                Addon.Menu(top.DropDownItems);
-                string id = Path.GetFileNameWithoutExtension(File);
-                if (Array.Exists(Packs.All, delegate(Pack p) { return p.Id == id; })) top.DropDownItems.Add(Help.Menu("snipshot-" + id.ToLowerInvariant()));
-            }
-            catch (Exception ex) { Error = ex.Message; }
-        if (Old) top.DropDownItems.Add(L.PackNew + " …", null, delegate { if (Addons.Renew != null) Addons.Renew(); });
-        if (Error != null) top.DropDownItems.Add(new ToolStripMenuItem(Error.Split('\n')[0]) { Enabled = false });
-        return top;
+        ContextMenuStrip m = new ContextMenuStrip();
+        try { Addon.Menu(m.Items); }
+        catch (Exception ex) { Error = ex.Message; }
+        string id = Path.GetFileNameWithoutExtension(File);
+        if (Array.Exists(Packs.All, delegate(Pack p) { return p.Id == id; })) m.Items.Add(Help.Menu("snipshot-" + id.ToLowerInvariant()));
+        return m;
     }
 }
 
@@ -7027,6 +7034,9 @@ static class Addons
 {
     static readonly List<AddonHost> all = new List<AddonHost>();
     public static Action Renew;                    // Einrichtung bei den Extras oeffnen
+    public static Action Changed;                  // offene Einstellungen neu lesen
+    public static void Tell() { if (Changed != null) Changed(); }
+    public static AddonHost[] All { get { return all.ToArray(); } }
 
     // Im Hintergrund: passen die Extras noch zu dieser Version? found kommt je Version nur einmal.
     public static void Check(Action found)
@@ -7103,7 +7113,6 @@ static class Addons
         return all.Exists(delegate(AddonHost h) { return h != except && h.Vk == vk && h.Mods == mods; });
     }
 
-    public static void AddMenus(ToolStripItemCollection to) { foreach (AddonHost h in all) to.Add(h.MakeMenu()); }
     public static void LangChanged() { foreach (AddonHost h in all) if (h.Addon != null) try { h.Addon.LangChanged(); } catch { } }
     public static void StopAll() { foreach (AddonHost h in all) h.Stop(); }
 }
@@ -7375,26 +7384,189 @@ static class Tour
     public static void Tell(int what) { if (Did != null) Did(what); }
 }
 
-// ---- Einrichtung ----
-// Beim ersten Start und im Tray-Menue: gefuehrter Test (oder gleich weiter), Design, Extras.
-// Alles ist gezeichnet; Paint sammelt dabei die anklickbaren Flaechen (Spot).
-sealed class SetupForm : Form
+// ---- Gezeichnete Fenster ----
+// Gemeinsames von Einrichtung und Einstellungen. Alles ist gezeichnet; Paint sammelt dabei die anklickbaren Flaechen (Spot).
+abstract class DrawnForm : Form
 {
-    sealed class Spot { public RectangleF R; public string Id; public Action Do; }
+    protected sealed class Spot { public RectangleF R; public string Id; public Action Do; }
 
+    protected readonly List<Spot> spots = new List<Spot>();
+    protected readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
+    protected readonly int f, w, h, pad;
+    protected Font font, strong, big, small;
+    protected string hot, focus;
+    protected volatile bool gone;
+
+    // Groesse in Schrifthoehen. Am Ende des eigenen Konstruktors Dress aufrufen.
+    protected DrawnForm(int wide, int high)
+    {
+        Rectangle wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+        f = Math.Max(13, Math.Min(wa.Width, wa.Height) / 80);
+        pad = f * 5 / 2;
+        w = f * wide;
+        h = f * high;
+        AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.FixedSingle;
+        StartPosition = FormStartPosition.Manual;
+        MaximizeBox = false;
+        Native.SetIcons(this);
+        KeyPreview = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        ClientSize = new Size(w, h);
+        Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
+    }
+
+    protected abstract string Title { get; }
+
+    // Farben, Schriften und Titel; auch nach einem Wechsel von Design oder Sprache
+    public virtual void Dress()
+    {
+        Font[] old = { font, strong, big, small };
+        font = Ui.Regular(f);
+        strong = Ui.Strong(f * 1.1f);
+        big = Ui.Strong(f * 1.8f);
+        small = Ui.Regular(f * 0.88f);
+        foreach (Font o in old) if (o != null) o.Dispose();
+        BackColor = Ui.Panel;
+        Text = Title;
+        if (IsHandleCreated) Ui.DarkTitle(Handle);
+        Invalidate();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Ui.DarkTitle(Handle);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        gone = true;
+        base.OnFormClosed(e);
+        foreach (Font o in new Font[] { font, strong, big, small }) o.Dispose();
+        wrap.Dispose();
+    }
+
+    // Alle Designs als kleine Fenster, drei je Zeile; liefert die untere Kante
+    protected float Looks(Graphics g, float x, float y, float width, float ch, Action<Theme> pick)
+    {
+        const int cols = 3;
+        float gap = f, cw = (width - (cols - 1) * gap) / cols, end = y;
+        for (int i = 0; i < Theme.All.Length; i++)
+        {
+            Theme t = Theme.All[i];
+            RectangleF r = new RectangleF(x + i % cols * (cw + gap), y + i / cols * (ch + gap), cw, ch);
+            Card(g, r, "look" + i, Theme.Now == t, delegate { pick(t); });
+            Sample(g, t, new RectangleF(r.X + f * 0.7f, r.Y + f * 0.7f, cw - f * 1.4f, ch - f * 3.2f));
+            Ui.Str(g, t.Name, font, Ui.Text, r.X + f, r.Bottom - f * 2.3f, f * 2);
+            end = r.Bottom;
+        }
+        return end;
+    }
+
+    // Kleines Fenster in den Farben des Designs
+    protected void Sample(Graphics g, Theme t, RectangleF r)
+    {
+        if (t.FollowsPc) t.FromWindows();
+        Color[] c = Array.ConvertAll(t.Colors.Split(' '), delegate(string x) { return ColorTranslator.FromHtml("#" + x); });
+        float rad = f * 0.5f * t.Shape, x0 = r.X + f * 0.8f;
+        Fill(g, c[0], r, rad);
+        using (GraphicsPath p = Ui.Round(r, rad)) using (Pen e = new Pen(c[14], 1)) g.DrawPath(e, p);
+        using (Font a = new Font(t.FaceStrong, f * 1.5f, GraphicsUnit.Pixel)) Ui.Str(g, "Aa", a, c[4], x0, r.Y + f * 0.5f, f * 2);
+        Fill(g, c[1], new RectangleF(x0, r.Y + f * 2.9f, r.Width - f * 1.6f, f * 1.3f), rad * 0.6f);
+        Fill(g, c[5], new RectangleF(x0 + f * 0.5f, r.Y + f * 3.4f, r.Width * 0.4f, f * 0.3f), 0);
+        RectangleF b = new RectangleF(r.Right - f * 4.6f, r.Bottom - f * 2.1f, f * 3.8f, f * 1.4f);
+        Fill(g, c[6], b, rad * 0.6f);
+        Fill(g, c[7], new RectangleF(b.X + f, b.Y + f * 0.55f, b.Width - 2 * f, f * 0.3f), 0);
+        Ui.Dot(g, c[10], x0, b.Y + f * 0.3f, f * 0.8f);
+        Ui.Dot(g, c[9], x0 + f * 1.2f, b.Y + f * 0.3f, f * 0.8f);
+    }
+
+    protected static void Fill(Graphics g, Color c, RectangleF r, float rad)
+    {
+        using (GraphicsPath p = Ui.Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p);
+    }
+
+    // Knopf, rechtsbuendig an right; liefert seine linke Kante
+    protected float Btn(Graphics g, string text, string id, float right, float y, float bh, bool main, Action what)
+    {
+        float bw = Math.Max(f * 8, Ui.TextW(g, text, font) + f * 3);
+        RectangleF r = new RectangleF(right - bw, y, bw, bh);
+        Ui.FillRound(g, main ? Ui.Accent : Ui.Card, r, f * 0.5f);
+        if (hot == id) Ui.FillRound(g, Ui.Hover(28), r, f * 0.5f);
+        if (!main) Ui.EdgeRound(g, Ui.Border, 1, r, f * 0.5f);
+        Ui.StrC(g, text, font, main ? Ui.OnAccent : Ui.Text, r);
+        Add(g, r, id, what);
+        return r.X;
+    }
+
+    protected void Card(Graphics g, RectangleF r, string id, bool on, Action what)
+    {
+        Ui.FillRound(g, hot == id ? Ui.CardHot : Ui.Card, r, f * 0.6f);
+        Ui.EdgeRound(g, on ? Ui.Accent : Ui.Edge(26), on ? 2 : 1, r, f * 0.6f);
+        Add(g, r, id, what);
+    }
+
+    protected void Add(Graphics g, RectangleF r, string id, Action what)
+    {
+        spots.Add(new Spot { R = r, Id = id, Do = what });
+        if (focus == id) Ui.EdgeRound(g, Ui.Text, 1.5f, RectangleF.Inflate(r, f * 0.25f, f * 0.25f), f * 0.7f);
+    }
+
+    protected void Wrap(Graphics g, string s, Font ft, Color c, RectangleF r)
+    {
+        using (SolidBrush b = new SolidBrush(c)) g.DrawString(s, ft, b, r, wrap);
+    }
+
+    // ---- Bedienen ----
+    protected virtual Spot SpotAt(Point p) { return spots.FindLast(delegate(Spot s) { return s.R.Contains(p); }); }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        Spot s = SpotAt(e.Location);
+        string id = s == null ? null : s.Id;
+        if (id == hot) return;
+        hot = id;
+        Cursor = s == null ? Cursors.Default : Cursors.Hand;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e) { hot = null; Invalidate(); }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        Spot s = e.Button == MouseButtons.Left ? SpotAt(e.Location) : null;
+        focus = null;
+        if (s != null) s.Do();
+        if (!gone) Invalidate();
+    }
+
+    protected override bool ProcessCmdKey(ref Message m, Keys k)
+    {
+        int at = spots.FindIndex(delegate(Spot s) { return s.Id == focus; }), n = spots.Count;
+        if (k == Keys.Escape) Close();
+        else if ((k == Keys.Enter || k == Keys.Space) && at >= 0) spots[at].Do();
+        else if (n > 0 && (k == Keys.Tab || k == Keys.Down || k == Keys.Right)) focus = spots[(at + 1) % n].Id;
+        else if (n > 0 && (k == (Keys.Tab | Keys.Shift) || k == Keys.Up || k == Keys.Left)) focus = spots[at < 0 ? n - 1 : (at + n - 1) % n].Id;
+        else return base.ProcessCmdKey(ref m, k);
+        if (!gone) Invalidate();
+        return true;
+    }
+}
+
+// ---- Einrichtung ----
+// Beim ersten Start und in den Einstellungen: gefuehrter Test (oder gleich weiter), Design, Extras.
+sealed class SetupForm : DrawnForm
+{
     public Action AskKey;                          // Fenster "Taste aendern" fuer die Aufnahmetaste
     public Action<AddonHost, string, int, int, Action<int, int>> AskAddonKey;
     public Action<Theme> Pick;                     // Design gewaehlt
-    readonly List<Spot> spots = new List<Spot>();
     readonly bool[] want = new bool[Packs.All.Length], old = new bool[Packs.All.Length], renew = new bool[Packs.All.Length];
     readonly bool first = !Cfg.Setup;    // erste Einrichtung
     bool? auto;                          // Haken "Mit Windows starten", sobald ihn jemand anfasst
     // Beim ersten Mal vorausgewaehlt, spaeter der wirkliche Stand. Eingetragen wird erst mit "Fertig".
     bool Auto { get { return auto ?? (first || App.AutostartOn()); } }
     int keyVk = 0x56, keyMods = Hot.Win; // Taste fuer den Zwischenablage-Verlauf
-    readonly StringFormat wrap = new StringFormat(StringFormat.GenericTypographic);
-    readonly int f, w, h, pad;
-    Font font, strong, big, small;
     int page;                                      // 0 Auswahl, 1 Design, 2 Tasten, 3 gefuehrter Test, 4 Extras, 5 Schluss
     bool guided;
 #if TEST
@@ -7410,25 +7582,12 @@ sealed class SetupForm : Form
     readonly System.Windows.Forms.Timer ball = new System.Windows.Forms.Timer();
     Toast hint;
     string hintText;
-    string hot, focus, busy, error;
-    volatile bool gone;
+    string busy, error;
 
-    public SetupForm()
+    protected override string Title { get { return L.SetupTitle; } }
+
+    public SetupForm() : base(50, 36)
     {
-        Rectangle wa = Screen.FromPoint(Cursor.Position).WorkingArea;
-        f = Math.Max(13, Math.Min(wa.Width, wa.Height) / 80);
-        pad = f * 5 / 2;
-        w = f * 50;
-        h = f * 36;
-        AutoScaleMode = AutoScaleMode.None;
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        StartPosition = FormStartPosition.Manual;
-        MaximizeBox = false;
-        Native.SetIcons(this);
-        KeyPreview = true;
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
-        ClientSize = new Size(w, h);
-        Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
         for (int i = 0; i < want.Length; i++) want[i] = Addons.IsOn(Packs.All[i].Dll);
         Addons.ReadKey(ClipDll, ref keyVk, ref keyMods);
         ball.Interval = 40;
@@ -7444,27 +7603,6 @@ sealed class SetupForm : Form
         Dress();
     }
 
-    // Farben, Schriften und Titel; auch nach einem Wechsel von Design oder Sprache
-    public void Dress()
-    {
-        Font[] old = { font, strong, big, small };
-        font = Ui.Regular(f);
-        strong = Ui.Strong(f * 1.1f);
-        big = Ui.Strong(f * 1.8f);
-        small = Ui.Regular(f * 0.88f);
-        foreach (Font o in old) if (o != null) o.Dispose();
-        BackColor = Ui.Panel;
-        Text = L.SetupTitle;
-        if (IsHandleCreated) Ui.DarkTitle(Handle);
-        Invalidate();
-    }
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        Ui.DarkTitle(Handle);
-    }
-
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         gone = true;
@@ -7474,8 +7612,6 @@ sealed class SetupForm : Form
         DropPasted();
         ball.Dispose();
         base.OnFormClosed(e);
-        foreach (Font o in new Font[] { font, strong, big, small }) o.Dispose();
-        wrap.Dispose();
     }
 
     // ---- Zeichnen ----
@@ -7900,42 +8036,7 @@ sealed class SetupForm : Form
         Go(tour ? 3 : 4);
     }
 
-    void PaintLooks(Graphics g)
-    {
-        const int cols = 3;
-        float gap = f, cw = (w - 2 * pad - (cols - 1) * gap) / cols, ch = f * 10.6f;
-        for (int i = 0; i < Theme.All.Length; i++)
-        {
-            Theme t = Theme.All[i];
-            RectangleF r = new RectangleF(pad + i % cols * (cw + gap), f * 7.4f + i / cols * (ch + gap), cw, ch);
-            Card(g, r, "look" + i, Theme.Now == t, delegate { Pick(t); });
-            Sample(g, t, new RectangleF(r.X + f * 0.7f, r.Y + f * 0.7f, cw - f * 1.4f, ch - f * 3.2f));
-            Ui.Str(g, t.Name, font, Ui.Text, r.X + f, r.Bottom - f * 2.3f, f * 2);
-        }
-    }
-
-    // Kleines Fenster in den Farben des Designs
-    void Sample(Graphics g, Theme t, RectangleF r)
-    {
-        if (t.FollowsPc) t.FromWindows();
-        Color[] c = Array.ConvertAll(t.Colors.Split(' '), delegate(string x) { return ColorTranslator.FromHtml("#" + x); });
-        float rad = f * 0.5f * t.Shape, x0 = r.X + f * 0.8f;
-        Fill(g, c[0], r, rad);
-        using (GraphicsPath p = Ui.Round(r, rad)) using (Pen e = new Pen(c[14], 1)) g.DrawPath(e, p);
-        using (Font a = new Font(t.FaceStrong, f * 1.5f, GraphicsUnit.Pixel)) Ui.Str(g, "Aa", a, c[4], x0, r.Y + f * 0.5f, f * 2);
-        Fill(g, c[1], new RectangleF(x0, r.Y + f * 2.9f, r.Width - f * 1.6f, f * 1.3f), rad * 0.6f);
-        Fill(g, c[5], new RectangleF(x0 + f * 0.5f, r.Y + f * 3.4f, r.Width * 0.4f, f * 0.3f), 0);
-        RectangleF b = new RectangleF(r.Right - f * 4.6f, r.Bottom - f * 2.1f, f * 3.8f, f * 1.4f);
-        Fill(g, c[6], b, rad * 0.6f);
-        Fill(g, c[7], new RectangleF(b.X + f, b.Y + f * 0.55f, b.Width - 2 * f, f * 0.3f), 0);
-        Ui.Dot(g, c[10], x0, b.Y + f * 0.3f, f * 0.8f);
-        Ui.Dot(g, c[9], x0 + f * 1.2f, b.Y + f * 0.3f, f * 0.8f);
-    }
-
-    static void Fill(Graphics g, Color c, RectangleF r, float rad)
-    {
-        using (GraphicsPath p = Ui.Round(r, rad)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, p);
-    }
+    void PaintLooks(Graphics g) { Looks(g, pad, f * 7.4f, w - 2 * pad, f * 10.6f, Pick); }
 
     static string ClipDll { get { return Path.Combine(Packs.Folder, "Clipboard.dll"); } }
 
@@ -8029,69 +8130,13 @@ sealed class SetupForm : Form
         return x + f;
     }
 
-    // Knopf, rechtsbuendig an right; liefert seine linke Kante
-    float Btn(Graphics g, string text, string id, float right, float y, float bh, bool main, Action what)
-    {
-        float bw = Math.Max(f * 8, Ui.TextW(g, text, font) + f * 3);
-        RectangleF r = new RectangleF(right - bw, y, bw, bh);
-        Ui.FillRound(g, main ? Ui.Accent : Ui.Card, r, f * 0.5f);
-        if (hot == id) Ui.FillRound(g, Ui.Hover(28), r, f * 0.5f);
-        if (!main) Ui.EdgeRound(g, Ui.Border, 1, r, f * 0.5f);
-        Ui.StrC(g, text, font, main ? Ui.OnAccent : Ui.Text, r);
-        Add(g, r, id, what);
-        return r.X;
-    }
-
-    void Card(Graphics g, RectangleF r, string id, bool on, Action what)
-    {
-        Ui.FillRound(g, hot == id ? Ui.CardHot : Ui.Card, r, f * 0.6f);
-        Ui.EdgeRound(g, on ? Ui.Accent : Ui.Edge(26), on ? 2 : 1, r, f * 0.6f);
-        Add(g, r, id, what);
-    }
-
-    void Add(Graphics g, RectangleF r, string id, Action what)
-    {
-        spots.Add(new Spot { R = r, Id = id, Do = what });
-        if (focus == id) Ui.EdgeRound(g, Ui.Text, 1.5f, RectangleF.Inflate(r, f * 0.25f, f * 0.25f), f * 0.7f);
-    }
-
-    void Wrap(Graphics g, string s, Font ft, Color c, RectangleF r)
-    {
-        using (SolidBrush b = new SolidBrush(c)) g.DrawString(s, ft, b, r, wrap);
-    }
-
-    // ---- Bedienen ----
-    Spot SpotAt(Point p) { return spots.FindLast(delegate(Spot s) { return s.R.Contains(p); }); }
-
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        Spot s = SpotAt(e.Location);
-        string id = s == null ? null : s.Id;
-        if (id == hot) return;
-        hot = id;
-        Cursor = s == null ? Cursors.Default : Cursors.Hand;
-        Invalidate();
-    }
-
-    protected override void OnMouseLeave(EventArgs e) { hot = null; Invalidate(); }
-
-    protected override void OnMouseDown(MouseEventArgs e)
-    {
-        Spot s = e.Button == MouseButtons.Left ? SpotAt(e.Location) : null;
-        focus = null;
-        if (s != null) s.Do();
-        if (!gone) Invalidate();
-    }
-
     protected override bool ProcessCmdKey(ref Message m, Keys k)
     {
-        int at = spots.FindIndex(delegate(Spot s) { return s.Id == focus; }), n = spots.Count;
-        if (k == Keys.Escape) Close();
-        else if (k == (Keys.Control | Keys.V) && page == 3 && part == 2) Paste();
-        else if (k == Keys.Enter && at < 0) { if (busy == null && (page != 3 || (part < 2 ? At == 4 : part > 2 || pasted != null))) Next(); }
-        else if ((k == Keys.Enter || k == Keys.Space) && at >= 0) spots[at].Do();
-        else if (n > 0 && (k == Keys.Tab || k == Keys.Down || k == Keys.Right)) focus = spots[(at + 1) % n].Id;
-        else if (n > 0 && (k == (Keys.Tab | Keys.Shift) || k == Keys.Up || k == Keys.Left)) focus = spots[at < 0 ? n - 1 : (at + n - 1) % n].Id;
+        if (k == (Keys.Control | Keys.V) && page == 3 && part == 2) Paste();
+        else if (k == Keys.Enter && !spots.Exists(delegate(Spot s) { return s.Id == focus; }))
+        {
+            if (busy == null && (page != 3 || (part < 2 ? At == 4 : part > 2 || pasted != null))) Next();
+        }
         else return base.ProcessCmdKey(ref m, k);
         if (!gone) Invalidate();
         return true;
@@ -8103,7 +8148,15 @@ sealed class SetupForm : Form
         else Go(page == 4 && !guided ? 2 : page - 1);
     }
 
-    public void Extras() { guided = false; Go(4); }
+    // id: dieses Extra gleich anhaken, zum Laden oder Aktualisieren
+    public void Extras(string id = null)
+    {
+        if (busy != null) return;
+        int at = Array.FindIndex(Packs.All, delegate(Pack p) { return p.Id == id; });
+        if (at >= 0) { want[at] = true; renew[at] = old[at]; }
+        guided = false;
+        Go(4);
+    }
 
     void Go(int to)
     {
@@ -8186,6 +8239,383 @@ sealed class SetupForm : Form
     }
 }
 
+// ---- Einstellungen ----
+// Im Tray-Menue: vier Bereiche, jede Aenderung gilt sofort. Das Fenster gibt es nur, solange es offen ist.
+// Die Extras liefern ihre Eintraege selbst (Addon.Menu); Schalter, Knoepfe und Untermenues entstehen daraus.
+sealed class SettingsForm : DrawnForm
+{
+    sealed class Row
+    {
+        public string Text;
+        public ToolStripItem Item;
+        public bool Flag, On;                      // Schalter und sein Stand
+        public ContextMenuStrip Drop;              // Untermenue
+    }
+
+    sealed class Extra
+    {
+        public Pack Pack;                          // null: fremdes Addon
+        public AddonHost Host;                     // null: noch nicht geladen
+        public ContextMenuStrip Strip;             // haelt die Eintraege am Leben
+        public readonly List<Row> Rows = new List<Row>();
+        public string Name { get { return Pack != null ? L.PackName(Pack.Id) : Host.Name; } }
+        public string Key { get { return Pack != null ? Pack.Id : Path.GetFileName(Host.File); } }
+        public bool On { get { return Host != null && Host.Addon != null; } }
+    }
+
+    public Action AskKey, OpenSetup;
+    public Action<Theme> Pick;
+    public Action<string> Speak, GetPack;          // Sprache gewaehlt; Extra laden oder aktualisieren
+    readonly List<Extra> extras = new List<Extra>();
+    readonly float nav, left, wide, top;           // Breite der Leiste, dann der Inhalt
+    int page;                                      // 0 Aufnahme, 1 Aussehen, 2 Extras, 3 Allgemein
+    float scroll, full;                            // nur wenn die Extras nicht ins Fenster passen
+
+    public SettingsForm() : base(50, 36)
+    {
+        nav = f * 12.5f;
+        left = nav + f * 2;
+        wide = w - left - f * 2;
+        top = f * 6;
+        Dress();
+    }
+
+    protected override string Title { get { return "Snipshot – " + L.Settings; } }
+
+    public override void Dress() { Fresh(); base.Dress(); }
+
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); Fresh(); }      // vielleicht hat die Einrichtung etwas geaendert
+
+    protected override void OnFormClosed(FormClosedEventArgs e) { base.OnFormClosed(e); Drop(); }
+
+    void Go(int to)
+    {
+        page = to;
+        scroll = 0;
+        Fresh();
+    }
+
+    void Drop()
+    {
+        foreach (Extra x in extras)
+        {
+            foreach (Row r in x.Rows) if (r.Drop != null) r.Drop.Dispose();
+            if (x.Strip != null) x.Strip.Dispose();
+        }
+        extras.Clear();
+    }
+
+    // Stand der Extras neu lesen
+    public void Fresh()
+    {
+        if (gone) return;
+        Drop();
+        if (page == 2)
+        {
+            foreach (Pack p in Packs.All) extras.Add(new Extra { Pack = p, Host = p.Here ? Addons.Of(p.Dll) : null });
+            foreach (AddonHost a in Addons.All) if (!extras.Exists(delegate(Extra x) { return x.Host == a; }) && File.Exists(a.File)) extras.Add(new Extra { Host = a });
+            foreach (Extra x in extras) if (x.On) Fill(x);
+        }
+        Invalidate();
+    }
+
+    static void Fill(Extra x)
+    {
+        x.Strip = x.Host.Items();
+        foreach (ToolStripItem i in x.Strip.Items)
+        {
+            if (i is ToolStripSeparator) continue;
+            ToolStripMenuItem m = i as ToolStripMenuItem;
+            Row r = new Row { Item = i, Text = (i.Text ?? "").Replace("&&", "&"), On = m != null && m.Checked };
+            r.Flag = r.On || i.Tag == AddonHost.Flag;
+            if (m != null && m.HasDropDownItems)
+            {
+                ToolStripItem[] all = new ToolStripItem[m.DropDownItems.Count];
+                m.DropDownItems.CopyTo(all, 0);
+                r.Drop = new ContextMenuStrip();
+                r.Drop.Renderer = new DarkRenderer();
+                r.Drop.Items.AddRange(all);
+            }
+            x.Rows.Add(r);
+        }
+    }
+
+    // ---- Zeichnen ----
+    protected override void OnPaint(PaintEventArgs pe)
+    {
+        Graphics g = pe.Graphics;
+        g.Clear(Ui.Panel);
+        Ui.Soft(g);
+        spots.Clear();
+        string[] name = { L.TabCapture, L.TabLook, L.SetupExtrasTab, L.TabGeneral };
+        Ui.Box(g, Ui.Card, new RectangleF(0, 0, nav, h));
+        int box = (int)(f * 2.2f);
+        IntPtr icon = Native.AppIcon(box);
+        if (icon != IntPtr.Zero) using (Icon o = Icon.FromHandle(icon)) g.DrawIcon(o, new Rectangle((int)(f * 1.4f), (int)(f * 1.9f), box, box));
+        Ui.Str(g, "Snipshot", strong, Ui.Text, f * 4.2f, f * 1.9f, box);
+        for (int i = 0; i < 4; i++)
+        {
+            int to = i;
+            RectangleF r = new RectangleF(f * 0.8f, top + i * f * 3.2f, nav - f * 1.6f, f * 2.8f);
+            if (i == page) Ui.FillRound(g, Ui.Accent, r, f * 0.5f);
+            else if (hot == "nav" + i) Ui.FillRound(g, Ui.Hover(28), r, f * 0.5f);
+            Ui.Str(g, name[i], font, i == page ? Ui.OnAccent : Ui.Text, r.X + f, r.Y, r.Height);
+            Add(g, r, "nav" + i, delegate { Go(to); });
+        }
+        Ui.Str(g, Packs.Tag, small, Ui.Sub, f * 1.8f, h - f * 3, f * 2);
+        Ui.Str(g, name[page], big, Ui.Text, left, f * 1.6f, f * 3);
+        if (page == 0) PaintCapture(g); else if (page == 1) PaintLook(g); else if (page == 2) PaintExtras(g); else PaintGeneral(g);
+    }
+
+    void PaintCapture(Graphics g)
+    {
+        float y = top;
+        double[] secs = { 0, 1, 2, 3, 5, 10 };
+        int[] fps = { 5, 10, 15, 20 };
+        RectangleF r = Group(g, ref y, 6.2f);
+        Head(g, r, L.Duration, null);
+        Segments(g, r, "dur", Array.ConvertAll(secs, delegate(double s) { return s == 0 ? L.Image1 : s + " s"; }), Array.FindIndex(secs, delegate(double s) { return Math.Abs(Cfg.Seconds - s) < 0.01; }),
+            delegate(int i) { Cfg.Seconds = secs[i]; Cfg.Save(); });
+        r = Group(g, ref y, 6.2f);
+        Head(g, r, L.PerSecond, null);
+        Segments(g, r, "fps", Array.ConvertAll(fps, delegate(int n) { return n.ToString(); }), Array.IndexOf(fps, Cfg.Fps), delegate(int i) { Cfg.Fps = fps[i]; Cfg.Save(); });
+        Flip(g, ref y, "cursor", L.WithCursor, null, Cfg.Cursor, delegate { Cfg.Cursor = !Cfg.Cursor; Cfg.Save(); });
+        r = Group(g, ref y, 4.8f);
+        Head(g, r, L.SnapKey + ": " + Hot.Name, Hot.HistoryKey ? L.History + ": " + Hot.HistoryName : L.HistoryByTray);
+        Btn(g, L.KeysChange, "change", r.Right - f * 1.2f, r.Y + f * 1.15f, f * 2.5f, false, AskKey);
+    }
+
+    void PaintLook(Graphics g)
+    {
+        float y = Looks(g, left, top, wide, f * 9.6f, Pick) + f;
+        RectangleF r = Group(g, ref y, 6.2f);
+        Head(g, r, L.Language, null);
+        string[] names = new string[L.Codes.Length];
+        for (int i = 0; i < names.Length; i++) names[i] = L.CodeName(i);
+        Segments(g, r, "lang", names, Array.IndexOf(L.Codes, Cfg.Language), delegate(int i) { Speak(L.Codes[i]); });
+    }
+
+    void PaintGeneral(Graphics g)
+    {
+        float y = top;
+        Flip(g, ref y, "auto", L.Autostart, L.EndAuto, App.AutostartOn(), delegate { App.SetAutostart(!App.AutostartOn()); });
+        RectangleF r = Group(g, ref y, 6.2f);
+        Head(g, r, L.KeepIn, null);
+        float x = r.X + f * 1.2f;
+        x = Keep(g, "keep0", L.ImageFiles, Cfg.KeepImages, x, r, delegate { Cfg.KeepImages = !Cfg.KeepImages; });
+        x = Keep(g, "keep1", "GIFs", Cfg.KeepGifs, x, r, delegate { Cfg.KeepGifs = !Cfg.KeepGifs; });
+        Keep(g, "keep2", L.TextFiles, Cfg.KeepTexts, x, r, delegate { Cfg.KeepTexts = !Cfg.KeepTexts; });
+        r = Group(g, ref y, 4.8f);
+        float edge = Btn(g, L.Open, "folder", r.Right - f * 1.2f, r.Y + f * 1.15f, f * 2.5f, false, delegate
+        {
+            try { Directory.CreateDirectory(Cfg.SaveDir); Process.Start(Cfg.SaveDir); } catch { }
+        });
+        Head(g, r, L.FolderName, null);
+        using (StringFormat cut = new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisPath, LineAlignment = StringAlignment.Center })
+        using (SolidBrush b = new SolidBrush(Ui.Sub))
+            g.DrawString(Cfg.SaveDir, small, b, new RectangleF(r.X + f * 1.05f, r.Y + f * 2.5f, edge - r.X - f * 2, f * 1.6f), cut);
+        r = Group(g, ref y, 4.8f);
+        Head(g, r, L.SetupMenu, L.SetupAgain);
+        Btn(g, L.Open, "setup", r.Right - f * 1.2f, r.Y + f * 1.15f, f * 2.5f, false, OpenSetup);
+    }
+
+    // Kasten ueber die ganze Breite; y rueckt weiter
+    RectangleF Group(Graphics g, ref float y, float high)
+    {
+        RectangleF r = new RectangleF(left, y, wide, f * high);
+        Ui.FillRound(g, Ui.Card, r, f * 0.6f);
+        Ui.EdgeRound(g, Ui.Edge(26), 1, r, f * 0.6f);
+        y = r.Bottom + f * 0.8f;
+        return r;
+    }
+
+    void Head(Graphics g, RectangleF r, string text, string sub)
+    {
+        Ui.Str(g, text, strong, Ui.Text, r.X + f * 1.2f, r.Y + f * 0.6f, f * 2);
+        if (sub != null) Ui.Str(g, sub, small, Ui.Sub, r.X + f * 1.2f, r.Y + f * 2.5f, f * 1.6f);
+    }
+
+    // Kasten, der als Ganzes ein Schalter ist
+    void Flip(Graphics g, ref float y, string id, string text, string sub, bool on, Action what)
+    {
+        RectangleF r = Group(g, ref y, sub == null ? 3.4f : 4.8f);
+        Card(g, r, id, false, what);
+        Head(g, sub == null ? new RectangleF(r.X, r.Y + f * 0.1f, r.Width, r.Height) : r, text, sub);
+        Tick(g, on, r.Right - f * 2.7f, r.Y + r.Height / 2);
+    }
+
+    void Tick(Graphics g, bool on, float x, float mid) { Ui.CheckBox(g, on, Ui.Sub, Math.Max(1.5f, f / 9f), new RectangleF(x, mid - f * 0.75f, f * 1.5f, f * 1.5f)); }
+
+    // Eins aus mehreren, zweite Zeile eines Kastens
+    void Segments(Graphics g, RectangleF r, string id, string[] text, int sel, Action<int> what)
+    {
+        float x = r.X + f * 1.2f;
+        for (int i = 0; i < text.Length; i++)
+        {
+            int at = i;
+            RectangleF b = new RectangleF(x, r.Y + f * 3, Math.Max(f * 3.4f, Ui.TextW(g, text[i], font) + f * 1.8f), f * 2.3f);
+            Ui.FillRound(g, i == sel ? Ui.Accent : hot == id + i ? Ui.CardHot : Ui.Panel, b, f * 0.5f);
+            if (i != sel) Ui.EdgeRound(g, Ui.Border, 1, b, f * 0.5f);
+            Ui.StrC(g, text[i], font, i == sel ? Ui.OnAccent : Ui.Text, b);
+            Add(g, b, id + i, delegate { what(at); });
+            x = b.Right + f * 0.6f;
+        }
+    }
+
+    // Was in den Verlauf kommt. Schon Gespeichertes bleibt.
+    float Keep(Graphics g, string id, string text, bool on, float x, RectangleF r, Action flip)
+    {
+        return Check(g, id, text, on, x, r.Y + f * 3, delegate
+        {
+            flip();
+            Cfg.Save();
+            if (History.Changed != null) History.Changed();
+        }) + f;
+    }
+
+    // Kaestchen mit Text; liefert die rechte Kante
+    float Check(Graphics g, string id, string text, bool on, float x, float y, Action what)
+    {
+        RectangleF b = new RectangleF(x - f * 0.4f, y, Ui.TextW(g, text, font) + f * 3.2f, f * 2.3f);
+        if (hot == id) Ui.FillRound(g, Ui.CardHot, b, f * 0.5f);
+        Tick(g, on, x, y + b.Height / 2);
+        Ui.Str(g, text, font, Ui.Text, x + f * 2.2f, y, b.Height);
+        Add(g, b, id, what);
+        return b.Right;
+    }
+
+    // ---- Extras ----
+    void PaintExtras(Graphics g)
+    {
+        float room = h - top - f, y = top - scroll;
+        GraphicsState st = g.Save();
+        g.SetClip(new RectangleF(left - f, top - f * 0.4f, w - left + f, room + f * 0.8f));
+        foreach (Extra x in extras)
+        {
+            float high = Body(g, x, y, false);
+            RectangleF r = Group(g, ref y, high / f);
+            Body(g, x, r.Y, true);
+        }
+        g.Restore(st);
+        full = y + scroll - top - f * 0.8f;
+        if (full <= room) return;
+        float bar = room * room / full;
+        Ui.FillRound(g, Ui.Hover(90), new RectangleF(w - f, top + scroll / full * room, f * 0.35f, bar), f * 0.17f);
+    }
+
+    // Ein Extra: oben Name und Schalter, darunter was es selbst mitbringt. Liefert die Hoehe; draw: false misst nur.
+    float Body(Graphics g, Extra x, float y0, bool draw)
+    {
+        float inner = left + f * 1.2f, right = left + wide - f * 1.2f, y = y0 + f * 0.6f;
+        string key = x.Key;
+        if (x.Host == null)                        // noch nicht geladen
+        {
+            string size = x.Pack.Bytes / 1024 + " KB";
+            if (draw)
+            {
+                Ui.Str(g, x.Name, strong, Ui.Text, inner, y, f * 2);
+                float l = Btn(g, L.PackGet, "get" + key, right, y, f * 2.5f, false, delegate { GetPack(x.Pack.Id); });
+                Ui.Str(g, size, small, Ui.Sub, l - f * 0.8f - Ui.TextW(g, size, small), y, f * 2.5f);
+            }
+            return y + f * 2.8f + About(g, x, inner, y + f * 2.8f, right - inner, draw) + f * 0.9f - y0;
+        }
+        if (draw)
+        {
+            RectangleF head = new RectangleF(left + f * 0.4f, y0 + f * 0.4f, wide - f * 0.8f, f * 2.4f);
+            if (hot == "on" + key) Ui.FillRound(g, Ui.CardHot, head, f * 0.5f);
+            Ui.Str(g, x.Name, strong, Ui.Text, inner, y, f * 2);
+            Tick(g, x.On, right - f * 1.5f, y + f);
+            Add(g, head, "on" + key, delegate { x.Host.Turn(!x.On); Fresh(); });
+        }
+        y += f * 2.5f;
+        if (!x.On && x.Pack != null) y += About(g, x, inner, y + f * 0.2f, right - inner, draw) + f * 0.4f;
+        foreach (Row r in x.Rows)
+        {
+            if (!r.Flag) continue;
+            Row now = r;
+            if (draw) Check(g, key + ":" + r.Text, r.Text, r.On, inner, y, delegate { Press(now, 0, 0); });
+            y += f * 2.6f;
+        }
+        float bx = inner, bh = f * 2.3f;
+        bool any = false;
+        List<Row> knobs = x.Rows.FindAll(delegate(Row r) { return !r.Flag; });
+        if (x.Host.Old) knobs.Insert(0, new Row { Text = L.PackNew + " …" });
+        foreach (Row r in knobs)
+        {
+            Row now = r;
+            float bw = Ui.TextW(g, r.Text, font) + f * (r.Drop == null ? 1.8f : 3);
+            if (bx > inner && bx + bw > right) { bx = inner; y += bh + f * 0.6f; }
+            if (!any) y += f * 0.4f;
+            any = true;
+            RectangleF b = new RectangleF(bx, y, bw, bh);
+            string id = key + ":" + r.Text;
+            bool live = r.Item == null || r.Item.Enabled;
+            if (draw)
+            {
+                Ui.FillRound(g, live && hot == id ? Ui.CardHot : Ui.Panel, b, f * 0.5f);
+                Ui.EdgeRound(g, Ui.Border, 1, b, f * 0.5f);
+                Ui.Str(g, r.Text, font, live ? Ui.Text : Ui.Sub, b.X + f * 0.9f, b.Y, b.Height);
+                if (r.Drop != null) Ui.Icon(g, "L 20 35 50 65 80 35", Ui.Sub, Math.Max(1.5f, f / 9f), b.Right - f * 1.8f, b.Y + f * 0.7f, f);
+                if (live) Add(g, b, id, delegate { if (now.Item == null) GetPack(x.Pack.Id); else Press(now, b.X, b.Bottom); });
+            }
+            bx = b.Right + f * 0.6f;
+        }
+        if (any) y += bh + f * 0.4f;
+        string note = x.Host.Error != null ? x.Host.Error.Split('\n')[0] : x.Pack != null && x.Pack.Waits ? L.PackWaits : null;
+        if (note != null)
+        {
+            SizeF s = g.MeasureString(note, small, (int)(right - inner), wrap);
+            if (draw) Wrap(g, note, small, x.Host.Error != null ? Ui.Warn : Ui.Sub, new RectangleF(inner, y + f * 0.3f, right - inner, s.Height + f));
+            y += s.Height + f * 0.5f;
+        }
+        return y + f * 0.6f - y0;
+    }
+
+    float About(Graphics g, Extra x, float at, float y, float width, bool draw)
+    {
+        string t = L.PackText(x.Pack.Id);
+        float high = g.MeasureString(t, font, (int)width, wrap).Height;
+        if (draw) Wrap(g, t, font, Ui.Sub, new RectangleF(at, y, width, high + f));
+        return high;
+    }
+
+    // Erst nach dem Mausklick: manche Eintraege oeffnen ein Fenster und warten darauf
+    void Press(Row r, float x, float y)
+    {
+        BeginInvoke((MethodInvoker)delegate
+        {
+            if (gone || r.Item.IsDisposed) return;
+            if (r.Drop != null) { r.Drop.Show(this, new Point((int)x, (int)y + 2)); return; }
+            r.Item.PerformClick();
+            Fresh();
+        });
+    }
+
+    // ---- Bedienen ----
+    float Most { get { return page == 2 ? Math.Max(0, full - (h - top - f)) : 0; } }
+
+    protected override Spot SpotAt(Point p) { return p.X > nav && p.Y < top - f * 0.4f ? null : base.SpotAt(p); }      // weggeschoben heisst nicht anklickbar
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        scroll = Math.Max(0, Math.Min(Most, scroll - e.Delta / 120f * f * 3));
+        Invalidate();
+    }
+
+    protected override bool ProcessCmdKey(ref Message m, Keys k)
+    {
+        bool done = base.ProcessCmdKey(ref m, k);
+        Spot s = gone || focus == null || focus.StartsWith("nav") ? null : spots.Find(delegate(Spot q) { return q.Id == focus; });
+        if (s != null && Most > 0)
+        {
+            if (s.R.Y < top) scroll -= top - s.R.Y;
+            else if (s.R.Bottom > h - f) scroll += s.R.Bottom - (h - f);
+            scroll = Math.Max(0, Math.Min(Most, scroll));
+        }
+        return done;
+    }
+}
+
 sealed class App : ApplicationContext
 {
     SetupForm setup;
@@ -8206,6 +8636,34 @@ sealed class App : ApplicationContext
         setup.Show();
         setup.Activate();
         Native.SetForegroundWindow(setup.Handle);
+    }
+
+    SettingsForm settings;
+
+    void ShowSettings()
+    {
+        if (settings != null)
+        {
+            if (settings.WindowState == FormWindowState.Minimized) settings.WindowState = FormWindowState.Normal;
+            settings.Activate();
+            return;
+        }
+        settings = new SettingsForm();
+        settings.Pick = SetTheme;
+        settings.Speak = SetLanguage;
+        settings.AskKey = ChangeKey;
+        settings.OpenSetup = ShowSetup;
+        settings.GetPack = delegate(string id) { ShowSetup(); setup.Extras(id); };
+        Addons.Changed = settings.Fresh;
+        settings.FormClosed += delegate
+        {
+            settings = null;
+            Addons.Changed = null;
+            sync.BeginInvoke((MethodInvoker)Trim);
+        };
+        settings.Show();
+        settings.Activate();
+        Native.SetForegroundWindow(settings.Handle);
     }
 
     HistoryForm history;
@@ -8279,20 +8737,6 @@ sealed class App : ApplicationContext
         return h == IntPtr.Zero ? SystemIcons.Application : Icon.FromHandle(h);
     }
 
-    // Schalter: was in den Verlauf kommt. Schon Gespeichertes bleibt.
-    static void AddKeep(ToolStripMenuItem to, string text, bool on, MethodInvoker flip)
-    {
-        ToolStripMenuItem it = new ToolStripMenuItem(text);
-        it.Checked = on;
-        it.Click += delegate
-        {
-            flip();
-            Cfg.Save();
-            if (History.Changed != null) History.Changed();
-        };
-        to.DropDownItems.Add(it);
-    }
-
     void BuildMenu()
     {
         ContextMenuStrip m = tray.ContextMenuStrip;
@@ -8301,73 +8745,7 @@ sealed class App : ApplicationContext
         m.Items.Add(L.HistoryMenu, null, delegate { ShowHistory(); });
         m.Items.Add(L.OpenImage, null, delegate { PickImage(); });
         m.Items.Add(new ToolStripSeparator());
-
-        ToolStripMenuItem dur = new ToolStripMenuItem(L.Duration);
-        foreach (double s in new double[] { 0, 1, 2, 3, 5, 10 })
-        {
-            double val = s;
-            ToolStripMenuItem it = new ToolStripMenuItem(val == 0 ? L.Instant : L.Seconds(val));
-            it.Checked = Math.Abs(Cfg.Seconds - val) < 0.01;
-            it.Click += delegate { Cfg.Seconds = val; Cfg.Save(); };
-            dur.DropDownItems.Add(it);
-        }
-        m.Items.Add(dur);
-
-        ToolStripMenuItem fps = new ToolStripMenuItem(L.PerSecond);
-        foreach (int n in new int[] { 5, 10, 15, 20 })
-        {
-            int val = n;
-            ToolStripMenuItem it = new ToolStripMenuItem(val.ToString());
-            it.Checked = Cfg.Fps == val;
-            it.Click += delegate { Cfg.Fps = val; Cfg.Save(); };
-            fps.DropDownItems.Add(it);
-        }
-        m.Items.Add(fps);
-
-        ToolStripMenuItem ptr = new ToolStripMenuItem(L.WithCursor);
-        ptr.Checked = Cfg.Cursor;
-        ptr.Click += delegate { Cfg.Cursor = !Cfg.Cursor; Cfg.Save(); };
-        m.Items.Add(ptr);
-        Addons.AddMenus(m.Items);
-        ToolStripMenuItem keep = new ToolStripMenuItem(L.KeepIn);
-        AddKeep(keep, L.ImageFiles, Cfg.KeepImages, delegate { Cfg.KeepImages = !Cfg.KeepImages; });
-        AddKeep(keep, "GIFs", Cfg.KeepGifs, delegate { Cfg.KeepGifs = !Cfg.KeepGifs; });
-        AddKeep(keep, L.TextFiles, Cfg.KeepTexts, delegate { Cfg.KeepTexts = !Cfg.KeepTexts; });
-        m.Items.Add(keep);
-        m.Items.Add(L.ChangeKey, null, delegate { ChangeKey(); });
-
-        ToolStripMenuItem auto = new ToolStripMenuItem(L.Autostart);
-        auto.Checked = AutostartOn();
-        auto.Click += delegate { SetAutostart(!AutostartOn()); };
-        m.Items.Add(auto);
-
-        ToolStripMenuItem look = new ToolStripMenuItem(L.Design);
-        foreach (Theme t in Theme.All)
-        {
-            Theme val = t;
-            ToolStripMenuItem it = new ToolStripMenuItem(val.Name);
-            it.Checked = Theme.Now == val;
-            it.Click += delegate { SetTheme(val); };
-            look.DropDownItems.Add(it);
-        }
-        m.Items.Add(look);
-
-        ToolStripMenuItem lang = new ToolStripMenuItem(L.Language);
-        for (int i = 0; i < L.Codes.Length; i++)
-        {
-            string code = L.Codes[i];
-            ToolStripMenuItem it = new ToolStripMenuItem(L.CodeName(i));
-            it.Checked = Cfg.Language == code;
-            it.Click += delegate { SetLanguage(code); };
-            lang.DropDownItems.Add(it);
-        }
-        m.Items.Add(lang);
-
-        m.Items.Add(L.OpenFolder, null, delegate
-        {
-            try { Directory.CreateDirectory(Cfg.SaveDir); Process.Start(Cfg.SaveDir); } catch { }
-        });
-        m.Items.Add(L.SetupMenu, null, delegate { ShowSetup(); });
+        m.Items.Add(L.Settings + " …", null, delegate { ShowSettings(); });
         m.Items.Add(Help.Menu("snipshot"));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(L.Exit, null, delegate { ExitThread(); });
@@ -8396,6 +8774,7 @@ sealed class App : ApplicationContext
         if (overlay != null) overlay.ThemeChanged();
         if (history != null) history.ThemeChanged();
         if (setup != null) setup.Dress();
+        if (settings != null) settings.Dress();
         Addons.LangChanged();                      // offene Fenster der Addons neu zeichnen
     }
 
@@ -8416,6 +8795,7 @@ sealed class App : ApplicationContext
         HistoryForm hf = history;
         if (hf != null) hf.LangChanged();
         if (setup != null) setup.Dress();
+        if (settings != null) settings.Dress();
         Addons.LangChanged();
     }
 
@@ -8438,6 +8818,7 @@ sealed class App : ApplicationContext
             SetTip();
             if (history != null) history.Invalidate();
             if (setup != null) setup.Invalidate();
+            if (settings != null) settings.Invalidate();
             return L.KeySet;
         }));
     }

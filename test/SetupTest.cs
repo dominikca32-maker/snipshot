@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 // Prueft Einrichtung und Nachladen auf einer eigenen Window Station (unsichtbar, eigene Zwischenablage). Start: test\setup.ps1
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.IO; using System.Net; using System.Reflection; using System.Threading; using System.Windows.Forms;
 static class SetupTest {
@@ -42,6 +42,36 @@ static class SetupTest {
     }
     o.HandleKey(Keys.Escape, false, false); Pump(50); if (Get<Overlay>(app, "overlay") != null) { o.HandleKey(Keys.Escape, false, false); Pump(50); } save.CopyTo(did, 0); f.Location = was; Pump(50);
   }
+  static void Draw(Form f) { using (Bitmap b = new Bitmap(f.Width, f.Height)) f.DrawToBitmap(b, new Rectangle(0, 0, f.Width, f.Height)); }      // hier kommt kein WM_PAINT
+  static void Tap(Form f, string id) { Pump(30); Draw(f); object hit = null; foreach (object o in Get<System.Collections.IList>(f, "spots")) if (Get<string>(o, "Id") == id) { RectangleF q = Get<RectangleF>(o, "R"); hit = f.GetType().GetMethod("SpotAt", Any).Invoke(f, new object[] { Point.Round(new PointF(q.X + q.Width / 2, q.Y + q.Height / 2)) }); break; } Ok(hit != null && Get<string>(hit, "Id") == id, "Klick trifft " + id); if (hit != null) Get<Action>(hit, "Do")(); Pump(60); if (!f.IsDisposed) Draw(f); }
+  static string Ini() { return File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini")); }
+  static bool Has(Form f, string id) { Pump(30); Draw(f); foreach (object o in Get<System.Collections.IList>(f, "spots")) if (Get<string>(o, "Id") == id) return true; return false; }
+  // Einstellungsfenster: jede Einstellung aus dem alten Tray-Menue, dazu die der Extras
+  static void Einstellungen(App app, List<AddonHost> all, ContextMenuStrip tm) {
+    foreach (ToolStripItem i in tm.Items) if (i.Text.StartsWith(L.Settings)) i.PerformClick(); Pump(100); SettingsForm s = Get<SettingsForm>(app, "settings"); Ok(s != null, "Einstellungen gehen auf: " + s.ClientSize); int lang0 = L.Lang;
+    foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); foreach (Theme t in Theme.All) { s.Pick(t); for (int p = 0; p < 4; p++) { s.GetType().GetMethod("Go", Any).Invoke(s, new object[] { p }); Shot(s, "einst-" + t.Id + "-" + lang + "-" + p); RectangleF full = new RectangleF(0, 0, s.ClientSize.Width, s.ClientSize.Height); foreach (object o in Get<System.Collections.IList>(s, "spots")) if (!full.Contains(Get<RectangleF>(o, "R"))) Ok(false, "Ragt hinaus: " + Get<string>(o, "Id") + " " + lang + " " + t.Id); } } }
+    s.Pick(Theme.All[0]);
+    Tap(s, "nav0"); Tap(s, "dur0"); Ok(Cfg.Seconds == 0 && Ini().Contains("Seconds=0"), "Aufnahmedauer: ein Bild"); Tap(s, "dur5"); Ok(Cfg.Seconds == 10, "Aufnahmedauer: 10"); Tap(s, "dur3"); Tap(s, "fps3"); Ok(Cfg.Fps == 20 && Ini().Contains("Fps=20"), "Bilder pro Sekunde"); Tap(s, "fps1");
+    Tap(s, "cursor"); Ok(Cfg.Cursor && Ini().Contains("Cursor=1"), "Mauszeiger an"); Tap(s, "cursor"); Ok(!Cfg.Cursor, "Mauszeiger aus");
+    Tap(s, "change"); HotkeyForm hk = Get<HotkeyForm>(app, "hotDlg"); Ok(hk != null, "Taste aendern"); hk.Got(0x78, Hot.Ctrl); Pump(100); Ok(Hot.Vk == 0x78 && Hot.HistoryName == null, "Neue Taste " + Hot.Name); Shot(s, "einst-taste"); Hot.Vk = Hot.Prt; Hot.Mods = 0; Cfg.Save();
+    Tap(s, "nav1"); Tap(s, "look1"); Ok(Theme.Now == Theme.All[1] && Ini().Contains("Theme=daylight"), "Design gilt sofort"); Tap(s, "look0"); Tap(s, "lang2"); Ok(L.Lang == L.En && Cfg.Language == "en" && s.Text.EndsWith("Settings"), "Sprache gilt sofort: " + s.Text); Tap(s, "lang1"); Tap(s, "lang0"); Ok(Cfg.Language == "auto", "Sprache automatisch"); L.Lang = lang0; L.Use("de"); s.Dress();
+    Tap(s, "nav3"); bool was = App.AutostartOn(); Tap(s, "auto"); Ok(App.AutostartOn() != was, "Autostart umgeschaltet"); Tap(s, "auto"); App.Writes = 0; int told = 0; Action more = delegate { told++; }; for (int i = 0; i < 3; i++) Tap(s, "keep" + i); Ok(!Cfg.KeepImages && !Cfg.KeepGifs && !Cfg.KeepTexts && Ini().Contains("KeepTexts=0"), "Verlauf: alle drei aus"); for (int i = 0; i < 3; i++) Tap(s, "keep" + i); Ok(Cfg.KeepImages && Cfg.KeepGifs && Cfg.KeepTexts, "Verlauf: alle drei an"); Ok(Has(s, "folder"), "Bilderordner da");
+    Tap(s, "setup"); Ok(Form(app) != null, "Einrichtung geht auf"); Form(app).Close(); Pump(50);
+    // Extras: Schalter und Knoepfe kommen aus dem Extra selbst
+    Tap(s, "nav2"); foreach (string id in new string[] { "onClipboard", "Clipboard:Öffnen (Win+V)", "Clipboard:Nichts mitschreiben", "Clipboard:Taste ändern …", "Clipboard:Verlauf leeren …", "Clipboard:" + L.Help, "onShrink", "Shrink:Dateien wählen...", "Shrink:Eintrag im Rechtsklick-Menü", "Shrink:" + L.Help }) Ok(Has(s, id), "Extras: " + id);
+    Tap(s, "Clipboard:Nichts mitschreiben"); Ok(all[0].Get("Paused", "") == "1", "Mitschreiben angehalten"); Shot(s, "einst-pause"); Tap(s, "Clipboard:Nichts mitschreiben"); Ok(all[0].Get("Paused", "") == "0", "Mitschreiben laeuft wieder");
+    Tap(s, "Clipboard:Taste ändern …"); hk = Get<HotkeyForm>(app, "hotDlg"); hk.Got(0x56, Hot.Alt | Hot.Win); Pump(100); Ok(Has(s, "Clipboard:Öffnen (Alt+Win+V)"), "Neue Taste steht sofort da"); all[0].TakeKey(0x56, Hot.Win); Pump(50); Ok(Has(s, "Clipboard:Öffnen (Win+V)"), "Und wieder zurueck");
+    string args = Path.Combine(Packs.Folder, "Shrink\\args.txt"); File.Delete(args); Tap(s, "Shrink:Eintrag im Rechtsklick-Menü"); Ok(Until(delegate { return File.Exists(args); }, 3000), "Rechtsklick-Schalter startet den Verkleinerer"); Pump(300);
+    Tap(s, "Clipboard:" + L.Help); Pump(100); bool open = false; foreach (object x in Get<System.Collections.IList>(s, "extras")) foreach (object r in Get<System.Collections.IList>(x, "Rows")) { ContextMenuStrip d = Get<ContextMenuStrip>(r, "Drop"); if (d != null && d.Visible) { open = d.Items.Count == 3; d.Close(); } } Ok(open, "Hilfe des Extras klappt auf");
+    Tap(s, "onClipboard"); Ok(all[0].Addon == null && !Has(s, "Clipboard:Nichts mitschreiben"), "Extra aus"); Shot(s, "einst-extra-aus"); Tap(s, "onClipboard"); Ok(all[0].Addon != null && all[0].Vk == 0x56, "Extra wieder an");
+    // Tastatur: durch alles hindurch, dann umschalten
+    s.GetType().GetField("focus", Any).SetValue(s, null); List<string> seen = new List<string>(); int n = Get<System.Collections.IList>(s, "spots").Count; for (int i = 0; i < n; i++) { Key(s, Keys.Tab); Draw(s); seen.Add(Get<string>(s, "focus")); } Ok(new HashSet<string>(seen).Count == n, "Tab erreicht alles: " + n); s.GetType().GetField("focus", Any).SetValue(s, "nav0"); Key(s, Keys.Enter); Ok(Get<int>(s, "page") == 0, "Enter wechselt den Bereich"); s.GetType().GetField("focus", Any).SetValue(s, "dur1"); Draw(s); Key(s, Keys.Space); Ok(Cfg.Seconds == 1, "Leertaste waehlt"); Tap(s, "dur3"); Shot(s, "einst-fokus");
+    // Mehr Extras als Platz: es laesst sich schieben, Tab holt Verdecktes ins Bild
+    for (int i = 0; i < 4; i++) { string dll = Path.Combine(Packs.Folder, "Fremd" + i + ".dll"); File.WriteAllText(dll, "x"); all.Add(new AddonHost(dll)); all[all.Count - 1].Start(); } Tap(s, "nav2"); Shot(s, "einst-viele"); s.GetType().GetField("focus", Any).SetValue(s, null); for (int i = 0; i < n + 4; i++) { Key(s, Keys.Tab); Draw(s); } Ok(Get<string>(s, "focus") == "onFremd3.dll" && Get<float>(s, "scroll") > 0, "Tab schiebt mit: " + Get<float>(s, "scroll")); Shot(s, "einst-viele-unten"); Tap(s, "onFremd3.dll"); Ok(all[5].Error != null, "Kaputtes Addon: Meldung statt Absturz"); for (int i = 0; i < 4; i++) { File.Delete(all[2].File); File.Delete(Path.ChangeExtension(all[2].File, ".ini")); all.RemoveAt(2); }
+    // Fehlendes Extra: Laden fuehrt in die Einrichtung, dort schon angehakt
+    AddonHost gone = all[1]; gone.Stop(); all.RemoveAt(1); string dll1 = Packs.All[1].Dll; File.Move(dll1, dll1 + ".weg"); Tap(s, "nav2"); Shot(s, "einst-laden"); Tap(s, "getShrink"); Ok(Form(app) != null && Get<int>(Form(app), "page") == 4 && Get<bool[]>(Form(app), "want")[1], "Laden: Einrichtung mit Haken"); Form(app).Close(); Pump(50); File.Move(dll1 + ".weg", dll1); all.Insert(1, gone); gone.Start(); Ok(gone.Addon != null, "Extra wieder da");
+    Key(s, Keys.Escape); Pump(100); Ok(Get<SettingsForm>(app, "settings") == null && s.IsDisposed && Addons.Changed == null, "Esc schliesst, nichts bleibt zurueck");
+  }
   static SetupForm Form(App app) { return Get<SetupForm>(app, "setup"); }
   static void Run(string known) {
     Native.SetProcessDpiAwarenessContext((IntPtr)(-4)); Application.EnableVisualStyles();
@@ -60,7 +90,7 @@ static class SetupTest {
     App app = new App(); Ok(Until(delegate { return Form(app) != null; }, 3000), "Erster Start zeigt die Einrichtung");
     SetupForm f = Form(app); Pump(200);
     foreach (ProcessModule pm in Process.GetCurrentProcess().Modules) if (pm.ModuleName.ToLowerInvariant() == "dwmapi.dll") Ok(!pm.FileName.StartsWith(AppDomain.CurrentDomain.BaseDirectory, StringComparison.OrdinalIgnoreCase), "Untergeschobene dwmapi.dll wird nicht geladen: " + pm.FileName);
-    foreach (string lang in new string[] { "de", "en", "es" }) { L.Use(lang); Ok(L.SetupLookSub.Contains(L.Design), "Menuename stimmt: " + L.SetupLookSub); } L.Use("de");
+    foreach (string lang in new string[] { "de", "en", "es" }) { L.Use(lang); Ok(L.SetupLookSub.Contains(L.Settings), "Menuename stimmt: " + L.SetupLookSub); } L.Use("de");
     foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Dress(); for (int p = 0; p < 6; p++) { f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { p }); Shot(f, "seite" + (p + 1) + "-" + lang); } }
     Ok(SendMessage(f.Handle, 0x7F, (IntPtr)0, IntPtr.Zero) == Native.AppIcon(SystemInformation.SmallIconSize.Width) && SendMessage(f.Handle, 0x7F, (IntPtr)1, IntPtr.Zero) == Native.AppIcon(SystemInformation.IconSize.Width), "Fenster hat das Icon");
     // Startseite: Profi geht ueber Design und Tasten gleich zu den Extras
@@ -188,8 +218,10 @@ static class SetupTest {
     // Hilfe: Snipshot und jedes Extra zeigen auf ihr eigenes Repo
     List<string> urls = new List<string>(); Action<string> openOld = Help.Open; Help.Open = delegate(string u) { urls.Add(u); };
     typeof(App).GetMethod("BuildMenu", Any).Invoke(app, null); ContextMenuStrip tm = Get<NotifyIcon>(app, "tray").ContextMenuStrip;
-    Action<ToolStripItemCollection> press = null; press = delegate(ToolStripItemCollection c) { foreach (ToolStripItem i in c) { ToolStripMenuItem x = i as ToolStripMenuItem; if (x == null) continue; if (x.Text == L.Help) foreach (ToolStripItem y in x.DropDownItems) y.PerformClick(); else press(x.DropDownItems); } };
-    press(tm.Items); Help.Open = openOld; foreach (string u in urls) log.WriteLine("       " + u);
+    int entries = 0; foreach (ToolStripItem i in tm.Items) if (i is ToolStripMenuItem) entries++; Ok(entries == 6, "Tray-Menue hat sechs Eintraege: " + entries); tm.PerformLayout(); using (Bitmap mb = new Bitmap(tm.PreferredSize.Width, tm.PreferredSize.Height)) { tm.Size = mb.Size; tm.DrawToBitmap(mb, new Rectangle(Point.Empty, mb.Size)); mb.Save(Path.Combine(dir, "tray-menue.png")); }
+    Action<ToolStripItemCollection> press = null; press = delegate(ToolStripItemCollection c) { foreach (ToolStripItem i in c) { ToolStripMenuItem x = i as ToolStripMenuItem; if (x == null) continue; if (x.Text == L.Help) foreach (ToolStripItem y in x.DropDownItems) y.PerformClick(); } };
+    press(tm.Items); foreach (AddonHost ah in all) using (ContextMenuStrip own = ah.Items()) press(own.Items); Help.Open = openOld; foreach (string u in urls) log.WriteLine("       " + u);
+    Einstellungen(app, all, tm);
     Ok(urls.Count == 9 && urls.FindAll(delegate(string u) { return u.Contains("/snipshot/"); }).Count == 3 && urls.FindAll(delegate(string u) { return u.Contains("/snipshot-clipboard/"); }).Count == 3 && urls.FindAll(delegate(string u) { return u.Contains("/snipshot-shrink/"); }).Count == 3, "Hilfe-Links: " + urls.Count); int langNow = L.Lang; string[] ends = { "README.de.md", "README.md", "README.es.md" }; int[] codes = { L.De, L.En, L.Es }; bool langOk = true; for (int i = 0; i < 3; i++) { L.Lang = codes[i]; langOk &= Help.Read("snipshot").EndsWith("/" + ends[i]); } L.Lang = langNow; Ok(langOk && !urls.Exists(delegate(string u) { return u.Contains("auto"); }), "Anleitung in der Sprache der App");
     foreach (ToolStripItem i in tm.Items) if (i.Text == L.Help) { ToolStripDropDown dd = ((ToolStripMenuItem)i).DropDown; dd.Renderer = tm.Renderer; dd.PerformLayout(); using (Bitmap mb = new Bitmap(dd.PreferredSize.Width, dd.PreferredSize.Height)) { dd.Size = mb.Size; dd.DrawToBitmap(mb, new Rectangle(Point.Empty, mb.Size)); mb.Save(Path.Combine(dir, "hilfe-menue.png")); } }
     // Erneut oeffnen: Haken stimmen, Abwaehlen schaltet ab

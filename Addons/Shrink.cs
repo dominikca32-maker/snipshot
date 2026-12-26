@@ -1,4 +1,4 @@
-// Addon "Shrink" fuer Snipshot: ergaenzt nur das Tray-Menue. Die Arbeit macht Addons\Shrink\Snipshot-Shrink.exe,
+// Addon "Shrink" fuer Snipshot: ergaenzt nur die Einstellungen. Die Arbeit macht Addons\Shrink\Snipshot-Shrink.exe,
 // die auch ohne Snipshot laeuft; darum kostet das Addon im Leerlauf nichts.
 using System;
 using System.Collections.Generic;
@@ -37,18 +37,30 @@ public sealed class ShrinkAddon : Addon
         catch (Exception ex) { host.Say(ex.Message, false); }
     }
 
+    // Den Eintrag schreibt das andere Programm; ist es fertig, zeigen offene Einstellungen den neuen Stand
+    void SetMenu(bool on)
+    {
+        try
+        {
+            Process p = Process.Start(new ProcessStartInfo(Exe, on ? "/menu-on" : "/menu-off") { UseShellExecute = false });
+            p.Exited += delegate { host.Changed(); p.Dispose(); };
+            p.EnableRaisingEvents = true;          // danach: meldet auch, wenn es schon fertig ist
+        }
+        catch (Exception ex) { host.Say(ex.Message, false); }
+    }
+
     public override void Menu(ToolStripItemCollection items)
     {
         items.Add(new ToolStripMenuItem(P("Dateien wählen...", "Choose files...", "Elegir archivos..."), null, delegate { Choose(); }));
         bool on = InMenu;
-        items.Add(new ToolStripMenuItem(P("Eintrag im Rechtsklick-Menü", "Entry in the right-click menu", "Entrada en el menú contextual"), null, delegate { Run(on ? "/menu-off" : "/menu-on"); }) { Checked = on });
+        items.Add(host.Toggle(P("Eintrag im Rechtsklick-Menü", "Entry in the right-click menu", "Entrada en el menú contextual"), on, delegate { SetMenu(!on); }));
     }
 
-    // Wer das Extra waehlt, will den Rechtsklick; abschalten geht im Tray-Menue
-    public override void Installed() { Run("/menu-on"); }
+    // Wer das Extra waehlt, will den Rechtsklick; abschalten geht in den Einstellungen
+    public override void Installed() { SetMenu(true); }
 
     // Der Text im Rechtsklick-Menue folgt der Sprache
-    public override void LangChanged() { if (InMenu) Run("/menu-on"); }
+    public override void LangChanged() { if (InMenu) SetMenu(true); }
 
     void Choose()
     {

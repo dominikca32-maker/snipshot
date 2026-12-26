@@ -29,7 +29,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 - **Anheften.** Ein Ausschnitt bleibt über deinen anderen Fenstern sichtbar.
 - **Teilen.** `S` öffnet das Teilen-Fenster von Windows mit deinem Ausschnitt. Welche Apps und Geräte dort stehen, hängt davon ab, was installiert ist. Snipshot selbst verschickt nichts, das übernimmt die gewählte App.
 - **Ein vorhandenes Bild öffnen** und genauso markieren.
-- **Verlauf.** Deine letzten 100 Screenshots sind einen Tastendruck entfernt. Wähle mehrere aus (Kreis, Strg oder Umschalt + Klick oder einen Rahmen ziehen), um sie zu kopieren, ihren Text zu lesen, sie anzuheften, zu teilen, zu speichern, zu löschen oder ein GIF daraus zu machen. Sortiere sie in eigene Kategorien: Diese Bilder bleiben auch über die 100 hinaus. Erkannter Text bekommt eine eigene Karte (die letzten 100), und `Strg` + `F` durchsucht ihn. Bilder, GIFs und Texte lassen sich im Tray-Menü einzeln vom Verlauf ausnehmen.
+- **Verlauf.** Deine letzten 100 Screenshots sind einen Tastendruck entfernt. Wähle mehrere aus (Kreis, Strg oder Umschalt + Klick oder einen Rahmen ziehen), um sie zu kopieren, ihren Text zu lesen, sie anzuheften, zu teilen, zu speichern, zu löschen oder ein GIF daraus zu machen. Sortiere sie in eigene Kategorien: Diese Bilder bleiben auch über die 100 hinaus. Erkannter Text bekommt eine eigene Karte (die letzten 100), und `Strg` + `F` durchsucht ihn. Bilder, GIFs und Texte lassen sich in den Einstellungen einzeln vom Verlauf ausnehmen.
 
 ![Der Fenster-Modus hebt das Fenster unter der Maus hervor](docs/window.png)
 
@@ -37,7 +37,7 @@ Druck-Taste drücken, zum richtigen Moment scrollen, kopieren. Kein Countdown.
 
 ## Über Snipshot
 
-Eine kleine exe (etwa 263 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
+Eine kleine exe (etwa 276 KB). Keine Installation, keine Abhängigkeiten, im Leerlauf etwa 30 MB Arbeitsspeicher.
 Ein kleines C#-Projekt, das sich mit dem in Windows enthaltenen Compiler bauen lässt.
 Oberfläche auf Deutsch, Englisch und Spanisch.
 
@@ -50,17 +50,12 @@ Die exe ist nicht signiert, deshalb fragt Windows SmartScreen beim ersten Start 
 
 ## Einstellungen
 
-Rechtsklick auf das Tray-Symbol:
+Rechtsklick auf das Tray-Symbol, dann **Einstellungen**. Jede Änderung gilt sofort.
 
-- **Aufnahmedauer**: sofort (ein einzelnes Bild) oder 1, 2, 3, 5 oder 10 Sekunden
-- **Bilder pro Sekunde**: 5, 10, 15 oder 20
-- **Mauszeiger mit aufnehmen**: zuerst aus
-- **Im Verlauf speichern**: Bilder, GIFs und Texte, jeweils an oder aus
-- **Taste ändern**: jede Taste oder Kombination statt der Druck-Taste
-- **Design**: Dunkel, Tageslicht, Terminal, Neon oder Windows (übernimmt Hell/Dunkel und Akzentfarbe des PCs)
-- **Sprache**: automatisch, Deutsch, Englisch oder Spanisch
-- **Mit Windows starten**
-- **Bilderordner öffnen**
+- **Aufnahme**: Aufnahmedauer (ein Bild oder 1, 2, 3, 5 oder 10 Sekunden), Bilder pro Sekunde (5, 10, 15 oder 20), Mauszeiger mit aufnehmen (zuerst aus) und die Aufnahmetaste (jede Taste oder Kombination statt der Druck-Taste)
+- **Aussehen**: Design (Dunkel, Tageslicht, Terminal, Neon oder Windows, das Hell/Dunkel und Akzentfarbe des PCs übernimmt) und Sprache (automatisch, Deutsch, Englisch oder Spanisch)
+- **Extras**: Zwischenablage-Verlauf und Verkleinerer laden, ein- oder ausschalten und einstellen
+- **Allgemein**: Mit Windows starten, was im Verlauf gespeichert wird (Bilder, GIFs, Texte), der Bilderordner und die Einrichtung
 
 Die Einstellungen stehen in `snipshot.ini` neben der exe, das Tool bleibt also portabel:
 
@@ -81,18 +76,18 @@ SaveDir=C:\Users\you\Pictures\Snipshot
 
 Gespeicherte Screenshots landen in `Pictures\Snipshot`, der Verlauf in `Pictures\Snipshot\History`. Die Kategorien stehen dort in `Categories.txt`; die Bilder selbst werden nie verschoben. Gelöschte Aufnahmen landen im Papierkorb.
 
-Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du das nicht willst, nimm im Tray-Menü unter **Im Verlauf speichern** den Haken bei **Texte** weg.
+Erkannte Texte liegen dort als einfache, unverschlüsselte Textdateien. Wenn du das nicht willst, nimm in den Einstellungen unter **Im Verlauf speichern** den Haken bei **Texte** weg.
 
 ## Einrichtung und Extras
 
-Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Zum Schluss kommen, wenn du willst, die Extras, und auf der letzten Seite ist **Mit Windows starten** schon angehakt. Nimm den Haken weg, wenn du das nicht willst. Im Tray-Menü öffnet **Einrichtung** es wieder.
+Beim ersten Start wählst du das Design und siehst dir die Tasten an. Danach probierst du in einem geführten Test die wichtigsten selbst aus, oder du überspringst ihn. Zum Schluss kommen, wenn du willst, die Extras, und auf der letzten Seite ist **Mit Windows starten** schon angehakt. Nimm den Haken weg, wenn du das nicht willst. In den Einstellungen kannst du die Einrichtung unter **Allgemein** wieder öffnen.
 
-- **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung.
-- **Für Discord verkleinern** (83 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
+- **Zwischenablage-Verlauf** (38 KB): `Win` + `V` zeigt, was du zuletzt kopiert hast, mit Suche und eigenen Textbausteinen. Solange Snipshot läuft, ersetzt es den Verlauf von Windows; eine andere Taste wählst du in der Einrichtung oder den Einstellungen.
+- **Für Discord verkleinern** (85 KB): macht eine Kopie, die ins Gratis-Limit von 20 MB passt, beim Teilen in Snipshot oder per Rechtsklick auf ein Video oder Bild.
 
 Snipshot lädt nur, was du anhakst, über HTTPS aus dem Release auf GitHub, und nimmt nur Dateien an, deren Prüfsumme (SHA-256) fest in der exe steht. Sonst greift es nie auf das Internet zu. Die Extras liegen im Ordner `Addons` neben der exe. Bringt ein neueres Snipshot neuere Extras mit, sagt es dir das einmal und ersetzt sie nur, wenn du auf **Aktualisieren** klickst.
 
-**Hilfe und Ideen** im Tray-Menü öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub, für Snipshot und für jedes Extra. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
+**Hilfe und Ideen** im Tray-Menü öffnet diese Anleitung, eine Fehlermeldung oder einen Funktionswunsch auf GitHub. Jedes Extra hat dafür seinen eigenen Knopf in den Einstellungen. Die Seite geht in deinem Browser auf; zum Melden brauchst du ein GitHub-Konto.
 
 ## Tasten
 
