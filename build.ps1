@@ -9,13 +9,33 @@ $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $root = $PSScriptRoot
 $winmd = 'ApplicationModel', 'Foundation', 'Globalization', 'Graphics', 'Media', 'Security', 'Storage' | ForEach-Object { "/r:$env:WINDIR\System32\WinMetadata\Windows.$_.winmd" }
 $base = '/nologo', '/codepage:65001', '/optimize+', '/platform:anycpu', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', "/r:$net\System.Runtime.dll", "/r:$net\System.Runtime.InteropServices.WindowsRuntime.dll"
 
+# Angaben fuer Eigenschaften > Details der exe und DLLs. Die Version kommt aus -Release, sonst aus Packs.cs.
+# Nur die Dateiversion: AssemblyVersion bleibt fest, damit Extras und Snipshot verschiedener Versionen zusammenpassen.
+$ver = if ($Release) { $Release } else { [regex]::Match((Get-Content "$root\Packs.cs" -Raw), 'Tag = "(v[\d.]+)"').Groups[1].Value }
+$ver = $ver.TrimStart('v')
+if ($ver -notmatch '^\d+\.\d+\.\d+$') { throw "Version: $ver" }
+function New-Info($title, $about) {
+    $f = "$env:TEMP\Snipshot-Info-$title.cs"
+    @"
+using System.Reflection;
+[assembly: AssemblyTitle("$about")]
+[assembly: AssemblyProduct("$title")]
+[assembly: AssemblyCompany("dominikca32-maker")]
+[assembly: AssemblyCopyright("(c) 2026 dominikca32-maker, MIT License")]
+[assembly: AssemblyDescription("https://github.com/dominikca32-maker")]
+[assembly: AssemblyFileVersion("$ver.0")]
+[assembly: AssemblyInformationalVersion("$ver")]
+"@ | Out-File $f -Encoding utf8
+    $f
+}
+
 function Invoke-Csc { & "$net\csc.exe" @args; if ($LASTEXITCODE) { throw 'csc' } }
-function Build-Snipshot($to) { Invoke-Csc @base $winmd /target:winexe "/define:$Define" "/win32icon:$root\Snipshot.ico" "/out:$to\Snipshot.exe" "$root\Snipshot.cs" "$root\Packs.cs" }
+function Build-Snipshot($to) { Invoke-Csc @base $winmd /target:winexe "/define:$Define" "/win32icon:$root\Snipshot.ico" "/out:$to\Snipshot.exe" "$root\Snipshot.cs" "$root\Packs.cs" (New-Info "Snipshot" "Snipshot screenshot tool") }
 function Build-Extras($to, $exeTo) {
     foreach ($a in Get-ChildItem "$root\Addons\*.cs") {
-        Invoke-Csc @base /target:library "/out:$to\$($a.BaseName).dll" /r:System.Security.dll "/r:$root\Snipshot.exe" $a.FullName
+        Invoke-Csc @base /target:library "/out:$to\$($a.BaseName).dll" /r:System.Security.dll "/r:$root\Snipshot.exe" $a.FullName (New-Info "Snipshot $($a.BaseName)" "Snipshot extra: $($a.BaseName)")
     }
-    Invoke-Csc @base $winmd /target:winexe "/win32icon:$root\Shrink\Shrink.ico" "/out:$exeTo\Snipshot-Shrink.exe" "$root\Shrink\Shrink.cs" "$root\Shrink\Engine.cs" "$root\Shrink\Shared.cs"
+    Invoke-Csc @base $winmd /target:winexe "/win32icon:$root\Shrink\Shrink.ico" "/out:$exeTo\Snipshot-Shrink.exe" "$root\Shrink\Shrink.cs" "$root\Shrink\Engine.cs" "$root\Shrink\Shared.cs" (New-Info "Snipshot Shrink" "Snipshot Shrink")
 }
 
 Build-Snipshot $root
