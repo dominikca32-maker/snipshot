@@ -124,6 +124,7 @@ static class Cfg
     public static int Fps = 10;
     public static int Mode = 0;    // 0 Bereich, 1 Fenster
     public static int Color = 0;   // Index in der Farbpalette
+    public static string Language = "auto";   // auto, de, en, es
     public static string SaveDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Snipshot");
 
     static string IniPath { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snipshot.ini"); } }
@@ -144,6 +145,7 @@ static class Cfg
                 else if (k == "fps" && int.TryParse(v, out n)) Fps = Math.Max(1, Math.Min(30, n));
                 else if (k == "mode" && int.TryParse(v, out n)) Mode = n == 1 ? 1 : 0;
                 else if (k == "color" && int.TryParse(v, out n)) Color = Math.Max(0, Math.Min(5, n));
+                else if (k == "language") Language = L.Code(v);
                 else if (k == "savedir" && v.Length > 0) SaveDir = v;
             }
         }
@@ -159,9 +161,174 @@ static class Cfg
                 "Fps=" + Fps,
                 "Mode=" + Mode,
                 "Color=" + Color,
+                "Language=" + Language,
                 "SaveDir=" + SaveDir });
         }
         catch { }
+    }
+}
+
+// Alle sichtbaren Texte in drei Sprachen. Die Tabelle unten hat eine Zeile je Text:
+// Zugriff (Schluessel), dann Deutsch, English, Español nebeneinander - fehlt eine Sprache, baut es nicht.
+// Texte mit Zahlen haben eine eigene Zeile fuer Einzahl und Mehrzahl.
+static class L
+{
+    public const int De = 0, En = 1, Es = 2;
+    public static int Lang = FromSystem();
+
+    // Einstellung "Language" in der ini-Datei; die Namen stehen immer in der eigenen Sprache.
+    public static readonly string[] Codes = new string[] { "auto", "de", "en", "es" };
+    static readonly string[] OwnNames = new string[] { null, "Deutsch", "English", "Español" };
+
+    public static string Code(string v)
+    {
+        v = v == null ? "" : v.Trim().ToLowerInvariant();
+        if (v == "espanol") return Codes[Es + 1];
+        for (int i = 1; i < Codes.Length; i++) if (v == OwnNames[i].ToLowerInvariant()) return Codes[i];
+        int cut = v.IndexOfAny(new char[] { '-', '_' });      // de-DE, es_MX, en-US
+        if (cut > 0) v = v.Substring(0, cut);
+        for (int i = 1; i < Codes.Length; i++) if (v == Codes[i]) return Codes[i];
+        return Codes[0];
+    }
+
+    // auto: Sprache von Windows - Deutsch und Spanisch, sonst Englisch
+    static int FromSystem()
+    {
+        try
+        {
+            string two = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            return two == "de" ? De : (two == "es" ? Es : En);
+        }
+        catch { return En; }
+    }
+
+    public static void Use(string code)
+    {
+        code = Code(code);
+        Lang = code == "de" ? De : (code == "en" ? En : (code == "es" ? Es : FromSystem()));
+    }
+
+    // Eintrag i im Sprachmenue (Reihenfolge wie Codes)
+    public static string CodeName(int i) { return i == 0 ? Automatic : OwnNames[i]; }
+
+    static string S(string de, string en, string es) { return Lang == De ? de : (Lang == Es ? es : en); }
+    static string F(string format, object a) { return string.Format(format, a); }
+
+    // Zahlen: Dezimalkomma auf Deutsch und Spanisch, Punkt auf Englisch
+    public static CultureInfo Num { get { return Lang == En ? CultureInfo.InvariantCulture : Ui.De; } }
+
+    // ---- Tabelle ----                                        Deutsch                       English                       Español
+    // Tasten, wie sie auf der Tastatur stehen
+    public static string KeyCtrl       { get { return S("Strg",                        "Ctrl",                       "Ctrl"); } }
+    public static string KeyDel        { get { return S("Entf",                        "Del",                        "Supr"); } }
+    public static string KeySpace      { get { return S("Leertaste",                   "Space",                      "Espacio"); } }
+    public static string KeyPrt        { get { return S("Druck",                       "PrtSc",                      "Impr Pant"); } }
+    public static string KeyEsc        { get { return S("Esc",                         "Esc",                        "Esc"); } }
+    // Maus
+    public static string CapWheel      { get { return S("Mausrad",                     "Wheel",                      "Rueda"); } }
+    public static string CapWheelClick { get { return S("Rad-Klick",                   "Middle click",               "Clic central"); } }
+    public static string CapDrag       { get { return S("Ziehen",                      "Drag",                       "Arrastrar"); } }
+    public static string CapClick      { get { return S("Klick",                       "Click",                      "Clic"); } }
+    public static string CapRightClick { get { return S("Rechtsklick",                 "Right click",                "Clic derecho"); } }
+    // Werkzeugleiste der Maske
+    public static string Region        { get { return S("Bereich",                     "Region",                     "Región"); } }
+    public static string Window        { get { return S("Fenster",                     "Window",                     "Ventana"); } }
+    public static string FullScreen    { get { return S("Vollbild",                    "Full screen",                "Pantalla completa"); } }
+    public static string Pen           { get { return S("Stift",                       "Pen",                        "Lápiz"); } }
+    public static string Ellipse       { get { return S("Ellipse",                     "Ellipse",                    "Elipse"); } }
+    public static string Rectangle     { get { return S("Rechteck",                    "Rectangle",                  "Rectángulo"); } }
+    public static string Arrow         { get { return S("Pfeil",                       "Arrow",                      "Flecha"); } }
+    public static string Highlighter   { get { return S("Textmarker",                  "Highlighter",                "Resaltador"); } }
+    public static string Pixelate      { get { return S("Verpixeln",                   "Pixelate",                   "Pixelar"); } }
+    public static string Number        { get { return S("Nummer",                      "Number",                     "Número"); } }
+    public static string Red           { get { return S("Rot",                         "Red",                        "Rojo"); } }
+    public static string Yellow        { get { return S("Gelb",                        "Yellow",                     "Amarillo"); } }
+    public static string Green         { get { return S("Grün",                        "Green",                      "Verde"); } }
+    public static string Blue          { get { return S("Blau",                        "Blue",                       "Azul"); } }
+    public static string White         { get { return S("Weiß",                        "White",                      "Blanco"); } }
+    public static string Black         { get { return S("Schwarz",                     "Black",                      "Negro"); } }
+    public static string Undo          { get { return S("Zurück",                      "Undo",                       "Deshacer"); } }
+    public static string Redo          { get { return S("Wiederholen",                 "Redo",                       "Rehacer"); } }
+    public static string Copy          { get { return S("Kopieren",                    "Copy",                       "Copiar"); } }
+    public static string Save          { get { return S("Speichern",                   "Save",                       "Guardar"); } }
+    public static string Close         { get { return S("Schließen",                   "Close",                      "Cerrar"); } }
+    // Hinweiszeile der Maske
+    public static string Browse        { get { return S("Blättern",                    "Step",                       "Pasar"); } }
+    public static string Mark          { get { return S("Merken",                      "Mark",                       "Marcar"); } }
+    public static string HoldSwitch    { get { return S("halten: Fenster wechseln",    "hold: switch windows",       "mantener: cambiar de ventana"); } }
+    public static string Tool          { get { return S("Werkzeug",                    "Tool",                       "Herramienta"); } }
+    // Maske: Zeitleiste, Meldung, Fensternamen
+    static string ImageOfFmt           { get { return S("Bild {0}/{1}",                "Image {0}/{1}",              "Imagen {0}/{1}"); } }
+    static string MarkedFmt            { get { return S("Gemerkt ({0})",               "Marked ({0})",               "Marcado ({0})"); } }
+    public static string Desktop       { get { return S("Desktop",                     "Desktop",                    "Escritorio"); } }
+    public static string Taskbar       { get { return S("Taskleiste",                  "Taskbar",                    "Barra de tareas"); } }
+    public static string Screen        { get { return S("Bildschirm",                  "Screen",                     "Pantalla"); } }
+    // Bestaetigung nach dem Schliessen der Maske
+    public static string Copied        { get { return S("Kopiert",                     "Copied",                     "Copiado"); } }
+    static string ImageCopied1         { get { return S("1 Bild kopiert",              "1 image copied",             "1 imagen copiada"); } }
+    static string ImagesCopiedFmt      { get { return S("{0} Bilder kopiert",          "{0} images copied",          "{0} imágenes copiadas"); } }
+    public static string SavedCopied   { get { return S("Gespeichert und kopiert",     "Saved and copied",           "Guardado y copiado"); } }
+    // Fehler
+    static string MarkFailedFmt        { get { return S("Merken fehlgeschlagen: {0}", "Marking failed: {0}",        "No se pudo marcar: {0}"); } }
+    static string CopyFailedFmt        { get { return S("Kopieren fehlgeschlagen: {0}", "Copy failed: {0}",          "No se pudo copiar: {0}"); } }
+    static string SaveFailedFmt        { get { return S("Speichern fehlgeschlagen: {0}", "Save failed: {0}",         "No se pudo guardar: {0}"); } }
+    static string CaptureFailed0       { get { return S("Aufnahme fehlgeschlagen.",    "Capture failed.",            "Error al capturar."); } }
+    static string CaptureFailedFmt     { get { return S("Aufnahme fehlgeschlagen: {0}", "Capture failed: {0}",       "Error al capturar: {0}"); } }
+    static string ErrorFmt             { get { return S("Fehler: {0}",                 "Error: {0}",                 "Error: {0}"); } }
+    public static string HookFailed    { get { return S("Die Druck-Taste konnte nicht belegt werden.", "The Print Screen key could not be registered.", "No se pudo registrar la tecla Impr Pant."); } }
+    // Verlauf
+    public static string History       { get { return S("Verlauf",                     "History",                    "Historial"); } }
+    public static string HistoryTitle  { get { return S("Snipshot – Verlauf",          "Snipshot – History",         "Snipshot – Historial"); } }
+    public static string NoCaptures    { get { return S("Noch keine Aufnahmen",        "No captures yet",            "Aún no hay capturas"); } }
+    public static string StartCapture  { get { return S("Aufnahme starten",            "Start a capture",            "Iniciar una captura"); } }
+    static string Capture1             { get { return S("1 Aufnahme",                  "1 capture",                  "1 captura"); } }
+    static string CapturesFmt          { get { return S("{0} Aufnahmen",               "{0} captures",               "{0} capturas"); } }
+    public static string Delete        { get { return S("Löschen",                     "Delete",                     "Eliminar"); } }
+    public static string Menu          { get { return S("Menü",                        "Menu",                       "Menú"); } }
+    public static string Open          { get { return S("Öffnen",                      "Open",                       "Abrir"); } }
+    public static string ShowInFolder  { get { return S("Im Ordner zeigen",            "Show in folder",             "Mostrar en la carpeta"); } }
+    static string DateFmt              { get { return S("dd.MM. HH:mm",                "MMM d, HH:mm",               "dd/MM HH:mm"); } }
+    // Symbol im Infobereich und sein Menue
+    public static string TrayTip       { get { return S("Snipshot – Druck-Taste",      "Snipshot – Print Screen key", "Snipshot – tecla Impr Pant"); } }
+    public static string CaptureNow    { get { return S("Jetzt aufnehmen (Druck)",     "Capture now (PrtSc)",        "Capturar ahora (Impr Pant)"); } }
+    public static string HistoryMenu   { get { return S("Verlauf (Strg+Druck)",        "History (Ctrl+PrtSc)",       "Historial (Ctrl+Impr Pant)"); } }
+    public static string Duration      { get { return S("Aufnahmedauer",               "Capture duration",           "Duración de la captura"); } }
+    public static string Instant       { get { return S("Sofort (ein Bild)",           "Instant (one image)",        "Inmediata (una imagen)"); } }
+    static string Second1              { get { return S("1 Sekunde",                   "1 second",                   "1 segundo"); } }
+    static string SecondsFmt           { get { return S("{0} Sekunden",                "{0} seconds",                "{0} segundos"); } }
+    public static string PerSecond     { get { return S("Bilder pro Sekunde",          "Images per second",          "Imágenes por segundo"); } }
+    public static string Autostart     { get { return S("Mit Windows starten",         "Start with Windows",         "Iniciar con Windows"); } }
+    public static string Language      { get { return S("Sprache",                     "Language",                   "Idioma"); } }
+    public static string Automatic     { get { return S("Automatisch",                 "Automatic",                  "Automático"); } }
+    public static string OpenFolder    { get { return S("Bilderordner öffnen",         "Open pictures folder",       "Abrir carpeta de imágenes"); } }
+    public static string Exit          { get { return S("Beenden",                     "Exit",                       "Salir"); } }
+    // ---- Ende der Tabelle ----
+
+    // Texte mit Zahl oder Einschub
+    public static string ImageOf(int i, int n) { return string.Format(ImageOfFmt, i, n); }
+    public static string Marked(int n) { return F(MarkedFmt, n); }
+    public static string ImagesCopied(int n) { return n == 1 ? ImageCopied1 : F(ImagesCopiedFmt, n); }
+    public static string Captures(int n) { return n == 1 ? Capture1 : F(CapturesFmt, n); }
+    public static string Seconds(double n) { return n == 1 ? Second1 : F(SecondsFmt, n); }
+    public static string MarkFailed(string why) { return F(MarkFailedFmt, why); }
+    public static string CopyFailed(string why) { return F(CopyFailedFmt, why); }
+    public static string SaveFailed(string why) { return F(SaveFailedFmt, why); }
+    public static string CaptureFailed(string why) { return why == null ? CaptureFailed0 : F(CaptureFailedFmt, why); }
+    public static string Error(string why) { return F(ErrorFmt, why); }
+    // Datum einer Aufnahme im Verlauf; feste Kultur, damit Monatsname und Trennzeichen nicht von Windows abhaengen
+    public static string Stamp(DateTime t) { return t.ToString(DateFmt, CultureInfo.InvariantCulture); }
+
+    // Fenster ohne eigenen Titel: 1 Desktop, 2 Taskleiste, 3 ganzer Bildschirm
+    public static string WinName(int kind) { return kind == 1 ? Desktop : (kind == 2 ? Taskbar : Screen); }
+
+    // Knoepfe der Werkzeugleiste in der Reihenfolge der Maske
+    public static string[] ButtonNames()
+    {
+        return new string[] {
+            Region, Window, FullScreen,
+            Pen, Ellipse, Rectangle, Arrow, Highlighter, Pixelate, Number,
+            Red, Yellow, Green, Blue, White, Black,
+            Undo, Redo, Copy, Save, Close };
     }
 }
 
@@ -427,10 +594,12 @@ sealed class Recording : IDisposable
 }
 
 // Ein sichtbares Fenster: Rechteck in Maskenkoordinaten (Pixel des aufgenommenen Monitors) und Titel.
+// Kind > 0: kein eigener Titel, der Name kommt beim Anzeigen aus der Sprachtabelle (L.WinName).
 sealed class WinInfo
 {
     public Rectangle R;
     public string Title;
+    public int Kind;
 }
 
 // Momentaufnahme aller sichtbaren Fenster von oben nach unten (fuer den Modus "Fenster").
@@ -475,9 +644,9 @@ static class WinList
                     sb.Length = 0;
                     Native.GetWindowText(h, sb, sb.Capacity);
                     string title = sb.ToString().Trim();
-                    if (cls == "Progman" || cls == "WorkerW") title = "Desktop";
-                    else if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") title = "Taskleiste";
                     WinInfo w = new WinInfo();
+                    if (cls == "Progman" || cls == "WorkerW") w.Kind = 1;
+                    else if (cls == "Shell_TrayWnd" || cls == "Shell_SecondaryTrayWnd") w.Kind = 2;
                     w.R = new Rectangle(r.X - mon.X, r.Y - mon.Y, r.Width, r.Height);
                     w.Title = title;
                     list.Add(w);
@@ -496,7 +665,8 @@ static class WinList
         {
             WinInfo d = new WinInfo();
             d.R = full;
-            d.Title = "Bildschirm";
+            d.Title = "";
+            d.Kind = 3;
             list.Add(d);
         }
         return list.ToArray();
@@ -707,16 +877,9 @@ sealed class Overlay : Form
 
     // Werkzeuge: 0 Auswahl, 1 Stift, 2 Ellipse, 3 Rechteck, 4 Pfeil, 5 Textmarker, 6 Verpixeln, 7 Nummer
     // Knoepfe: 0-2 Modus, 3-9 Werkzeuge, 10-15 Farben, 16 Zurueck, 17 Wiederholen, 18 Kopieren, 19 Speichern, 20 Schliessen
-    static readonly string[] BtnName = new string[] {
-        "Bereich", "Fenster", "Vollbild",
-        "Stift", "Ellipse", "Rechteck", "Pfeil", "Textmarker", "Verpixeln", "Nummer",
-        "Rot", "Gelb", "Grün", "Blau", "Weiß", "Schwarz",
-        "Zurück", "Wiederholen", "Kopieren", "Speichern", "Schließen" };
-    static readonly string[][] BtnKeys = new string[][] {
-        new string[] { "R" }, new string[] { "F" }, new string[] { "V" },
-        new string[] { "2" }, new string[] { "3" }, new string[] { "4" }, new string[] { "5" }, new string[] { "6" }, new string[] { "7" }, new string[] { "8" },
-        null, null, null, null, null, null,
-        new string[] { "Strg", "Z" }, new string[] { "Strg", "Y" }, new string[] { "Strg", "C" }, new string[] { "Strg", "S" }, new string[] { "Esc" } };
+    // Namen und Tasten der Knoepfe in der aktuellen Sprache (InitTexts; die Buchstaben und Ziffern sind ueberall gleich)
+    string[] BtnName;
+    string[][] BtnKeys;
     static readonly Color[] Palette = new Color[] {
         Color.FromArgb(255, 50, 50), Color.FromArgb(255, 214, 0), Color.FromArgb(60, 220, 90),
         Color.FromArgb(60, 150, 255), Color.White, Color.Black };
@@ -849,6 +1012,7 @@ sealed class Overlay : Form
         buf = new byte[rec.FrameBytes];
 
         InitToolbar();
+        InitTexts();
         InitHints();
         LayoutPanel();
 
@@ -1016,7 +1180,7 @@ sealed class Overlay : Form
         }
         WinInfo w = Wins()[n];
         hoverRect = w.R;
-        string t = w.Title;
+        string t = w.Kind > 0 ? L.WinName(w.Kind) : w.Title;
         if (t.Length > 48) t = t.Substring(0, 47) + "…";
         hoverLbl = (t.Length > 0 ? t + "   " : "") + w.R.Width + " × " + w.R.Height;
         int lw = (int)Math.Ceiling(Ui.TextW(mg, hoverLbl, fontCap)) + f, lh = capH;
@@ -1825,20 +1989,49 @@ sealed class Overlay : Form
         return h;
     }
 
+    // Texte der Werkzeugleiste in der aktuellen Sprache
+    void InitTexts()
+    {
+        string ctrl = L.KeyCtrl;
+        BtnName = L.ButtonNames();
+        BtnKeys = new string[][] {
+            new string[] { "R" }, new string[] { "F" }, new string[] { "V" },
+            new string[] { "2" }, new string[] { "3" }, new string[] { "4" }, new string[] { "5" }, new string[] { "6" }, new string[] { "7" }, new string[] { "8" },
+            null, null, null, null, null, null,
+            new string[] { ctrl, "Z" }, new string[] { ctrl, "Y" }, new string[] { ctrl, "C" }, new string[] { ctrl, "S" }, new string[] { L.KeyEsc } };
+    }
+
     // Reihenfolge = Anzeige von links nach rechts; Prio: je groesser, desto eher faellt der Hinweis bei Platzmangel weg
     void InitHints()
     {
-        AddHint(3, "Bereich", null, "Ziehen");
-        AddHint(8, "Fenster", null, "F");
-        AddHint(9, "Vollbild", null, "V");
-        AddHint(6, "Blättern", null, "Mausrad").Multi = true;
-        AddHint(5, "Merken", null, "Rad-Klick").Count = true;
-        AddHint(4, "halten: Fenster wechseln", null, "Leertaste");
-        AddHint(11, "Werkzeug", "–", "1", "8");
-        AddHint(10, "Zurück", "+", "Strg", "Z");
-        AddHint(1, "Kopieren", "+", "Strg", "C");
-        AddHint(7, "Speichern", "+", "Strg", "S");
-        AddHint(2, "Schließen", null, "Esc");
+        string ctrl = L.KeyCtrl;
+        hints.Clear();
+        AddHint(3, L.Region, null, L.CapDrag);
+        AddHint(8, L.Window, null, "F");
+        AddHint(9, L.FullScreen, null, "V");
+        AddHint(6, L.Browse, null, L.CapWheel).Multi = true;
+        AddHint(5, L.Mark, null, L.CapWheelClick).Count = true;
+        AddHint(4, L.HoldSwitch, null, L.KeySpace);
+        AddHint(11, L.Tool, "–", "1", "8");
+        AddHint(10, L.Undo, "+", ctrl, "Z");
+        AddHint(1, L.Copy, "+", ctrl, "C");
+        AddHint(7, L.Save, "+", ctrl, "S");
+        AddHint(2, L.Close, null, L.KeyEsc);
+    }
+
+    // Die Sprache wurde gewechselt, waehrend die Maske offen (oder per Leertaste versteckt) ist:
+    // alles neu aufbauen, was Text enthaelt oder mit Text vermessen wurde.
+    public void LangChanged()
+    {
+        if (IsDisposed) return;
+        HideTip();
+        ToastOff();
+        InitTexts();
+        InitHints();
+        LayoutPanel();                          // misst Zeitleiste und Hinweise neu, Paneel wird neu gemalt
+        tbDirty = true;
+        if (hover >= 0) SetHoverRaw(hover);     // Etikett des Fensters unter dem Mauszeiger
+        Invalidate();
     }
 
     int CountPillW()
@@ -1908,8 +2101,8 @@ sealed class Overlay : Form
         hintY = panel.Bottom - padY - capH - 2;
         if (multi)
         {
-            int lw = (int)Math.Ceiling(Ui.TextW(mg, "Bild 888/888", font)) + f;
-            int rw = (int)Math.Ceiling(Ui.TextW(mg, "88,8 s", font)) + f;
+            int lw = (int)Math.Ceiling(Ui.TextW(mg, L.ImageOf(888, 888), font)) + f;
+            int rw = (int)Math.Ceiling(Ui.TextW(mg, (88.8).ToString("0.0", L.Num) + " s", font)) + f;
             track = new Rectangle(panel.X + f + lw, panel.Y + padY, Math.Max(f, pw - 2 * f - lw - rw), rowH);
         }
         else track = Rectangle.Empty;
@@ -1957,8 +2150,8 @@ sealed class Overlay : Form
     void DrawTimeline(Graphics g)
     {
         float cy = track.Y + track.Height / 2f;
-        Ui.Str(g, "Bild " + (idx + 1) + "/" + rec.Count, font, Ui.Sub, panel.X + f, track.Y, track.Height);
-        string ts = rec.Times[idx].ToString("0.0", Ui.De) + " s";
+        Ui.Str(g, L.ImageOf(idx + 1, rec.Count), font, Ui.Sub, panel.X + f, track.Y, track.Height);
+        string ts = rec.Times[idx].ToString("0.0", L.Num) + " s";
         Ui.Str(g, ts, font, Ui.Sub, panel.Right - f - (float)Math.Ceiling(Ui.TextW(mg, ts, font)), track.Y, track.Height);
 
         float bh = Math.Max(2, u / 2);
@@ -2521,9 +2714,9 @@ sealed class Overlay : Form
             History.SaveAsync(b, path);      // PNG entsteht im Hintergrund, die Maske bleibt sofort bedienbar
             LayoutHints();
             PanelChanged();
-            ShowToast("Gemerkt (" + marked.Count + ")");
+            ShowToast(L.Marked(marked.Count));
         }
-        catch (Exception ex) { Fail("Markieren fehlgeschlagen: " + ex.Message); }
+        catch (Exception ex) { Fail(L.MarkFailed(ex.Message)); }
     }
 
     void CopyAndClose()
@@ -2557,19 +2750,19 @@ sealed class Overlay : Form
             if (files != null && files.Count > 1)
             {
                 data.SetFileDropList(files);
-                done = files.Count + " Bilder kopiert";
+                done = L.ImagesCopied(files.Count);
             }
             else
             {
                 data.SetImage(b);
-                done = "Kopiert";
+                done = L.Copied;
             }
             Clipboard.SetDataObject(data, true, 4, 30);
         }
         catch (Exception ex)
         {
             done = null;
-            Fail("Kopieren fehlgeschlagen: " + ex.Message);
+            Fail(L.CopyFailed(ex.Message));
         }
         finally
         {
@@ -2601,10 +2794,10 @@ sealed class Overlay : Form
             }
             ok = true;
         }
-        catch (Exception ex) { Fail("Speichern fehlgeschlagen: " + ex.Message); }
+        catch (Exception ex) { Fail(L.SaveFailed(ex.Message)); }
         Rectangle screen = rec.Bounds;
         Close();
-        if (ok) Toast.Popup(screen, "Gespeichert und kopiert");
+        if (ok) Toast.Popup(screen, L.SavedCopied);
     }
 
     // ---- Zeichnen ----
@@ -2788,7 +2981,9 @@ sealed class HistoryForm : Form
 {
     sealed class Item
     {
-        public string Path, Time, Dim;
+        public string Path, Dim;
+        public DateTime When;        // Text dazu entsteht beim Zeichnen (L.Stamp), folgt also der Sprache
+        public bool HasWhen;
         public Bitmap Thumb;
     }
 
@@ -2823,7 +3018,7 @@ sealed class HistoryForm : Form
         SetStyle(ControlStyles.ResizeRedraw, true);
         BackColor = Ui.Panel;
         ForeColor = Ui.Text;
-        Text = "Snipshot – Verlauf";
+        Text = L.HistoryTitle;
         MinimumSize = new Size(f * 34, f * 22);
         Size = new Size(Math.Min(wa.Width * 2 / 3, 1700), Math.Min(wa.Height * 2 / 3, 1000));
         Location = new Point(wa.X + (wa.Width - Width) / 2, wa.Y + (wa.Height - Height) / 2);
@@ -2834,7 +3029,7 @@ sealed class HistoryForm : Form
         {
             Item it = new Item();
             it.Path = files[i];
-            try { it.Time = File.GetLastWriteTime(files[i]).ToString("dd.MM. HH:mm"); } catch { it.Time = ""; }
+            try { it.When = File.GetLastWriteTime(files[i]); it.HasWhen = true; } catch { }
             items.Add(it);
         }
         flashTimer.Interval = 150;
@@ -2846,6 +3041,14 @@ sealed class HistoryForm : Form
     {
         base.OnHandleCreated(e);
         Ui.DarkTitle(Handle);
+    }
+
+    // Die Sprache wurde gewechselt, waehrend das Fenster offen ist (alle Texte entstehen erst beim Zeichnen)
+    public void LangChanged()
+    {
+        if (IsDisposed) return;
+        Text = L.HistoryTitle;
+        Invalidate();
     }
 
     protected override void OnShown(EventArgs e)
@@ -3000,7 +3203,7 @@ sealed class HistoryForm : Form
             }
             return true;
         }
-        catch (Exception ex) { MessageBox.Show("Kopieren fehlgeschlagen: " + ex.Message, "Snipshot"); return false; }
+        catch (Exception ex) { MessageBox.Show(L.CopyFailed(ex.Message), "Snipshot"); return false; }
     }
 
     // kopieren, Kachel kurz gruen aufleuchten lassen, dann schliessen
@@ -3032,10 +3235,10 @@ sealed class HistoryForm : Form
         string path = it.Path;
         ContextMenuStrip m = new ContextMenuStrip();
         m.Renderer = new DarkRenderer();
-        m.Items.Add("Kopieren", null, delegate { CopyIdx(items.IndexOf(it)); });
-        m.Items.Add("Öffnen", null, delegate { try { Process.Start(path); } catch { } });
-        m.Items.Add("Im Ordner zeigen", null, delegate { try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { } });
-        m.Items.Add("Löschen", null, delegate { DeleteIdx(items.IndexOf(it)); });
+        m.Items.Add(L.Copy, null, delegate { CopyIdx(items.IndexOf(it)); });
+        m.Items.Add(L.Open, null, delegate { try { Process.Start(path); } catch { } });
+        m.Items.Add(L.ShowInFolder, null, delegate { try { Process.Start("explorer.exe", "/select,\"" + path + "\""); } catch { } });
+        m.Items.Add(L.Delete, null, delegate { DeleteIdx(items.IndexOf(it)); });
         m.Closed += delegate { try { BeginInvoke((MethodInvoker)m.Dispose); } catch { } };
         m.Show(this, at);
     }
@@ -3153,7 +3356,7 @@ sealed class HistoryForm : Form
             g.PixelOffsetMode = PixelOffsetMode.Default;
         }
         int ty = ta.Bottom, hgt = r.Bottom - ta.Bottom;
-        Ui.Str(g, it.Time, font, Ui.Text, ta.X, ty, hgt);
+        if (it.HasWhen) Ui.Str(g, L.Stamp(it.When), font, Ui.Text, ta.X, ty, hgt);
         if (it.Dim != null)
             Ui.Str(g, it.Dim, fontCap, Ui.Sub, ta.Right - (float)Math.Ceiling(Ui.TextW(g, it.Dim, fontCap)), ty, hgt);
     }
@@ -3184,13 +3387,13 @@ sealed class HistoryForm : Form
 
         if (items.Count == 0)
         {
-            string s = "Noch keine Aufnahmen", l = "Aufnahme starten";
+            string s = L.NoCaptures, l = L.StartCapture, key = L.KeyPrt;
             float cy = headH + (ch - headH) / 2f;
             Ui.StrC(g, s, fontTitle, Ui.Sub, new RectangleF(0, cy - f * 2.4f, cw, f * 2));
-            int kw = Ui.CapW(g, fontCap, "Druck", capH);
+            int kw = Ui.CapW(g, fontCap, key, capH);
             float lw = (float)Math.Ceiling(Ui.TextW(g, l, font));
             float x = (float)Math.Round((cw - kw - u - lw) / 2f), y = (float)Math.Round(cy + f * 0.2f);
-            Ui.Cap(g, fontCap, "Druck", new RectangleF(x, y, kw, capH));
+            Ui.Cap(g, fontCap, key, new RectangleF(x, y, kw, capH));
             Ui.Str(g, l, font, Ui.Sub, x + kw + u, y, capH);
         }
         for (int i = 0; i < items.Count; i++)
@@ -3204,17 +3407,18 @@ sealed class HistoryForm : Form
         // Kopfzeile (liegt ueber den gerollten Kacheln)
         using (SolidBrush b = new SolidBrush(Ui.Panel)) g.FillRectangle(b, 0, 0, cw, headH);
         using (Pen line = new Pen(Color.FromArgb(48, 48, 54), 1)) g.DrawLine(line, 0, headH - 0.5f, cw, headH - 0.5f);
-        Ui.Str(g, "Verlauf", fontTitle, Ui.Text, f, 0, headH);
-        float left = f + (float)Math.Ceiling(Ui.TextW(g, "Verlauf", fontTitle)) + f * 0.8f;
+        string head = L.History;
+        Ui.Str(g, head, fontTitle, Ui.Text, f, 0, headH);
+        float left = f + (float)Math.Ceiling(Ui.TextW(g, head, fontTitle)) + f * 0.8f;
         if (items.Count > 0)
         {
-            string cnt = items.Count == 1 ? "1 Aufnahme" : items.Count + " Aufnahmen";
+            string cnt = L.Captures(items.Count);
             Ui.Str(g, cnt, font, Ui.Sub, left, 2, headH);
             left += (float)Math.Ceiling(Ui.TextW(g, cnt, font)) + f;
         }
         float right = cw - f;
-        string[] caps = new string[] { "Esc", "Entf", "Rechtsklick", "Klick" };
-        string[] labels = new string[] { "Schließen", "Löschen", "Menü", "Kopieren" };
+        string[] caps = new string[] { L.KeyEsc, L.KeyDel, L.CapRightClick, L.CapClick };
+        string[] labels = new string[] { L.Close, L.Delete, L.Menu, L.Copy };
         for (int i = 0; i < caps.Length; i++)
         {
             if (right - HintW(g, caps[i], labels[i]) + f * 1.4f < left) break;     // kein Platz mehr: Rest weglassen
@@ -3285,7 +3489,7 @@ sealed class App : ApplicationContext
         hook = Native.SetWindowsHookEx(13, hookProc, Native.GetModuleHandle(null), 0);
 
         tray.Icon = MakeIcon();
-        tray.Text = "Snipshot – Druck-Taste";
+        tray.Text = L.TrayTip;
         tray.Visible = true;
         tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowHistory(); };
         tray.ContextMenuStrip = new ContextMenuStrip();
@@ -3293,7 +3497,7 @@ sealed class App : ApplicationContext
         tray.ContextMenuStrip.Opening += delegate { BuildMenu(); };
         BuildMenu();
         if (hook == IntPtr.Zero)
-            tray.ShowBalloonTip(4000, "Snipshot", "Die Druck-Taste konnte nicht belegt werden.", ToolTipIcon.Warning);
+            tray.ShowBalloonTip(4000, "Snipshot", L.HookFailed, ToolTipIcon.Warning);
     }
 
     static Icon MakeIcon()
@@ -3324,22 +3528,22 @@ sealed class App : ApplicationContext
     {
         ContextMenuStrip m = tray.ContextMenuStrip;
         m.Items.Clear();
-        m.Items.Add("Jetzt aufnehmen (Druck)", null, delegate { OnSnap(); });
-        m.Items.Add("Verlauf (Strg+Druck)", null, delegate { ShowHistory(); });
+        m.Items.Add(L.CaptureNow, null, delegate { OnSnap(); });
+        m.Items.Add(L.HistoryMenu, null, delegate { ShowHistory(); });
         m.Items.Add(new ToolStripSeparator());
 
-        ToolStripMenuItem dur = new ToolStripMenuItem("Aufnahmedauer");
+        ToolStripMenuItem dur = new ToolStripMenuItem(L.Duration);
         foreach (double s in new double[] { 0, 1, 2, 3, 5, 10 })
         {
             double val = s;
-            ToolStripMenuItem it = new ToolStripMenuItem(val == 0 ? "Sofort (ein Bild)" : (val == 1 ? "1 Sekunde" : val + " Sekunden"));
+            ToolStripMenuItem it = new ToolStripMenuItem(val == 0 ? L.Instant : L.Seconds(val));
             it.Checked = Math.Abs(Cfg.Seconds - val) < 0.01;
             it.Click += delegate { Cfg.Seconds = val; Cfg.Save(); };
             dur.DropDownItems.Add(it);
         }
         m.Items.Add(dur);
 
-        ToolStripMenuItem fps = new ToolStripMenuItem("Bilder pro Sekunde");
+        ToolStripMenuItem fps = new ToolStripMenuItem(L.PerSecond);
         foreach (int n in new int[] { 5, 10, 15, 20 })
         {
             int val = n;
@@ -3350,17 +3554,46 @@ sealed class App : ApplicationContext
         }
         m.Items.Add(fps);
 
-        ToolStripMenuItem auto = new ToolStripMenuItem("Mit Windows starten");
+        ToolStripMenuItem auto = new ToolStripMenuItem(L.Autostart);
         auto.Checked = AutostartOn();
         auto.Click += delegate { SetAutostart(!AutostartOn()); };
         m.Items.Add(auto);
 
-        m.Items.Add("Bilderordner öffnen", null, delegate
+        ToolStripMenuItem lang = new ToolStripMenuItem(L.Language);
+        for (int i = 0; i < L.Codes.Length; i++)
+        {
+            string code = L.Codes[i];
+            ToolStripMenuItem it = new ToolStripMenuItem(L.CodeName(i));
+            it.Checked = Cfg.Language == code;
+            it.Click += delegate { SetLanguage(code); };
+            lang.DropDownItems.Add(it);
+        }
+        m.Items.Add(lang);
+
+        m.Items.Add(L.OpenFolder, null, delegate
         {
             try { Directory.CreateDirectory(Cfg.SaveDir); Process.Start(Cfg.SaveDir); } catch { }
         });
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add("Beenden", null, delegate { ExitThread(); });
+        m.Items.Add(L.Exit, null, delegate { ExitThread(); });
+    }
+
+    // Sprache wechseln: gilt sofort. Das Menue entsteht bei jedem Oeffnen neu (BuildMenu), der Tooltip hier;
+    // eine offene Maske und ein offenes Verlaufsfenster bauen ihre Texte und Zwischenbilder neu auf.
+    void SetLanguage(string code)
+    {
+        code = L.Code(code);
+        if (Cfg.Language != code)
+        {
+            Cfg.Language = code;
+            Cfg.Save();
+        }
+        L.Use(code);
+        tray.Text = L.TrayTip;
+        Overlay o = overlay;
+        if (o != null) o.LangChanged();
+        HistoryForm hf = history;
+        if (hf != null) hf.LangChanged();
     }
 
     static bool AutostartOn()
@@ -3530,7 +3763,7 @@ sealed class App : ApplicationContext
         if (err != null || rec == null || rec.Count == 0)
         {
             if (rec != null) rec.Dispose();
-            tray.ShowBalloonTip(4000, "Snipshot", "Aufnahme fehlgeschlagen" + (err != null ? ": " + err.Message : "."), ToolTipIcon.Error);
+            tray.ShowBalloonTip(4000, "Snipshot", L.CaptureFailed(err != null ? err.Message : null), ToolTipIcon.Error);
             Trim();
             return;
         }
@@ -3545,7 +3778,7 @@ sealed class App : ApplicationContext
         {
             rec.Dispose();
             overlay = null;
-            tray.ShowBalloonTip(4000, "Snipshot", "Fehler: " + ex.Message, ToolTipIcon.Error);
+            tray.ShowBalloonTip(4000, "Snipshot", L.Error(ex.Message), ToolTipIcon.Error);
             Trim();
             return;
         }
@@ -3601,6 +3834,7 @@ static class Program
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Cfg.Load();
+            L.Use(Cfg.Language);
             Application.Run(new App());
             Trim0(mx);
         }
