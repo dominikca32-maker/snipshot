@@ -37,7 +37,7 @@ Press Print Screen, scroll to the exact moment, copy. No countdown.
 
 ## About
 
-One small exe (about 254 KB). No installer, no dependencies, about 30 MB of memory while idle.
+One small exe (about 256 KB). No installer, no dependencies, about 30 MB of memory while idle.
 A small C# project that builds with the compiler already included in Windows.
 Interface in English, German and Spanish.
 
@@ -91,6 +91,8 @@ On the first start a guided test lets you try the most important keys, or you sk
 - **Shrink for Discord** (83 KB): makes a copy that fits the free 20 MB limit, when sharing in Snipshot or by right-clicking a video or image.
 
 Snipshot only downloads what you tick, over HTTPS from the GitHub release, and only accepts files whose checksum (SHA-256) is built into the exe. It never uses the internet otherwise. Extras live in the `Addons` folder next to the exe.
+
+**Help and ideas** in the tray menu opens this guide, a problem report or a feature request on GitHub, for Snipshot and for each extra. Your browser opens the page; reporting needs a GitHub account.
 
 ## Keys
 

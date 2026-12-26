@@ -1,7 +1,7 @@
 ﻿// Von build.ps1 -Release geschrieben: was Snipshot nachladen darf, mit Groesse und Pruefsumme (SHA-256). Nicht von Hand aendern.
 static partial class Packs
 {
-    const string Tag = "v1.3.0";
+    public const string Tag = "v1.3.0";
     public static readonly Pack[] All =
     {
         new Pack { Id = "Clipboard", Files = new string[] { "Clipboard.dll 38400 1A63DFAD96AEAFB41BD0E82F9DFD1B5EDC60E6225BBB15B178021912066A0EA0" } },

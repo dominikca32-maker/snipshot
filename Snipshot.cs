@@ -402,7 +402,7 @@ static class L
         ShowInFolder, OpenImage, ImageFiles, Duration, Instant, PerSecond, WithCursor, ChangeKey, Autostart, Design, Language, Automatic,
         OpenFolder, Exit, KeyTitle, KeyPress, KeyNeedsMod, KeyTaken, KeyReset, Cancel, AddonOn,
         SetupTour, SetupTourText, SetupPro, SetupProText, TourTitle, TourTitle2, PasteTitle, PasteSub, PasteOne, PasteMany, PasteNone, TourNext, CapMiddle, TourSub, TourDone, TourEsc, TourSkip, TourHover, SetupMenu, SetupTitle, SetupHello, SetupHelloSub, SetupLook, SetupLookSub, SetupExtras, SetupExtrasSub, SetupNext, SetupBack, SetupDone,
-        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, ShareWin, ForDiscord, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
+        SetupLoad, SetupRetry, SetupLater, SetupNoNet, SetupStillRuns, PackHere, PackKey, PackKeyWin, PackKeyOther, ShareWin, ForDiscord, Help, HelpRead, HelpBug, HelpIdea, KeysTitle, KeysSub, KeysSnap, KeysHist, KeysFollow, KeysChange;
     public static string[] TourBar;        // Rundgang: je Teil Titel und drei Saetze
     public static string[] Tour;           // je Schritt: Titel, Erklaerung
     static string
@@ -472,6 +472,10 @@ static class L
                             "Windows no tiene instalado el reconocimiento de texto. Configuración → Hora e idioma → Idioma: agregar un idioma.");
         MakeGif         = S("Als GIF kopieren", "Copy as GIF", "Copiar como GIF");
         Share           = S("Teilen", "Share", "Compartir");
+        Help            = S("Hilfe und Ideen", "Help and ideas", "Ayuda e ideas");
+        HelpRead        = S("Anleitung", "Guide", "Guía");
+        HelpBug         = S("Fehler melden …", "Report a problem …", "Informar de un problema …");
+        HelpIdea        = S("Funktion wünschen …", "Request a feature …", "Pedir una función …");
         ShareWin        = S("Mit Windows teilen", "Share with Windows", "Compartir con Windows");
         ForDiscord      = S("Für Discord kopiert, einfügen mit Strg+V", "Copied for Discord, paste with Ctrl+V", "Copiado para Discord, pega con Ctrl+V");
         ShareNone       = S("Das Teilen-Fenster von Windows geht nicht auf.", "The Windows share window does not open.", "La ventana Compartir de Windows no se abre.");
@@ -6931,6 +6935,8 @@ public sealed class AddonHost
                 top.Text = Addon.Name;
                 top.DropDownItems.Add(new ToolStripSeparator());
                 Addon.Menu(top.DropDownItems);
+                string id = Path.GetFileNameWithoutExtension(File);
+                if (Array.Exists(Packs.All, delegate(Pack p) { return p.Id == id; })) top.DropDownItems.Add(Help.Menu("snipshot-" + id.ToLowerInvariant()));
             }
             catch (Exception ex) { Error = ex.Message; }
         if (Error != null) top.DropDownItems.Add(new ToolStripMenuItem(Error.Split('\n')[0]) { Enabled = false });
@@ -6995,6 +7001,26 @@ static class Addons
     public static void AddMenus(ToolStripItemCollection to) { foreach (AddonHost h in all) to.Add(h.MakeMenu()); }
     public static void LangChanged() { foreach (AddonHost h in all) if (h.Addon != null) try { h.Addon.LangChanged(); } catch { } }
     public static void StopAll() { foreach (AddonHost h in all) h.Stop(); }
+}
+
+// ---- Hilfe auf GitHub ----
+// Oeffnet nur Seiten im Browser; Snipshot selbst schickt nichts. Jedes Extra hat sein eigenes Repo.
+static class Help
+{
+    const string Owner = "https://github.com/dominikca32-maker/";
+    public static Action<string> Open = delegate(string url) { try { using (Process.Start(url)) { } } catch { } };
+
+    public static string Read(string repo) { return Owner + repo + "/blob/main/README" + (L.Lang == L.De ? ".de" : L.Lang == L.Es ? ".es" : "") + ".md"; }
+    public static string Issue(string repo, string label) { return Owner + repo + "/issues/new?labels=" + label + "&body=" + Uri.EscapeDataString("\n\n---\nSnipshot " + Packs.Tag); }
+
+    public static ToolStripMenuItem Menu(string repo)
+    {
+        ToolStripMenuItem top = new ToolStripMenuItem(L.Help);
+        top.DropDownItems.Add(L.HelpRead, null, delegate { Open(Read(repo)); });
+        top.DropDownItems.Add(L.HelpBug, null, delegate { Open(Issue(repo, "bug")); });
+        top.DropDownItems.Add(L.HelpIdea, null, delegate { Open(Issue(repo, "enhancement")); });
+        return top;
+    }
 }
 
 // ---- Fuer Discord verkleinern ----
@@ -8119,6 +8145,7 @@ sealed class App : ApplicationContext
             try { Directory.CreateDirectory(Cfg.SaveDir); Process.Start(Cfg.SaveDir); } catch { }
         });
         m.Items.Add(L.SetupMenu, null, delegate { ShowSetup(); });
+        m.Items.Add(Help.Menu("snipshot"));
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(L.Exit, null, delegate { ExitThread(); });
     }

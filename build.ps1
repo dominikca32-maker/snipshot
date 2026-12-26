@@ -33,7 +33,7 @@ if ($Release) {
 // Von build.ps1 -Release geschrieben: was Snipshot nachladen darf, mit Groesse und Pruefsumme (SHA-256). Nicht von Hand aendern.
 static partial class Packs
 {
-    const string Tag = "$Release";
+    public const string Tag = "$Release";
     public static readonly Pack[] All =
     {
         new Pack { Id = "Clipboard", Files = new string[] { $(& $line 'Clipboard.dll' 'Clipboard.dll') } },
