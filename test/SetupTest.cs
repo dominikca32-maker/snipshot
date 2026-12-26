@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 // Prueft Einrichtung und Nachladen auf einer eigenen Window Station (unsichtbar, eigene Zwischenablage). Start: test\setup.ps1
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.IO; using System.Net; using System.Reflection; using System.Threading; using System.Windows.Forms;
 static class SetupTest {
@@ -12,7 +13,12 @@ static class SetupTest {
   static bool Fails<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }
   static bool Never() { return false; }
   static int Count(string d) { return Directory.Exists(d) ? Directory.GetFiles(d, "*", SearchOption.AllDirectories).Length : 0; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+  static bool Above(IntPtr a, IntPtr b) { for (IntPtr h = GetWindow(a, 2); h != IntPtr.Zero; h = GetWindow(h, 2)) if (h == b) return true; return false; }
   [STAThread] static int Main(string[] a) {
+    if (a[0] == "fremd") { Form x = new Form(); x.Text = "Fremdes Fenster"; x.Size = new Size(1200, 900); Application.Run(x); return 0; }
     dir = a[0]; rel = a[1]; log = new StreamWriter(Path.Combine(dir, "log.txt"));
     try { Run(a[2]); } catch (Exception ex) { log.WriteLine("ABSTURZ " + ex); bad++; }
     log.WriteLine("Fehler: " + bad); log.Close(); return bad;
@@ -47,13 +53,13 @@ static class SetupTest {
     List<string> pics = new List<string>(); for (int i = 0; i < 6; i++) { Shot(f, "bild" + i); Pump(150); pics.Add(Path.Combine(dir, "bild" + i + ".png")); }
     Action snapNow = delegate { Recording rec = Recording.FromFiles(Cfg.Seconds == 0 ? pics.GetRange(0, 1) : pics); rec.Bounds = new Rectangle(Screen.PrimaryScreen.Bounds.Location, rec.Bounds.Size); show.Invoke(app, new object[] { rec, new WinInfo[0], Rectangle.Empty }); }; Func<Overlay> mask = delegate { return Get<Overlay>(app, "overlay"); };
     snapNow(); Ok(Until(delegate { return mask() != null && at() == 1; }, 8000), "Aufnahme erkannt"); Pump(200);
-    Ok(Get<Toast>(f, "hint") != null && Get<string>(f, "hintText").Contains("Ring"), "Hinweis ueber der Maske: " + Get<string>(f, "hintText")); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis.png"));
+    Ok(Get<Toast>(f, "hint") != null && Get<string>(f, "hintText").Contains("Ring"), "Hinweis ueber der Maske: " + Get<string>(f, "hintText")); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis.png")); Ok(Tour.Now == Tour.Wheel, "Leiste hervorgehoben"); Shot(mask(), "maske-rad");
     mask().HandleKey(Keys.Escape, false, false); Pump(100); Ok(mask() == null && at() == 1 && Get<Toast>(f, "hint") == null, "Esc mitten drin: Schritt bleibt, Hinweis weg"); Shot(f, "test-weiter"); foreach (string lang in new string[] { "es", "de" }) { L.Use(lang); f.Pick(Theme.All[2]); Shot(f, "test-terminal-" + lang); } f.Pick(Theme.All[0]);
     snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(200); Overlay o = mask();
     o.GetType().GetMethod("OnMouseWheel", Any).Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, 120) }); Pump(60); if (at() == 1) o.GetType().GetMethod("OnMouseWheel", Any).Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); Ok(at() == 2, "Mausrad erkannt");
     // Ziehen: die echte Maustaste ist hier nie gedrueckt, darum die Auswahl direkt setzen und das Ende melden
     o.GetType().GetField("drag", Any).SetValue(o, 1); o.GetType().GetField("dragMoved", Any).SetValue(o, true); o.GetType().GetField("sel", Any).SetValue(o, new Rectangle(100, 100, 300, 200)); o.GetType().GetField("hasSel", Any).SetValue(o, true);
-    o.GetType().GetMethod("FinishDrag", Any).Invoke(o, new object[] { new Point(400, 300), false }); Pump(60); Ok(at() == 3 && Get<string>(f, "hintText").StartsWith("Strg+C"), "Bereich erkannt");
+    o.GetType().GetMethod("FinishDrag", Any).Invoke(o, new object[] { new Point(400, 300), false }); Pump(60); Ok(at() == 3 && Get<string>(f, "hintText").StartsWith("Strg+C"), "Bereich erkannt"); Get<Bitmap>(Get<Toast>(f, "hint"), "bmp").Save(Path.Combine(dir, "hinweis-3.png")); Ok(Tour.Now == Tour.Copy, "Leiste nicht mehr hervorgehoben");
     if (Get<Bitmap>(o, "tbBmp") == null) o.GetType().GetMethod("RenderToolbar", Any).Invoke(o, null); Bitmap bar = Get<Bitmap>(o, "tbBmp"); Ok(bar != null, "Knopfleiste gezeichnet"); if (bar != null) bar.Save(Path.Combine(dir, "leiste.png"));
     o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4 && mask() == null && Get<Toast>(f, "hint") == null && Clipboard.ContainsImage(), "Kopieren erkannt, Bild liegt in der Zwischenablage"); Shot(f, "test-4");
     Key(f, Keys.Enter); Ok(Get<int>(f, "part") == 1 && at() == 0, "Zweite Uebungsseite"); Shot(f, "test2-0");
@@ -71,11 +77,23 @@ static class SetupTest {
     shade = 100; o.BeginPeek(); Pump(500); o.EndPeek(false); Pump(50); Ok(rec2.Count == c0 + 41 && o.Visible, "Sperrbildschirm mittendrin: Maske kommt zurueck");
     Recording.Fake = delegate { throw new IOException("Platte voll"); }; int c1 = rec2.Count; o.BeginPeek(); Pump(500); o.EndPeek(true); Pump(50); Ok(rec2.Count == c1 && o.Visible && Get<string>(o, "toastText").Contains("Platte voll"), "Aufnahme scheitert: Meldung statt Absturz"); Recording.Fake = null;
     wheel.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); wheel.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.None, 0, 200, 200, -120) }); down.Invoke(o, new object[] { new MouseEventArgs(MouseButtons.Middle, 1, 200, 200, 0) }); Pump(60);
-    o.HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4 && Clipboard.GetFileDropList().Count >= 2, "Alle gemerkten Bilder in der Zwischenablage: " + Clipboard.GetFileDropList().Count);
+    // Ein fremdes Fenster liegt vor dem Tutorial, wie nach einem Wechsel mit der Leertaste
+    Process other = Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "fremd") { UseShellExecute = false }); IntPtr oh = IntPtr.Zero; Until(delegate { other.Refresh(); return (oh = FindWindow(null, "Fremdes Fenster")) != IntPtr.Zero; }, 8000); Pump(200);
+    SetWindowPos(oh, IntPtr.Zero, 0, 0, 0, 0, 0x13); Ok(Above(oh, f.Handle), "Fremdes Fenster liegt vor dem Tutorial");
+    o.HandleKey(Keys.C, true, false); Pump(200); Ok(Above(f.Handle, oh) && !f.TopMost, "Nach dem Kopieren: Tutorial wieder vorn, aber nicht dauerhaft"); Ok(Get<int>(f, "part") == 2, "Gleich weiter zum Einfuegen"); Shot(f, "paste-0");
+    Key(f, Keys.Enter); Ok(Get<int>(f, "part") == 2, "Enter ueberspringt das Einfuegen nicht aus Versehen");
+    Key(f, Keys.Control | Keys.V); int many = Clipboard.GetFileDropList().Count; Ok(Get<int>(f, "pastedAll") == many && Get<List<Image>>(f, "pasted").Count == many && !Get<System.Windows.Forms.Timer>(f, "ball").Enabled, "Eingefuegt: " + many + " Bilder, Bewegung ruht"); Shot(f, "paste-viele");
+    System.Collections.Specialized.StringCollection was = Clipboard.GetFileDropList(), eight = new System.Collections.Specialized.StringCollection(); foreach (string p in pics) eight.Add(p); eight.Add(pics[0]); eight.Add(Path.Combine(dir, "log.txt")); Clipboard.SetFileDropList(eight);
+    Key(f, Keys.Control | Keys.V); Ok(Get<int>(f, "pastedAll") == 7 && Get<List<Image>>(f, "pasted").Count == 6, "Sieben Bilder und eine Textdatei: 7 gezaehlt, 6 gezeigt"); Shot(f, "paste-sieben");
+    using (Image one = Image.FromFile(pics[0])) Clipboard.SetImage(one); Key(f, Keys.Control | Keys.V); Ok(Get<int>(f, "pastedAll") == 1, "Ein Bild eingefuegt"); Shot(f, "paste-eins");
+    Clipboard.SetText("kein Bild"); Key(f, Keys.Control | Keys.V); Ok(Get<int>(f, "pastedAll") == 0 && Get<List<Image>>(f, "pasted") != null, "Text in der Zwischenablage: Hinweis"); foreach (string lang in new string[] { "en", "es", "de" }) { L.Use(lang); f.Pick(Theme.All[2]); Shot(f, "paste-leer-" + lang); } f.Pick(Theme.All[0]); Clipboard.SetFileDropList(was);
+    // Im normalen Betrieb bleibt das Fenster, wo es ist
+    f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 2 }); snapNow(); Pump(100); f.WindowState = FormWindowState.Minimized; mask().HandleKey(Keys.Escape, false, false); Pump(150); Ok(f.WindowState == FormWindowState.Minimized, "Ausserhalb der Uebung draengt sich nichts vor"); f.WindowState = FormWindowState.Normal; Pump(100); other.Kill(); other.WaitForExit();
+    f.GetType().GetField("part", Any).SetValue(f, 1); f.GetType().GetMethod("Go", Any).Invoke(f, new object[] { 1 }); Ok(at() == 4 && Clipboard.GetFileDropList().Count >= 2, "Alle gemerkten Bilder in der Zwischenablage: " + Clipboard.GetFileDropList().Count);
     // Maske waehrend des Haltens geschlossen: der Aufnahme-Thread endet, die Datei ist weg
     Recording.Fake = delegate(byte[] p) { p[0]++; }; snapNow(); Pump(100); o = mask(); Recording rec3 = Get<Recording>(o, "rec"); o.BeginPeek(); Pump(500); o.Close(); Pump(100); Ok(Get<Thread>(rec3, "roller") == null && Get<FileStream>(rec3, "fs") == null && mask() == null, "Geschlossen beim Halten: alles aufgeraeumt"); Recording.Fake = null;
     typeof(App).GetMethod("ShowHistory", Any).Invoke(app, null); Pump(200); Ok(Get<HistoryForm>(app, "history") != null, "Verlauf geht auf"); Get<HistoryForm>(app, "history").Close(); Shot(f, "test-fertig");
-    foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 0; p < 5; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
+    foreach (string lang in new string[] { "en", "es", "de" }) foreach (int t in lang == "de" ? new int[] { 0, 1, 2, 3, 4 } : new int[] { 0, 2 }) { L.Use(lang); f.Pick(Theme.All[t]); for (int p = 0; p < 6; p++) { f.GetType().GetField("part", Any).SetValue(f, p); Shot(f, "rundgang" + p + "-" + lang + "-" + t); } }
     // Bewegung: jeden Schritt als den aktuellen zeigen, mehrere Zeitpunkte und Designs
     bool[] saved = (bool[])Get<bool[]>(f, "did").Clone(); bool[] didNow = Get<bool[]>(f, "did");
     foreach (int t in new int[] { 0, 1, 2, 3, 4 }) { f.Pick(Theme.All[t]); for (int st = 0; st < 8; st++) { for (int i = 0; i < 8; i++) didNow[i] = i < st; f.GetType().GetField("part", Any).SetValue(f, st / 4); while (Environment.TickCount % 1600 < 860 || Environment.TickCount % 1600 > 900) Thread.Sleep(1); f.Invalidate(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) { f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); b2.Save(Path.Combine(dir, "dreid-" + t + "-" + st + ".png")); } } }
@@ -83,10 +101,10 @@ static class SetupTest {
     Process me = Process.GetCurrentProcess(); Stopwatch sw = Stopwatch.StartNew(); using (Bitmap b2 = new Bitmap(f.Width, f.Height)) for (int i = 0; i < 25; i++) f.DrawToBitmap(b2, new Rectangle(0, 0, f.Width, f.Height)); log.WriteLine("       25 volle Bilder in " + sw.ElapsedMilliseconds + " ms");
     saved.CopyTo(didNow, 0);
     f.Pick(Theme.All[0]); f.GetType().GetField("part", Any).SetValue(f, 1);
-    for (int p = 2; p < 5; p++) { Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == p, "Rundgang Teil " + p); }
-    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "part") == 3, "Rundgang: zurueck"); Key(f, Keys.Enter);
+    Key(f, Keys.Enter); Ok(Get<int>(f, "part") == 2, "Weiter zum Einfuegen"); Key(f, Keys.Control | Keys.V); for (int p = 3; p < 6; p++) { Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == p, "Rundgang Teil " + p); }
+    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "part") == 4, "Rundgang: zurueck"); Key(f, Keys.Enter);
     Key(f, Keys.Enter); Ok(Get<int>(f, "page") == 2, "Rundgang fertig: weiter zum Design");
-    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == 4, "Vom Design zurueck in den Rundgang"); Shot(f, "x");
+    f.GetType().GetMethod("Back", Any).Invoke(f, null); Ok(Get<int>(f, "page") == 1 && Get<int>(f, "part") == 5, "Vom Design zurueck in den Rundgang"); Shot(f, "x");
     foreach (object o2 in Get<System.Collections.IList>(f, "spots")) if (Get<string>(o2, "Id") == "skip") { Get<Action>(o2, "Do")(); break; } Ok(Get<int>(f, "page") == 2, "Rundgang laesst sich ueberspringen");
     f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true }); Shot(f, "x"); snapNow(); Until(delegate { return mask() != null; }, 8000); mask().HandleKey(Keys.C, true, false); Pump(200); Ok(at() == 4, "Sofort kopiert: Schritte davor gelten als erledigt"); Cfg.Seconds = 0; f.GetType().GetMethod("Way", Any).Invoke(f, new object[] { true });
     snapNow(); Until(delegate { return mask() != null; }, 8000); Pump(100); Ok(at() == 2, "Einzelbild: Mausrad-Schritt entfaellt"); mask().HandleKey(Keys.Escape, false, false); Pump(100); Cfg.Seconds = 3;
