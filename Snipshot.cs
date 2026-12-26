@@ -1839,6 +1839,35 @@ sealed class Ink : IDisposable
         return m;
     }
 
+    // Nur wenige Farbstufen je Feld: feine Unterschiede verrieten sonst durch Ausprobieren, welcher Text darunter stand
+    static void Coarse(Bitmap m)
+    {
+        byte[] a = new byte[m.Width * m.Height * 4];
+        Ui.GetPixels(m, a);
+        for (int i = 0; i < a.Length; i++) a[i] = (byte)Math.Min(255, (a[i] + 16) / 32 * 32);
+        Ui.SetPixels(m, a);
+    }
+
+    // Verpixeln: aus jedem groben Feld n x n Kacheln. Ihr Muster ist erfunden (haengt nur an der Lage) und verraet nichts vom Bild.
+    static Bitmap Tiles(Bitmap m, int n, int x0, int y0)
+    {
+        int w = m.Width * n, h = m.Height * n;
+        Bitmap t = new Bitmap(w, h, PixelFormat.Format32bppRgb);
+        using (Graphics g = Graphics.FromImage(t)) Ui.Scale(g, m, new Rectangle(0, 0, w, h), new Rectangle(0, 0, m.Width, m.Height), InterpolationMode.Bilinear);
+        byte[] a = new byte[w * h * 4];
+        Ui.GetPixels(t, a);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                uint k = unchecked((uint)(x + x0) * 374761393u + (uint)(y + y0) * 668265263u);
+                k = unchecked((k ^ k >> 13) * 1274126177u);
+                int i = (y * w + x) * 4, d = (int)((k ^ k >> 16) % 45) - 22;
+                for (int c = 0; c < 3; c++) a[i + c] = (byte)Ui.Clamp(a[i + c] + d, 0, 255);
+            }
+        Ui.SetPixels(t, a);
+        return t;
+    }
+
     // Weichzeichnen: die gemittelten Kacheln untereinander verwischen (1-2-1 in beiden Richtungen);
     // vergroessert wird danach weich statt in Kaestchen. Das Bild darunter laesst sich daraus nicht zurueckrechnen.
     static void Soften(Bitmap m)
@@ -1868,14 +1897,17 @@ sealed class Ink : IDisposable
         if (r.IsEmpty) return;
         // Die Kacheln haengen an einem festen Raster des Bildes, nicht an der Ecke des Rechtecks:
         // beim Ziehen bleiben sie stehen, und der Zwischenspeicher gilt, bis eine neue Kachelreihe dazukommt.
-        int block = s.Kind == 9 ? MosaicBlock * 2 : MosaicBlock;      // weich vergroessert bliebe grosse Schrift sonst lesbar
+        // Gemittelt wird ueber grobe Felder: mit Feldern so klein wie ein Buchstabe liesse sich kurzer Text erraten.
+        int block = MosaicBlock * (s.Kind == 9 ? 2 : 4);
         Rectangle q = Rectangle.FromLTRB(r.X / block * block, r.Y / block * block,
             (r.Right + block - 1) / block * block, (r.Bottom + block - 1) / block * block);
         if (s.Cache == null || s.CacheRect != q || s.CacheFast != fast)
         {
             s.DropCache();
             s.Cache = MakeMosaic(q, block, fast);
+            Coarse(s.Cache);
             if (s.Kind == 9) Soften(s.Cache);
+            else using (Bitmap m = s.Cache) s.Cache = Tiles(m, 4, q.X / MosaicBlock, q.Y / MosaicBlock);
             s.CacheRect = q;
             s.CacheFast = fast;
         }

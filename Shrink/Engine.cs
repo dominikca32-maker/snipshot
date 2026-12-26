@@ -306,6 +306,9 @@ static class Ffmpeg
         return null;
     }
 
+    // Nur echte Videoformate: eine als Video getarnte Abspielliste koennte sonst andere Dateien ins Ergebnis holen
+    const string Only = "-format_whitelist mov,matroska,avi,asf,mpeg,mpegvideo,mpegts ";
+
     static Process Start(string exe, string args)
     {
         ProcessStartInfo si = new ProcessStartInfo(exe, "-hide_banner -nostdin " + args);
@@ -322,7 +325,7 @@ static class Ffmpeg
     public static string Shrink(string exe, Job j, string temp, long limit, int mb)
     {
         string about;
-        using (Process p = Start(exe, "-i \"" + j.Source + "\"")) { about = p.StandardError.ReadToEnd(); p.WaitForExit(); }
+        using (Process p = Start(exe, Only + "-i \"" + j.Source + "\"")) { about = p.StandardError.ReadToEnd(); p.WaitForExit(); }
         Match d = Regex.Match(about, @"Duration: (\d+):(\d+):([\d.]+)"), v = Regex.Match(about, @"Stream #0[^\n]*Video:[^\n]*?[ ,](\d{2,5})x(\d{2,5})[^\n]*"), r = Regex.Match(v.Value, @"([\d.]+) fps");
         if (!d.Success || !v.Success) throw new ShrinkException(T.CantRead);
         double sec = Num(d.Groups[1].Value) * 3600 + Num(d.Groups[2].Value) * 60 + Num(d.Groups[3].Value);
@@ -333,7 +336,7 @@ static class Ffmpeg
             int s = Math.Min(p.W, p.H), k = (int)(p.Video / 1000);
             string vf = "fps=" + p.Fps.ToString("0.###", CultureInfo.InvariantCulture) + ",scale='if(gt(iw,ih),-2," + s + ")':'if(gt(iw,ih)," + s + ",-2)'";
             if (hdr) vf += ",zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv";
-            string a = "-y -i \"" + j.Source + "\" -map 0:v:0 -map 0:a:0? -map_metadata -1 -map_chapters -1 -sn -dn -vf \"" + vf + ",format=yuv420p\" -c:v libx264 -preset veryfast -b:v " + k + "k -maxrate " + k * 3 / 2 + "k -bufsize " + k * 3 + "k"
+            string a = "-y " + Only + "-i \"" + j.Source + "\" -map 0:v:0 -map 0:a:0? -map_metadata -1 -map_chapters -1 -sn -dn -vf \"" + vf + ",format=yuv420p\" -c:v libx264 -preset veryfast -b:v " + k + "k -maxrate " + k * 3 / 2 + "k -bufsize " + k * 3 + "k"
                 + (sound ? " -c:a aac -ac 2 -ar 48000 -b:a " + (int)(p.Audio / 1000) + "k" : "") + " -movflags +faststart -f mp4 \"" + temp + "\"";
             Run(exe, a, j, sec);
         });
