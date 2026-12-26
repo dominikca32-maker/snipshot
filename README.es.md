@@ -85,7 +85,7 @@ El texto leído de la pantalla se guarda ahí en archivos de texto sin cifrar. P
 
 ## Configuración inicial y extras
 
-En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueba guiada te deja practicar las más importantes, o puedes omitirla. Al final vienen los extras, si quieres. **Configuración inicial** en el menú de la bandeja la vuelve a abrir.
+En el primer inicio, eliges el diseño y revisas las teclas. Después, una prueba guiada te deja practicar las más importantes, o puedes omitirla. Al final vienen los extras, si quieres, y en la última página puedes hacer que Snipshot se inicie con Windows. **Configuración inicial** en el menú de la bandeja la vuelve a abrir.
 
 - **Historial del portapapeles** (38 KB): `Win` + `V` muestra lo último que copiaste, con búsqueda y fragmentos propios. Sustituye al historial de Windows mientras Snipshot está abierto; puedes elegir otra tecla en la configuración inicial.
 - **Reducir para Discord** (83 KB): crea una copia que cabe en el límite gratuito de 20 MB, al compartir en Snipshot o con clic derecho en un vídeo o imagen.

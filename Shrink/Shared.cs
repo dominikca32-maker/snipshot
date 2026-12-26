@@ -61,6 +61,18 @@ static class Ui
     public static Color Sub = Color.FromArgb(160, 160, 170);
     public static Color Accent = Color.FromArgb(76, 156, 255);
     public static Color Green = Color.FromArgb(70, 210, 120);
+    // Gruen fuer Schrift: auf hellem Grund so weit abgedunkelt, dass es gut lesbar ist (wie in Snipshot)
+    public static Color GreenText
+    {
+        get
+        {
+            Color c = Green;
+            for (int i = 0; i < 20 && Lum(Panel) > 0.5 && (Lum(Panel) + 0.05) / (Lum(c) + 0.05) < 5.5; i++) c = Color.FromArgb(c.R * 9 / 10, c.G * 9 / 10, c.B * 9 / 10);
+            return c;
+        }
+    }
+    static double Lin(int v) { double x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+    static double Lum(Color c) { return 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B); }
     public static Color OnAccent = Color.FromArgb(11, 26, 46), Warn = Color.FromArgb(255, 170, 80), Tint = Color.White;
     public static float Shape = 1, EdgeGain = 1;       // Rundung und Deckkraft der Raender
     public static string Face = "Segoe UI", FaceStrong = "Segoe UI Semibold";
