@@ -2,7 +2,8 @@
 #   .\build.ps1                   Snipshot.exe
 #   .\build.ps1 -Addons           dazu die Extras in den Ordner Addons, ohne Nachladen
 #   .\build.ps1 -Release v1.3.0   Ordner Release mit allen Dateien fuer dieses GitHub-Release; schreibt ihre Pruefsummen in Packs.cs
-param([switch]$Addons, [string]$Release, [string]$Define = 'RELEASE')
+#   -Step extras / -Step app      teilt -Release, damit die Extras vor dem Berechnen der Pruefsummen signiert werden koennen
+param([switch]$Addons, [string]$Release, [string]$Define = 'RELEASE', [ValidateSet('all', 'extras', 'app')][string]$Step = 'all')
 $ErrorActionPreference = 'Stop'
 $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $root = $PSScriptRoot
 # Beschreibungen der Windows-Schnittstellen fuer Texterkennung und Teilen; liegen in jedem Windows 10 und 11
@@ -14,12 +15,13 @@ $base = '/nologo', '/codepage:65001', '/optimize+', '/platform:anycpu', '/r:Syst
 $ver = if ($Release) { $Release } else { [regex]::Match((Get-Content "$root\Packs.cs" -Raw), 'Tag = "(v[\d.]+)"').Groups[1].Value }
 $ver = $ver.TrimStart('v')
 if ($ver -notmatch '^\d+\.\d+\.\d+$') { throw "Version: $ver" }
+# Produktname und Version sind in allen Dateien gleich, das verlangt SignPath fuer die Signatur.
 function New-Info($title, $about) {
     $f = "$env:TEMP\Snipshot-Info-$title.cs"
     @"
 using System.Reflection;
 [assembly: AssemblyTitle("$about")]
-[assembly: AssemblyProduct("$title")]
+[assembly: AssemblyProduct("Snipshot")]
 [assembly: AssemblyCompany("dominikca32-maker")]
 [assembly: AssemblyCopyright("(c) 2026 dominikca32-maker, MIT License")]
 [assembly: AssemblyDescription("https://github.com/dominikca32-maker")]
@@ -30,12 +32,12 @@ using System.Reflection;
 }
 
 function Invoke-Csc { & "$net\csc.exe" @args; if ($LASTEXITCODE) { throw 'csc' } }
-function Build-Snipshot($to) { Invoke-Csc @base $winmd /target:winexe "/define:$Define" "/win32icon:$root\Snipshot.ico" "/out:$to\Snipshot.exe" "$root\Snipshot.cs" "$root\Packs.cs" (New-Info "Snipshot" "Snipshot screenshot tool") }
+function Build-Snipshot($to) { Invoke-Csc @base $winmd /target:winexe "/win32manifest:$root\app.manifest" "/define:$Define" "/win32icon:$root\Snipshot.ico" "/out:$to\Snipshot.exe" "$root\Snipshot.cs" "$root\Packs.cs" (New-Info "Snipshot" "Snipshot screenshot tool") }
 function Build-Extras($to, $exeTo) {
     foreach ($a in Get-ChildItem "$root\Addons\*.cs") {
         Invoke-Csc @base /target:library "/out:$to\$($a.BaseName).dll" /r:System.Security.dll "/r:$root\Snipshot.exe" $a.FullName (New-Info "Snipshot $($a.BaseName)" "Snipshot extra: $($a.BaseName)")
     }
-    Invoke-Csc @base $winmd /target:winexe "/win32icon:$root\Shrink\Shrink.ico" "/out:$exeTo\Snipshot-Shrink.exe" "$root\Shrink\Shrink.cs" "$root\Shrink\Engine.cs" "$root\Shrink\Shared.cs" (New-Info "Snipshot Shrink" "Snipshot Shrink")
+    Invoke-Csc @base $winmd /target:winexe "/win32manifest:$root\app.manifest" "/win32icon:$root\Shrink\Shrink.ico" "/out:$exeTo\Snipshot-Shrink.exe" "$root\Shrink\Shrink.cs" "$root\Shrink\Engine.cs" "$root\Shrink\Shared.cs" (New-Info "Snipshot Shrink" "Snipshot Shrink")
 }
 
 Build-Snipshot $root
@@ -46,7 +48,8 @@ if ($Addons) {
 if ($Release) {
     $out = "$root\Release"
     New-Item -ItemType Directory -Force $out | Out-Null
-    Build-Extras $out $out
+    if ($Step -ne 'app') { Build-Extras $out $out }
+    if ($Step -eq 'extras') { return }
     # Die DLL steht je Extra zuletzt: Ist sie da, ist alles da
     $line = { param($file, $as) $i = Get-Item "$out\$file"; "`"$as $($i.Length) $((Get-FileHash $i -Algorithm SHA256).Hash)`"" }
     @"

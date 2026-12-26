@@ -1,0 +1,92 @@
+# Baut die Dateien fuer ein Release nachpruefbar aus dem Quellcode und laesst sie von SignPath signieren.
+# Start von Hand: Actions > Release build > Run workflow. Veroeffentlicht nichts.
+# Ohne die Variable SIGNPATH_ORGANIZATION_ID wird nur gebaut, nicht signiert.
+name: Release build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, z. B. v1.3.1
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build extras
+        run: .\build.ps1 -Release $env:VERSION -Step extras
+
+      - name: Upload unsigned extras
+        id: extras
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-extras
+          path: |
+            Release/Clipboard.dll
+            Release/Shrink.dll
+            Release/Snipshot-Shrink.exe
+
+      - name: Sign extras
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: snipshot
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: extras
+          github-artifact-id: ${{ steps.extras.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: Release
+
+      # Erst jetzt: Packs.cs braucht die Pruefsummen der signierten Extras
+      - name: Build Snipshot
+        run: .\build.ps1 -Release $env:VERSION -Step app
+
+      - name: Upload unsigned Snipshot
+        id: app
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-snipshot
+          path: Release/Snipshot.exe
+
+      - name: Sign Snipshot
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: snipshot
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: snipshot
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: Release
+
+      - name: Checksums
+        run: |
+          $sums = Get-FileHash Release\* -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" }
+          $sums | Out-File Release\SHA256SUMS.txt -Encoding ascii
+          $sums
+
+      # Genau diese Dateien veroeffentlichen und genau dieses Packs.cs einchecken
+      - name: Upload release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            Release/*
+            Packs.cs
